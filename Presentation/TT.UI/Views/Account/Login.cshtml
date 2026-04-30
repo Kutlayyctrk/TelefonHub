@@ -1,0 +1,65 @@
+@model LoginViewModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Giriş Yap"; ViewData["HideFooter"] = true; }
+
+<div class="auth-page">
+<div class="auth-container">
+    <!-- Full-width Login Card -->
+    <div class="auth-card-panel auth-card-panel--full">
+            <div class="auth-glass-card">
+                <div class="auth-card-header">
+                    <h2>Hoş Geldin!</h2>
+                </div>
+                <p>Hesabına giriş yap ve yönetim paneline eriş.</p>
+
+                <form asp-action="Login" method="post">
+                    @if (TempData["SuccessMessage"] != null)
+                    {
+                        <div class="alert alert-success small mb-3">
+                            <i class="fa-solid fa-circle-check me-1"></i> @TempData["SuccessMessage"]
+                        </div>
+                    }
+
+                    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+                    <div class="auth-field">
+                        <label class="auth-label">E-posta</label>
+                        <div class="auth-input-wrap">
+                            <i class="fa-solid fa-envelope"></i>
+                            <input asp-for="Email" class="auth-input" placeholder="ornek@mail.com" />
+                        </div>
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="auth-field">
+                        <label class="auth-label">Şifre</label>
+                        <div class="auth-input-wrap">
+                            <i class="fa-solid fa-lock"></i>
+                            <input asp-for="Password" class="auth-input" placeholder="••••••" />
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="auth-field-row d-flex justify-content-between align-items-center mb-3">
+                        <label class="auth-checkbox">
+                            <input asp-for="RememberMe" type="checkbox" />
+                            <span>Beni hatırla</span>
+                        </label>
+                        <a asp-action="ForgotPassword" class="auth-forgot-link fw-bold text-decoration-none" style="color: #f59e0b !important;">Şifremi Unuttum?</a>
+                    </div>
+
+                    <button type="submit" class="auth-btn-submit">
+                        <span>Giriş Yap</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+
+                    <p class="auth-bottom-link">
+                        Hesabın yok mu?
+                        <a asp-action="Register">Kayıt Ol <i class="fa-solid fa-arrow-right"></i></a>
+                    </p>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

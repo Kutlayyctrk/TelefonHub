@@ -1,0 +1,147 @@
+@model TT.Application.DTOs.Public.PublicProductDto
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = Model.ProductName;
+}
+
+<div style="width:100%;max-width:460px;">
+
+    <!-- Store Badge -->
+    <div style="text-align:center;margin-bottom:20px;">
+        <span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border-light);border-radius:20px;padding:6px 16px;font-size:.8125rem;color:var(--text-secondary);">
+            <i class="fa-solid fa-store" style="color:var(--primary);"></i>
+            @Model.StoreName
+        </span>
+    </div>
+
+    <!-- Product Card -->
+    <div style="background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border-light);overflow:hidden;">
+
+        <!-- Product Type Header -->
+        <div style="background:linear-gradient(135deg,#6366f1 0%,#8b5cf6 100%);padding:16px 20px;color:#fff;">
+            <div style="font-size:.75rem;opacity:.85;margin-bottom:4px;">
+                @{
+                    var typeIcon = Model.ProductType switch
+                    {
+                        "Sıfır Cihaz" => "fa-box-open",
+                        "2. El Cihaz" => "fa-mobile-screen-button",
+                        "Aksesuar" => "fa-headphones",
+                        "Yedek Parça" => "fa-screwdriver-wrench",
+                        _ => "fa-tag"
+                    };
+                }
+                <i class="fa-solid @typeIcon me-1"></i>@Model.ProductType
+            </div>
+            <h1 style="margin:0;font-size:1.25rem;font-weight:700;line-height:1.3;">@Model.ProductName</h1>
+        </div>
+
+        <!-- Price -->
+        <div style="padding:20px;text-align:center;border-bottom:1px solid var(--border-light);">
+            <div style="font-size:.75rem;color:var(--text-secondary);margin-bottom:4px;">Satış Fiyatı</div>
+            <div style="font-size:1.75rem;font-weight:700;color:var(--success);">
+                @Model.SalePrice.ToString("N2") &#8378;
+            </div>
+        </div>
+
+        <!-- Specs -->
+        <div style="padding:20px;">
+            <h2 style="font-size:.8125rem;font-weight:600;color:var(--text-secondary);margin:0 0 12px 0;text-transform:uppercase;letter-spacing:.5px;">
+                <i class="fa-solid fa-list-check me-1"></i>Ürün Bilgileri
+            </h2>
+
+            <div style="display:flex;flex-direction:column;gap:8px;">
+
+                @if (!string.IsNullOrEmpty(Model.BrandName))
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-alt);border-radius:8px;">
+                        <span style="font-size:.8125rem;color:var(--text-secondary);">Marka</span>
+                        <span style="font-size:.8125rem;font-weight:600;">@Model.BrandName</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(Model.Category))
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-alt);border-radius:8px;">
+                        <span style="font-size:.8125rem;color:var(--text-secondary);">Kategori</span>
+                        <span style="font-size:.8125rem;font-weight:600;">@Model.Category</span>
+                    </div>
+                }
+
+                @if (Model.ProductType == "Sıfır Cihaz")
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-alt);border-radius:8px;">
+                        <span style="font-size:.8125rem;color:var(--text-secondary);">Durum</span>
+                        <span style="font-size:.8125rem;font-weight:600;color:var(--success);">
+                            <i class="fa-solid fa-circle-check me-1"></i>Sıfır
+                        </span>
+                    </div>
+                }
+
+                @if (Model.ProductType == "2. El Cihaz")
+                {
+                    @if (!string.IsNullOrEmpty(Model.Condition))
+                    {
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-alt);border-radius:8px;">
+                            <span style="font-size:.8125rem;color:var(--text-secondary);">Durum</span>
+                            <span style="font-size:.8125rem;font-weight:600;">@Model.Condition</span>
+                        </div>
+                    }
+                    @if (Model.HasInvoice.HasValue)
+                    {
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-alt);border-radius:8px;">
+                            <span style="font-size:.8125rem;color:var(--text-secondary);">Fatura</span>
+                            <span style="font-size:.8125rem;font-weight:600;">
+                                @if (Model.HasInvoice.Value)
+                                {
+                                    <span style="color:var(--success);"><i class="fa-solid fa-check me-1"></i>Var</span>
+                                }
+                                else
+                                {
+                                    <span style="color:#dc2626;"><i class="fa-solid fa-xmark me-1"></i>Yok</span>
+                                }
+                            </span>
+                        </div>
+                    }
+                    @if (Model.HasBox.HasValue)
+                    {
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-alt);border-radius:8px;">
+                            <span style="font-size:.8125rem;color:var(--text-secondary);">Kutu</span>
+                            <span style="font-size:.8125rem;font-weight:600;">
+                                @if (Model.HasBox.Value)
+                                {
+                                    <span style="color:var(--success);"><i class="fa-solid fa-check me-1"></i>Var</span>
+                                }
+                                else
+                                {
+                                    <span style="color:#dc2626;"><i class="fa-solid fa-xmark me-1"></i>Yok</span>
+                                }
+                            </span>
+                        </div>
+                    }
+                }
+
+                @if (Model.ProductType == "Aksesuar" || Model.ProductType == "Yedek Parça")
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-alt);border-radius:8px;">
+                        <span style="font-size:.8125rem;color:var(--text-secondary);">Stok Kodu</span>
+                        <span style="font-size:.8125rem;font-weight:600;font-family:monospace;">@Model.BarcodeNumber</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Barcode Footer -->
+        <div style="padding:12px 20px;background:var(--surface-alt);border-top:1px solid var(--border-light);text-align:center;">
+            <span style="font-family:monospace;font-size:.75rem;color:var(--text-secondary);">
+                <i class="fa-solid fa-barcode me-1"></i>@Model.BarcodeNumber
+            </span>
+        </div>
+    </div>
+
+    <!-- Info Note -->
+    <div style="text-align:center;margin-top:16px;font-size:.75rem;color:var(--text-secondary);">
+        <i class="fa-solid fa-circle-info me-1"></i>
+        Bu sayfa QR kod ile erişilebilen herkese açık ürün bilgi sayfasıdır.
+    </div>
+</div>
+

@@ -1,0 +1,220 @@
+@model IEnumerable<TenantReadDto>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Aboneler";
+    ViewData["Breadcrumb"] = "Aboneler";
+    ViewData["ActiveMenu"] = "Tenants";
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-users me-2" style="color:#6366f1;"></i>Abone Yönetimi
+</h4>
+
+<!-- Filter -->
+<div class="admin-filter-card">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <input type="text" id="searchInput" class="form-control" placeholder="İşletme adı veya e-posta ara..." />
+        </div>
+        <div class="col-md-3">
+            <select id="statusFilter" class="form-select">
+                <option value="">Tüm Durumlar</option>
+                <option value="Deneme">Deneme</option>
+                <option value="Aktif Abonelik">Aktif Abonelik</option>
+                <option value="Deneme Sona Erdi">Süresi Dolmuş</option>
+                <option value="Askıya Alındı">Askıya Alınanlar</option>
+            </select>
+        </div>
+        <div class="col-md-5">
+            <div class="d-flex gap-1" id="dateFilterTabs">
+                <button type="button" class="btn btn-sm date-filter-btn active" data-days="">Tüm Zamanlar</button>
+                <button type="button" class="btn btn-sm date-filter-btn" data-days="30">Son 30 Gün</button>
+                <button type="button" class="btn btn-sm date-filter-btn" data-days="7">Son 7 Gün</button>
+                <button type="button" class="btn btn-sm date-filter-btn" data-days="0">Bugün</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .date-filter-btn {
+        background: transparent;
+        color: #64748b;
+        border: 1px solid rgba(99, 102, 241, 0.2);
+        border-radius: 6px;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        transition: all 0.2s;
+    }
+    .date-filter-btn:hover {
+        background: rgba(99, 102, 241, 0.1);
+        color: #a5b4fc;
+        border-color: rgba(99, 102, 241, 0.3);
+    }
+    .date-filter-btn.active {
+        background: rgba(99, 102, 241, 0.2);
+        color: #a5b4fc;
+        border-color: #6366f1;
+    }
+</style>
+
+<!-- Table -->
+<div class="admin-chart-card">
+    <div class="table-responsive">
+        <table class="table admin-table mb-0" id="tenantsTable">
+            <thead>
+                <tr>
+                    <th>İşletme Adı</th>
+                    <th>E-posta</th>
+                    <th>Telefon</th>
+                    <th>Plan</th>
+                    <th>Promosyon Kodu</th>
+                    <th>Deneme Bitiş</th>
+                    <th>Durum</th>
+                    <th>İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    var now = DateTime.UtcNow;
+                }
+                @foreach (var t in Model)
+                {
+                    string status;
+                    if (t.IsPassive)
+                    {
+                        status = "Askıya Alındı";
+                    }
+                    else if (t.Plan != SubscriptionPlan.Trial)
+                    {
+                        status = t.IsSubscriptionActive ? $"Aktif Abonelik ({t.Plan})" : "Abonelik Sona Erdi";
+                    }
+                    else
+                    {
+                        status = t.IsTrialExpired ? "Deneme Sona Erdi" : "Deneme";
+                    }
+
+                    string badgeClass = status == "Askıya Alındı" ? "badge-suspended" : (status.StartsWith("Aktif Abonelik") ? "badge-active" : status switch
+                    {
+                        "Deneme" => "badge-trial",
+                        _ => "badge-expired"
+                    });
+
+                    <tr data-name="@t.CompanyName.ToLower()" data-email="@t.Email.ToLower()" data-status="@status" data-reg-date="@t.TrialStartDate.ToString("yyyy-MM-dd")">
+                        <td><strong>@t.CompanyName</strong></td>
+                        <td>@t.Email</td>
+                        <td>@t.Phone</td>
+                        <td>@(t.Plan != SubscriptionPlan.Trial ? t.Plan.ToString() : "Deneme")</td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(t.AppliedPromoCode))
+                            {
+                                <span class="badge badge-trial"><i class="fa-solid fa-tag me-1"></i>@t.AppliedPromoCode</span>
+                            }
+                            else
+                            {
+                                <span style="color:#64748b;">&mdash;</span>
+                            }
+                        </td>
+                        <td>@t.TrialEndDate.ToString("dd.MM.yyyy")</td>
+                        <td><span class="badge @badgeClass">@status</span></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="/Admin/Tenants/Details/@t.Id" class="btn btn-sm btn-admin-outline" title="Detay">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                <form action="/Admin/Tenants/Suspend" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="tenantId" value="@t.Id" />
+                                    <button type="submit" class="btn btn-sm btn-admin-danger" title="Askıya Al">
+                                        <i class="fa-solid fa-ban"></i>
+                                    </button>
+                                </form>
+                                <form action="/Admin/Tenants/Delete" method="post" id="deleteForm-@t.Id">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="tenantId" value="@t.Id" />
+                                    <button type="button" class="btn btn-sm btn-admin-danger" title="Kalıcı Sil" onclick="confirmDelete(@t.Id, '@t.CompanyName')">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center" style="color:#64748b;">Henüz abone bulunmuyor</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    var activeDateDays = '';
+
+    document.getElementById('searchInput').addEventListener('input', filterTable);
+    document.getElementById('statusFilter').addEventListener('change', filterTable);
+
+    document.getElementById('dateFilterTabs').addEventListener('click', function (e) {
+        var btn = e.target.closest('.date-filter-btn');
+        if (!btn) return;
+        document.querySelectorAll('.date-filter-btn').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        activeDateDays = btn.dataset.days;
+        filterTable();
+    });
+
+    function filterTable() {
+        var search = document.getElementById('searchInput').value.toLowerCase();
+        var status = document.getElementById('statusFilter').value;
+        var rows = document.querySelectorAll('#tenantsTable tbody tr[data-name]');
+
+        var cutoffDate = null;
+        if (activeDateDays !== '') {
+            var days = parseInt(activeDateDays);
+            var now = new Date();
+            if (days === 0) {
+                cutoffDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            } else {
+                cutoffDate = new Date(now.getTime() - (days * 24 * 60 * 60 * 1000));
+            }
+        }
+
+        rows.forEach(function (row) {
+            var name = row.getAttribute('data-name');
+            var email = row.getAttribute('data-email');
+            var rowStatus = row.getAttribute('data-status');
+            var regDate = row.getAttribute('data-reg-date');
+            var matchSearch = !search || name.includes(search) || email.includes(search);
+            var matchStatus = !status || rowStatus === status;
+            var matchDate = true;
+            if (cutoffDate && regDate) {
+                var rowDate = new Date(regDate + 'T00:00:00');
+                matchDate = rowDate >= cutoffDate;
+            }
+            row.style.display = (matchSearch && matchStatus && matchDate) ? '' : 'none';
+        });
+    }
+
+    function confirmDelete(id, name) {
+        Swal.fire({
+            title: 'Emin misiniz?',
+            text: name + " işletmesini ve TÜM verilerini (kullanıcılar, tamir kayıtları, vb.) kalıcı olarak silmek üzeresiniz. Bu işlem geri alınamaz!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Evet, Her Şeyi Sil',
+            cancelButtonText: 'Vazgeç',
+            background: '#1e1e2d',
+            color: '#fff'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById('deleteForm-' + id).submit();
+            }
+        });
+    }
+</script>
+}

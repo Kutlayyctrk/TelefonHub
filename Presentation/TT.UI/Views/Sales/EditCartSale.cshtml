@@ -1,0 +1,641 @@
+﻿@using System.Globalization
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+
+    var currentPaymentType = Model.PaymentType ?? "Nakit";
+    var isKart = currentPaymentType == "Kart";
+}
+
+<style>
+    .edit-add-card { overflow:visible !important; }
+    .edit-add-card .detail-card__body { overflow:visible; }
+    .edit-add-search { position:relative; }
+    .edit-add-search input { width:100%;border:1.5px solid var(--border-light);border-radius:9px;padding:11px 14px 11px 40px;font-size:14px;font-family:inherit;outline:none;background:var(--bg,#f4f5f9);color:var(--text-primary);transition:border-color .15s; }
+    .edit-add-search input:focus { border-color:#2563eb;background:#fff; }
+    .edit-add-search input::placeholder { color:#9ca3af; }
+    .edit-add-search > i { position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#9ca3af;font-size:14px;pointer-events:none; }
+    .edit-add-results { position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid var(--border-light);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.12);max-height:260px;overflow-y:auto;z-index:200;display:none; }
+    .edit-add-results .item { padding:10px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px;border-bottom:1px solid #f1f5f9;transition:background .1s;gap:12px; }
+    .edit-add-results .item:last-child { border-bottom:none; }
+    .edit-add-results .item:hover { background:#eff6ff; }
+    .edit-add-results .item.disabled { opacity:.45;cursor:not-allowed; }
+    .edit-add-results .item .name { font-weight:600;color:#111827; }
+    .edit-add-results .item .meta { font-size:11px;color:#6b7280; }
+    .edit-add-results .item .price { font-weight:700;color:#2563eb;white-space:nowrap;flex-shrink:0; }
+    .edit-add-results .empty { padding:14px 16px;font-size:13px;color:#9ca3af;text-align:center; }
+    .removed-row { opacity:.35;pointer-events:none;text-decoration:line-through; }
+    .btn-remove-item { background:none;border:none;color:#dc2626;cursor:pointer;font-size:14px;padding:4px 6px;border-radius:4px;transition:background .12s; }
+    .btn-remove-item:hover { background:#fef2f2; }
+    .btn-undo-remove { background:#f0fdf4;border:1px solid #bbf7d0;color:#16a34a;cursor:pointer;font-size:11px;padding:3px 10px;border-radius:5px;font-weight:600; }
+    .new-item-badge { background:#dbeafe;color:#2563eb;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;margin-left:6px; }
+    .edit-tab-btn { padding:7px 18px;border-radius:7px;border:1.5px solid var(--border-light);background:#fff;font-size:13px;font-weight:600;color:#6b7280;cursor:pointer;font-family:inherit;transition:all .12s; }
+    .edit-tab-btn:hover { border-color:#c4c9d8; }
+    .edit-tab-btn.active { background:#2563eb;border-color:#2563eb;color:#fff; }
+</style>
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-pen-to-square me-2" style="color:var(--primary);"></i>Satış Düzenleme: #@Model.SaleId</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+<form asp-action="EditCartSale" asp-route-id="@Model.SaleId" method="post" id="editSaleForm">
+    @Html.AntiForgeryToken()
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-list"></i>
+                    </div>
+                    <h6 class="detail-card__title">Satış Kalemleri</h6>
+                </div>
+                <div class="detail-card__body p-0">
+                    <div class="table-responsive">
+                        <table class="table mb-0" id="itemsTable">
+                            <thead>
+                                <tr>
+                                    <th>Ürün Türü</th>
+                                    <th>Ürün</th>
+                                    <th class="text-center" style="min-width:100px;">Adet</th>
+                                    <th class="text-end" style="min-width:140px;">Birim Fiyat</th>
+                                    <th class="text-end">Toplam</th>
+                                    <th style="width:40px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="itemsBody">
+                                @for (int i = 0; i < Model.Items.Count; i++)
+                                {
+                                    var item = Model.Items[i];
+                                    var typeLabel = item.ItemType == "Device" ? "Cihaz" : "Aksesuar";
+                                    var typeClass = item.ItemType == "Device" ? "repair-badge--inspecting" : "repair-badge--pending";
+                                    var isDevice = item.ItemType == "Device";
+                                    <tr data-saleitemid="@item.SaleItemId" data-existing="true">
+                                        <td><span class="repair-badge @typeClass">@typeLabel</span></td>
+                                        <td class="fw-semibold">@item.ItemName</td>
+                                        <td class="text-center">
+                                            <input type="hidden" name="saleItemIds" value="@item.SaleItemId" />
+                                            @if (isDevice)
+                                            {
+                                                <input type="number" name="quantities" class="form-control form-control-sm text-center item-qty"
+                                                       value="1" min="1" max="1" readonly style="max-width:80px;margin:0 auto;background:#f1f5f9;cursor:not-allowed;" />
+                                            }
+                                            else
+                                            {
+                                                <input type="number" name="quantities" class="form-control form-control-sm text-center item-qty"
+                                                       value="@item.Quantity" min="1" required style="max-width:80px;margin:0 auto;" />
+                                            }
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="input-group input-group-sm" style="max-width:140px;margin-left:auto;">
+                                                <span class="input-group-text">₺</span>
+                                                <input type="text" name="unitPrices" class="form-control form-control-sm text-end item-price"
+                                                       value="@item.UnitPrice.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                                       required />
+                                            </div>
+                                        </td>
+                                        <td class="text-end fw-semibold item-total">₺@item.TotalPrice.ToString("N2")</td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn-remove-item" title="Kalemi kaldır" onclick="removeItem(this)">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="removedContainer"></div>
+                    <div id="newItemsContainer"></div>
+                    <div id="validationErrors" class="px-3 pb-2" style="display:none;">
+                        <div class="alert alert-danger mb-0 mt-2" style="font-size:.8125rem;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card mt-3 edit-add-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-plus"></i>
+                    </div>
+                    <h6 class="detail-card__title">Ürün Ekle</h6>
+                </div>
+                <div class="detail-card__body" style="padding-bottom:2rem;">
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="button" class="edit-tab-btn active" id="tabDevice" onclick="switchAddTab('device')">
+                            <i class="fa-solid fa-mobile-screen-button me-1"></i>Cihaz
+                        </button>
+                        <button type="button" class="edit-tab-btn" id="tabAccessory" onclick="switchAddTab('accessory')">
+                            <i class="fa-solid fa-headphones me-1"></i>Aksesuar
+                        </button>
+                    </div>
+
+                    <div id="deviceSearchPanel">
+                        <div class="edit-add-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="deviceSearchInput" placeholder="Cihaz ara (marka, model, IMEI, barkod)..." autocomplete="off" />
+                            <div class="edit-add-results" id="deviceResults"></div>
+                        </div>
+                    </div>
+
+                    <div id="accessorySearchPanel" style="display:none;">
+                        <div class="edit-add-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="accessorySearchInput" placeholder="Aksesuar ara (ad, kategori, barkod)..." autocomplete="off" />
+                            <div class="edit-add-results" id="accessoryResults"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-credit-card"></i>
+                    </div>
+                    <h6 class="detail-card__title">Ödeme Tipi</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Ödeme Yöntemi</label>
+                        <select name="paymentType" id="paymentType" class="form-select">
+                            @if (currentPaymentType == "Nakit")
+                            {
+                                <option value="Nakit" selected>Nakit</option>
+                                <option value="Kart">Kart</option>
+                                <option value="Havale">Havale</option>
+                            }
+                            else if (currentPaymentType == "Kart")
+                            {
+                                <option value="Nakit">Nakit</option>
+                                <option value="Kart" selected>Kart</option>
+                                <option value="Havale">Havale</option>
+                            }
+                            else
+                            {
+                                <option value="Nakit">Nakit</option>
+                                <option value="Kart">Kart</option>
+                                <option value="Havale" selected>Havale</option>
+                            }
+                        </select>
+                    </div>
+                    <div id="kartFields" style="display:@(isKart ? "block" : "none");">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">KDV (%)</label>
+                            <input type="text" name="vatPercent" id="vatPercent" class="form-control"
+                                   value="@((Model.VatPercent ?? 0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Komisyon (%)</label>
+                            <input type="text" name="commissionPercent" id="commissionPercent" class="form-control"
+                                   value="@((Model.CommissionPercent ?? 0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-coins"></i>
+                    </div>
+                    <h6 class="detail-card__title">Ödeme Özeti</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="d-flex flex-column gap-2">
+                        <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                            <span class="text-muted">Ara Toplam</span>
+                            <span class="fw-semibold" id="summarySubTotal">₺@Model.SubTotal.ToString("N2")</span>
+                        </div>
+                        <div id="summaryVatRow" class="d-flex justify-content-between" style="font-size:.85rem;display:@(isKart ? "flex" : "none") !important;">
+                            <span class="text-muted" id="summaryVatLabel">KDV (%@((Model.VatPercent ?? 0).ToString("0.##")))</span>
+                            <span id="summaryVatAmount">₺@Model.VatAmount.ToString("N2")</span>
+                        </div>
+                        <div id="summaryCommRow" class="d-flex justify-content-between" style="font-size:.85rem;display:@(isKart ? "flex" : "none") !important;">
+                            <span class="text-muted" id="summaryCommLabel">Komisyon (%@((Model.CommissionPercent ?? 0).ToString("0.##")))</span>
+                            <span id="summaryCommAmount">₺@Model.CommissionAmount.ToString("N2")</span>
+                        </div>
+                        <hr style="margin:0;border-color:var(--border-light);" />
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold" style="font-size:.95rem;">Genel Toplam</span>
+                            <span class="fw-bold" style="font-size:1.3rem;color:var(--success);" id="summaryGrandTotal">₺@Model.GrandTotal.ToString("N2")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="SaleDetail" asp-route-id="@Model.SaleId" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-xmark me-1"></i>İptal
+            </a>
+            <button type="submit" class="btn btn-primary" id="btnSave">
+                <i class="fa-solid fa-check me-1"></i>Değişiklikleri Kaydet
+            </button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            var devices = @Html.Raw(ViewBag.DevicesJson ?? "[]");
+            var accessories = @Html.Raw(ViewBag.AccessoriesJson ?? "[]");
+            var brands = @Html.Raw(ViewBag.BrandsJson ?? "[]");
+            var models = @Html.Raw(ViewBag.ModelsJson ?? "[]");
+            var categories = @Html.Raw(ViewBag.CategoriesJson ?? "[]");
+
+            var newDeviceItems = [];
+            var newAccessoryItems = [];
+            var removedSaleItemIds = [];
+            var deviceIdsInCart = new Set();
+
+            var paymentSelect = document.getElementById('paymentType');
+            var kartFields = document.getElementById('kartFields');
+            var vatInput = document.getElementById('vatPercent');
+            var commInput = document.getElementById('commissionPercent');
+            var summaryVatRow = document.getElementById('summaryVatRow');
+            var summaryCommRow = document.getElementById('summaryCommRow');
+            var summarySubTotal = document.getElementById('summarySubTotal');
+            var summaryVatLabel = document.getElementById('summaryVatLabel');
+            var summaryVatAmount = document.getElementById('summaryVatAmount');
+            var summaryCommLabel = document.getElementById('summaryCommLabel');
+            var summaryCommAmount = document.getElementById('summaryCommAmount');
+            var summaryGrandTotal = document.getElementById('summaryGrandTotal');
+            var validationErrors = document.getElementById('validationErrors');
+
+            function formatCurrency(val) {
+                return '\u20BA' + val.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function recalculate() {
+                var rows = document.querySelectorAll('#itemsBody tr:not(.removed-row)');
+                var subTotal = 0;
+                var errors = [];
+
+                rows.forEach(function (row, idx) {
+                    var qtyInput = row.querySelector('.item-qty');
+                    var priceInput = row.querySelector('.item-price');
+                    var totalCell = row.querySelector('.item-total');
+                    if (!qtyInput || !priceInput || !totalCell) return;
+
+                    var qty = parseInt(qtyInput.value) || 0;
+                    var priceStr = (priceInput.value || '0').replace(',', '.');
+                    var price = parseFloat(priceStr) || 0;
+                    var lineTotal = qty * price;
+
+                    if (qty <= 0 && !qtyInput.readOnly) {
+                        errors.push('Kalem #' + (idx + 1) + ': Adet 0\'dan b\u00fcy\u00fck olmal\u0131d\u0131r.');
+                        qtyInput.classList.add('is-invalid');
+                    } else {
+                        qtyInput.classList.remove('is-invalid');
+                    }
+
+                    if (price <= 0) {
+                        errors.push('Kalem #' + (idx + 1) + ': Birim fiyat 0\'dan b\u00fcy\u00fck olmal\u0131d\u0131r.');
+                        priceInput.classList.add('is-invalid');
+                    } else {
+                        priceInput.classList.remove('is-invalid');
+                    }
+
+                    totalCell.textContent = formatCurrency(lineTotal);
+                    subTotal += lineTotal;
+                });
+
+                summarySubTotal.textContent = formatCurrency(subTotal);
+
+                var isKart = paymentSelect.value === 'Kart';
+                kartFields.style.display = isKart ? 'block' : 'none';
+                summaryVatRow.style.display = isKart ? 'flex' : 'none';
+                summaryCommRow.style.display = isKart ? 'flex' : 'none';
+
+                var vatPct = 0, commPct = 0, vatAmt = 0, commAmt = 0, grandTotal = subTotal;
+
+                if (isKart) {
+                    var vatStr = (vatInput.value || '0').replace(',', '.');
+                    var commStr = (commInput.value || '0').replace(',', '.');
+                    vatPct = parseFloat(vatStr) || 0;
+                    commPct = parseFloat(commStr) || 0;
+                    vatAmt = subTotal * vatPct / 100;
+                    commAmt = subTotal * commPct / 100;
+
+                    summaryVatLabel.textContent = 'KDV (%' + vatPct.toFixed(2).replace(/\.?0+$/, '') + ')';
+                    summaryVatAmount.textContent = formatCurrency(vatAmt);
+                    summaryCommLabel.textContent = 'Komisyon (%' + commPct.toFixed(2).replace(/\.?0+$/, '') + ')';
+                    summaryCommAmount.textContent = formatCurrency(commAmt);
+                }
+
+                summaryGrandTotal.textContent = formatCurrency(grandTotal);
+
+                if (errors.length > 0) {
+                    validationErrors.style.display = 'block';
+                    validationErrors.querySelector('.alert').innerHTML = errors.join('<br/>');
+                } else {
+                    validationErrors.style.display = 'none';
+                }
+
+                return errors.length === 0;
+            }
+
+            window.removeItem = function (btn) {
+                var row = btn.closest('tr');
+                var saleItemId = row.getAttribute('data-saleitemid');
+                var isExisting = row.getAttribute('data-existing') === 'true';
+                var isNew = row.getAttribute('data-newtype');
+
+                if (isNew) {
+                    var newType = row.getAttribute('data-newtype');
+                    var newIdx = parseInt(row.getAttribute('data-newidx'));
+                    if (newType === 'device') {
+                        var devId = newDeviceItems[newIdx] ? newDeviceItems[newIdx].deviceId : null;
+                        newDeviceItems.splice(newIdx, 1);
+                        if (devId) deviceIdsInCart.delete(devId);
+                    } else {
+                        newAccessoryItems.splice(newIdx - newDeviceItems.length, 1);
+                    }
+                    row.remove();
+                    rebuildNewItemHiddens();
+                    recalculate();
+                    return;
+                }
+
+                if (isExisting && saleItemId) {
+                    row.classList.add('removed-row');
+                    removedSaleItemIds.push(parseInt(saleItemId));
+                    var td = btn.closest('td');
+                    td.innerHTML = '<button type="button" class="btn-undo-remove" onclick="undoRemoveItem(this, ' + saleItemId + ')">Geri Al</button>';
+                    rebuildRemovedHiddens();
+                    recalculate();
+                }
+            };
+
+            window.undoRemoveItem = function (btn, saleItemId) {
+                var row = btn.closest('tr');
+                row.classList.remove('removed-row');
+                removedSaleItemIds = removedSaleItemIds.filter(function (id) { return id !== saleItemId; });
+                var td = btn.closest('td');
+                td.innerHTML = '<button type="button" class="btn-remove-item" title="Kalemi kald\u0131r" onclick="removeItem(this)"><i class="fa-solid fa-trash-can"></i></button>';
+                rebuildRemovedHiddens();
+                recalculate();
+            };
+
+            function rebuildRemovedHiddens() {
+                var container = document.getElementById('removedContainer');
+                container.innerHTML = '';
+                removedSaleItemIds.forEach(function (id) {
+                    var h = document.createElement('input');
+                    h.type = 'hidden';
+                    h.name = 'removedSaleItemIds';
+                    h.value = id;
+                    container.appendChild(h);
+                });
+            }
+
+            function rebuildNewItemHiddens() {
+                var container = document.getElementById('newItemsContainer');
+                container.innerHTML = '';
+                newDeviceItems.forEach(function (d) {
+                    appendHidden(container, 'newDeviceIds', d.deviceId);
+                    appendHidden(container, 'newDevicePrices', d.salePrice.toFixed(2));
+                });
+                newAccessoryItems.forEach(function (a) {
+                    appendHidden(container, 'newAccessoryIds', a.accessoryId);
+                    appendHidden(container, 'newAccessoryQuantities', a.quantity);
+                    appendHidden(container, 'newAccessoryPrices', a.salePrice.toFixed(2));
+                });
+
+                var newRows = document.querySelectorAll('#itemsBody tr[data-newtype]');
+                var devIdx = 0, accIdx = 0;
+                newRows.forEach(function (row) {
+                    if (row.getAttribute('data-newtype') === 'device') {
+                        row.setAttribute('data-newidx', devIdx++);
+                    } else {
+                        row.setAttribute('data-newidx', newDeviceItems.length + accIdx++);
+                    }
+                });
+            }
+
+            function appendHidden(container, name, value) {
+                var h = document.createElement('input');
+                h.type = 'hidden';
+                h.name = name;
+                h.value = value;
+                container.appendChild(h);
+            }
+
+            function addDeviceToCart(device) {
+                if (deviceIdsInCart.has(device.id)) return;
+                deviceIdsInCart.add(device.id);
+
+                var name = ((device.brandName || '') + ' ' + (device.modelName || '')).trim();
+                var price = device.salePrice || 0;
+
+                newDeviceItems.push({ deviceId: device.id, name: name, salePrice: price });
+
+                var tbody = document.getElementById('itemsBody');
+                var tr = document.createElement('tr');
+                tr.setAttribute('data-newtype', 'device');
+                tr.setAttribute('data-newidx', newDeviceItems.length - 1);
+                tr.innerHTML =
+                    '<td><span class="repair-badge repair-badge--inspecting">Cihaz</span><span class="new-item-badge">YEN\u0130</span></td>' +
+                    '<td class="fw-semibold">' + escapeHtml(name) + '</td>' +
+                    '<td class="text-center"><input type="number" class="form-control form-control-sm text-center item-qty" value="1" min="1" max="1" readonly style="max-width:80px;margin:0 auto;background:#f1f5f9;cursor:not-allowed;" /></td>' +
+                    '<td class="text-end"><div class="input-group input-group-sm" style="max-width:140px;margin-left:auto;"><span class="input-group-text">\u20BA</span><input type="text" class="form-control form-control-sm text-end item-price" value="' + price.toFixed(2) + '" required /></div></td>' +
+                    '<td class="text-end fw-semibold item-total">' + formatCurrency(price) + '</td>' +
+                    '<td class="text-center"><button type="button" class="btn-remove-item" title="Kalemi kald\u0131r" onclick="removeItem(this)"><i class="fa-solid fa-trash-can"></i></button></td>';
+                tbody.appendChild(tr);
+
+                tr.querySelectorAll('.item-qty, .item-price').forEach(function (input) {
+                    input.addEventListener('input', function () {
+                        updateNewItemPrice(tr);
+                        recalculate();
+                    });
+                });
+
+                rebuildNewItemHiddens();
+                recalculate();
+            }
+
+            function addAccessoryToCart(accessory) {
+                var price = accessory.salePrice || 0;
+
+                newAccessoryItems.push({ accessoryId: accessory.id, name: accessory.name, quantity: 1, salePrice: price });
+
+                var tbody = document.getElementById('itemsBody');
+                var tr = document.createElement('tr');
+                tr.setAttribute('data-newtype', 'accessory');
+                tr.setAttribute('data-newidx', newDeviceItems.length + newAccessoryItems.length - 1);
+                tr.innerHTML =
+                    '<td><span class="repair-badge repair-badge--pending">Aksesuar</span><span class="new-item-badge">YEN\u0130</span></td>' +
+                    '<td class="fw-semibold">' + escapeHtml(accessory.name) + '</td>' +
+                    '<td class="text-center"><input type="number" class="form-control form-control-sm text-center item-qty" value="1" min="1" required style="max-width:80px;margin:0 auto;" /></td>' +
+                    '<td class="text-end"><div class="input-group input-group-sm" style="max-width:140px;margin-left:auto;"><span class="input-group-text">\u20BA</span><input type="text" class="form-control form-control-sm text-end item-price" value="' + price.toFixed(2) + '" required /></div></td>' +
+                    '<td class="text-end fw-semibold item-total">' + formatCurrency(price) + '</td>' +
+                    '<td class="text-center"><button type="button" class="btn-remove-item" title="Kalemi kald\u0131r" onclick="removeItem(this)"><i class="fa-solid fa-trash-can"></i></button></td>';
+                tbody.appendChild(tr);
+
+                tr.querySelectorAll('.item-qty, .item-price').forEach(function (input) {
+                    input.addEventListener('input', function () {
+                        updateNewItemPrice(tr);
+                        recalculate();
+                    });
+                });
+
+                rebuildNewItemHiddens();
+                recalculate();
+            }
+
+            function updateNewItemPrice(tr) {
+                var isDevice = tr.getAttribute('data-newtype') === 'device';
+                var idx = parseInt(tr.getAttribute('data-newidx'));
+                var qty = parseInt(tr.querySelector('.item-qty').value) || 1;
+                var priceStr = (tr.querySelector('.item-price').value || '0').replace(',', '.');
+                var price = parseFloat(priceStr) || 0;
+
+                if (isDevice) {
+                    if (newDeviceItems[idx]) newDeviceItems[idx].salePrice = price;
+                } else {
+                    var accIdx = idx - newDeviceItems.length;
+                    if (newAccessoryItems[accIdx]) {
+                        newAccessoryItems[accIdx].quantity = qty;
+                        newAccessoryItems[accIdx].salePrice = price;
+                    }
+                }
+                rebuildNewItemHiddens();
+            }
+
+            function escapeHtml(text) {
+                var d = document.createElement('div');
+                d.textContent = text;
+                return d.innerHTML;
+            }
+
+            window.switchAddTab = function (tab) {
+                document.getElementById('tabDevice').classList.toggle('active', tab === 'device');
+                document.getElementById('tabAccessory').classList.toggle('active', tab === 'accessory');
+                document.getElementById('deviceSearchPanel').style.display = tab === 'device' ? '' : 'none';
+                document.getElementById('accessorySearchPanel').style.display = tab === 'accessory' ? '' : 'none';
+            };
+
+            var deviceInput = document.getElementById('deviceSearchInput');
+            var deviceResults = document.getElementById('deviceResults');
+
+            deviceInput.addEventListener('input', function () {
+                var q = this.value.toLowerCase().trim();
+                if (q.length < 1) { deviceResults.style.display = 'none'; return; }
+
+                var filtered = devices.filter(function (d) {
+                    var text = ((d.brandName || '') + ' ' + (d.modelName || '') + ' ' + (d.imei || '') + ' ' + (d.barcodeNumber || '')).toLowerCase();
+                    return text.indexOf(q) !== -1;
+                }).slice(0, 8);
+
+                if (filtered.length === 0) {
+                    deviceResults.innerHTML = '<div class="empty">Sonu\u00e7 bulunamad\u0131</div>';
+                } else {
+                    deviceResults.innerHTML = filtered.map(function (d) {
+                        var name = ((d.brandName || '') + ' ' + (d.modelName || '')).trim();
+                        var inCart = deviceIdsInCart.has(d.id);
+                        return '<div class="item' + (inCart ? ' disabled' : '') + '" data-id="' + d.id + '">' +
+                            '<div><span class="name">' + escapeHtml(name) + '</span>' +
+                            (d.imei ? '<br/><span class="meta">IMEI: ' + escapeHtml(d.imei) + '</span>' : '') +
+                            (d.condition ? ' <span class="meta">' + escapeHtml(d.condition) + '</span>' : '') +
+                            '</div>' +
+                            '<span class="price">' + (inCart ? 'Sepette' : formatCurrency(d.salePrice)) + '</span></div>';
+                    }).join('');
+                }
+                deviceResults.style.display = 'block';
+            });
+
+            deviceResults.addEventListener('click', function (e) {
+                var item = e.target.closest('.item');
+                if (!item || item.classList.contains('disabled')) return;
+                var id = parseInt(item.getAttribute('data-id'));
+                var device = devices.find(function (d) { return d.id === id; });
+                if (device) {
+                    addDeviceToCart(device);
+                    deviceInput.value = '';
+                    deviceResults.style.display = 'none';
+                }
+            });
+
+            var accInput = document.getElementById('accessorySearchInput');
+            var accResults = document.getElementById('accessoryResults');
+
+            accInput.addEventListener('input', function () {
+                var q = this.value.toLowerCase().trim();
+                if (q.length < 1) { accResults.style.display = 'none'; return; }
+
+                var filtered = accessories.filter(function (a) {
+                    var text = ((a.name || '') + ' ' + (a.categoryName || '') + ' ' + (a.barcodeNumber || '')).toLowerCase();
+                    return text.indexOf(q) !== -1;
+                }).slice(0, 8);
+
+                if (filtered.length === 0) {
+                    accResults.innerHTML = '<div class="empty">Sonu\u00e7 bulunamad\u0131</div>';
+                } else {
+                    accResults.innerHTML = filtered.map(function (a) {
+                        return '<div class="item" data-id="' + a.id + '">' +
+                            '<div><span class="name">' + escapeHtml(a.name) + '</span>' +
+                            '<br/><span class="meta">' + escapeHtml(a.categoryName || '') + ' \u00b7 Stok: ' + a.stockQuantity + '</span></div>' +
+                            '<span class="price">' + formatCurrency(a.salePrice) + '</span></div>';
+                    }).join('');
+                }
+                accResults.style.display = 'block';
+            });
+
+            accResults.addEventListener('click', function (e) {
+                var item = e.target.closest('.item');
+                if (!item) return;
+                var id = parseInt(item.getAttribute('data-id'));
+                var accessory = accessories.find(function (a) { return a.id === id; });
+                if (accessory) {
+                    addAccessoryToCart(accessory);
+                    accInput.value = '';
+                    accResults.style.display = 'none';
+                }
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!e.target.closest('#deviceSearchPanel')) deviceResults.style.display = 'none';
+                if (!e.target.closest('#accessorySearchPanel')) accResults.style.display = 'none';
+            });
+
+            paymentSelect.addEventListener('change', recalculate);
+            vatInput.addEventListener('input', recalculate);
+            commInput.addEventListener('input', recalculate);
+
+            document.querySelectorAll('.item-qty, .item-price').forEach(function (input) {
+                input.addEventListener('input', recalculate);
+            });
+
+            document.getElementById('editSaleForm').addEventListener('submit', function (e) {
+                var activeRows = document.querySelectorAll('#itemsBody tr:not(.removed-row)');
+                if (activeRows.length === 0) {
+                    e.preventDefault();
+                    alert('Sat\u0131\u015fta en az bir kalem bulunmal\u0131d\u0131r.');
+                    return;
+                }
+                if (!recalculate()) {
+                    e.preventDefault();
+                }
+            });
+
+            document.getElementById('editSaleForm').addEventListener('formdata', function (e) {
+                if (paymentSelect.value !== 'Kart') {
+                    e.formData.set('vatPercent', '');
+                    e.formData.set('commissionPercent', '');
+                }
+            });
+
+            recalculate();
+        })();
+    </script>
+}

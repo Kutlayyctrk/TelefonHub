@@ -1,0 +1,187 @@
+@model TT.Application.DTOs.Waste.WasteRecordCreateDto
+@using TT.Application.DTOs.Accessory
+@using TT.Application.DTOs.Part
+
+@{
+    ViewData["Title"] = "Yeni Zayi Kayd&#305;";
+    List<AccessoryReadDto> accessories = ViewBag.Accessories as List<AccessoryReadDto> ?? [];
+    List<PartReadDto> parts = ViewBag.Parts as List<PartReadDto> ?? [];
+}
+
+<div class="page-header mb-4">
+    <h4 class="mb-0">Yeni Zayi Kayd&#305;</h4>
+    <small class="text-muted">@ViewData["Breadcrumb"]</small>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header">
+                <i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>
+                Zayi / Fire Kayd&#305;
+            </div>
+            <div class="card-body">
+                <form asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" style="display:none"></div>
+
+                    <!-- Kalem Turu -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Kalem T&#252;r&#252; <span class="text-danger">*</span>
+                        </label>
+                        <select asp-for="ItemType" class="form-select" id="itemTypeSelect" required>
+                            <option value="">&#8212; Se&#231;iniz &#8212;</option>
+                            <option value="Accessory">Aksesuar</option>
+                            <option value="SparePart">Yedek Par&#231;a</option>
+                        </select>
+                        <span asp-validation-for="ItemType" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Aksesuar secimi -->
+                    <div class="mb-3" id="accessoryGroup" style="display:none">
+                        <label class="form-label fw-semibold">
+                            Aksesuar <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="accessorySelect">
+                            <option value="">&#8212; Aksesuar se&#231;iniz &#8212;</option>
+                            @foreach (var a in accessories)
+                            {
+                                <option value="@a.Id"
+                                        data-cost="@a.PurchasePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-stock="@a.StockQuantity">
+                                    @a.Name &mdash; Stok: @a.StockQuantity &mdash; Al&#305;&#351;: &#8378;@a.PurchasePrice.ToString("N2")
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Yedek Parca secimi -->
+                    <div class="mb-3" id="partGroup" style="display:none">
+                        <label class="form-label fw-semibold">
+                            Yedek Par&#231;a <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="partSelect">
+                            <option value="">&#8212; Yedek par&#231;a se&#231;iniz &#8212;</option>
+                            @foreach (var p in parts)
+                            {
+                                <option value="@p.Id"
+                                        data-cost="@p.PurchasePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-stock="@p.StockQuantity">
+                                    @p.Name &mdash; Stok: @p.StockQuantity &mdash; Al&#305;&#351;: &#8378;@p.PurchasePrice.ToString("N2")
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <input asp-for="ItemId" type="hidden" id="itemIdHidden" />
+                    <span asp-validation-for="ItemId" class="text-danger small"></span>
+
+                    <!-- Stok & Maliyet bilgisi -->
+                    <div class="alert alert-info py-2 mb-3" id="itemInfo" style="display:none">
+                        <small>
+                            <i class="fa-solid fa-circle-info me-1"></i>
+                            Mevcut Stok: <strong id="infoStock">&mdash;</strong>
+                            &nbsp;|&nbsp;
+                            Birim Maliyet: <strong id="infoCost">&mdash;</strong>
+                        </small>
+                    </div>
+
+                    <!-- Miktar -->
+                    <div class="mb-3">
+                        <label asp-for="Quantity" class="form-label fw-semibold"></label>
+                        <input asp-for="Quantity" type="number" class="form-control" min="1" id="quantityInput" />
+                        <span asp-validation-for="Quantity" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Toplam Maliyet onizleme -->
+                    <div class="alert alert-warning py-2 mb-3" id="totalPreview" style="display:none">
+                        <small>
+                            <i class="fa-solid fa-calculator me-1"></i>
+                            Tahmini Toplam Maliyet: <strong id="totalCostPreview">&mdash;</strong>
+                        </small>
+                    </div>
+
+                    <!-- Neden -->
+                    <div class="mb-4">
+                        <label asp-for="Reason" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Reason" class="form-control" rows="3"
+                                  placeholder="Zayi/fire nedeni (opsiyonel)..."></textarea>
+                        <span asp-validation-for="Reason" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-fill">
+                            <i class="fa-solid fa-floppy-disk me-1"></i> Kaydet
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary flex-fill">
+                            <i class="fa-solid fa-arrow-left me-1"></i> &#304;ptal
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const itemTypeSelect  = document.getElementById('itemTypeSelect');
+        const accessoryGroup  = document.getElementById('accessoryGroup');
+        const partGroup       = document.getElementById('partGroup');
+        const accessorySelect = document.getElementById('accessorySelect');
+        const partSelect      = document.getElementById('partSelect');
+        const itemIdHidden    = document.getElementById('itemIdHidden');
+        const itemInfo        = document.getElementById('itemInfo');
+        const infoStock       = document.getElementById('infoStock');
+        const infoCost        = document.getElementById('infoCost');
+        const quantityInput   = document.getElementById('quantityInput');
+        const totalPreview    = document.getElementById('totalPreview');
+        const totalCostPreview = document.getElementById('totalCostPreview');
+
+        let currentUnitCost = 0;
+
+        itemTypeSelect.addEventListener('change', function () {
+            const val = this.value;
+            accessoryGroup.style.display = (val === 'Accessory') ? '' : 'none';
+            partGroup.style.display      = (val === 'SparePart')  ? '' : 'none';
+            itemIdHidden.value = '';
+            itemInfo.style.display = 'none';
+            totalPreview.style.display = 'none';
+            currentUnitCost = 0;
+        });
+
+        function onItemSelected(select) {
+            const opt = select.options[select.selectedIndex];
+            if (!opt || !opt.value) {
+                itemIdHidden.value = '';
+                itemInfo.style.display = 'none';
+                return;
+            }
+            itemIdHidden.value = opt.value;
+            const stock = opt.getAttribute('data-stock');
+            const cost  = parseFloat(opt.getAttribute('data-cost')) || 0;
+            currentUnitCost = cost;
+            infoStock.textContent = stock;
+            infoCost.textContent  = '\u20ba' + cost.toFixed(2);
+            itemInfo.style.display = '';
+            updateTotal();
+        }
+
+        accessorySelect.addEventListener('change', function () { onItemSelected(this); });
+        partSelect.addEventListener('change',      function () { onItemSelected(this); });
+        quantityInput.addEventListener('input', updateTotal);
+
+        function updateTotal() {
+            const qty = parseInt(quantityInput.value) || 0;
+            if (qty > 0 && currentUnitCost > 0) {
+                totalCostPreview.textContent = '\u20ba' + (qty * currentUnitCost).toFixed(2);
+                totalPreview.style.display = '';
+            } else {
+                totalPreview.style.display = 'none';
+            }
+        }
+    </script>
+}

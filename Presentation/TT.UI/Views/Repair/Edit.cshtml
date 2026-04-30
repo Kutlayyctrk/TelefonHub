@@ -1,0 +1,1171 @@
+@model RepairUpdateDto
+@using TT.Application.DTOs.RepairItem
+@using System.Globalization
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool isKasiyer = userRoles.HasFlag(TenantRole.Kasiyer) && !isYonetici;
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
+    var repairItems = ViewBag.RepairItems as List<RepairItemReadDto> ?? new List<RepairItemReadDto>();
+    var partsCost = repairItems.Sum(i => i.TotalPurchasePrice);
+}
+
+<style>
+    .status-tab-group { display:flex; gap:.5rem; flex-wrap:wrap; }
+    .status-tab { display:inline-flex; align-items:center; gap:.375rem; padding:.5rem 1rem; border-radius:var(--radius-md,8px); font-size:.8125rem; font-weight:600; border:2px solid var(--border-light,#e2e8f0); background:#fff !important; color:var(--text-secondary,#64748b); cursor:pointer; transition:all .2s; white-space:nowrap; }
+    .status-tab:hover { border-color:#cbd5e1; background:#f8fafc !important; }
+    .status-tab.active { color:#fff !important; }
+
+    .status-tab--pending i   { color:#f59e0b; }
+    .status-tab--pending.active   { border-color:#f59e0b !important; background:#f59e0b !important; }
+    .status-tab--pending.active i { color:#fff !important; }
+    .status-tab--pending:not(.active):hover { border-color:#fbbf24; color:#92400e; background:#fffbeb !important; }
+
+    .status-tab--inspecting i { color:#3b82f6; }
+    .status-tab--inspecting.active { border-color:#3b82f6 !important; background:#3b82f6 !important; }
+    .status-tab--inspecting.active i { color:#fff !important; }
+    .status-tab--inspecting:not(.active):hover { border-color:#60a5fa; color:#1e40af; background:#eff6ff !important; }
+
+    .status-tab--repairing i  { color:#8b5cf6; }
+    .status-tab--repairing.active  { border-color:#8b5cf6 !important; background:#8b5cf6 !important; }
+    .status-tab--repairing.active i { color:#fff !important; }
+    .status-tab--repairing:not(.active):hover { border-color:#a78bfa; color:#5b21b6; background:#f5f3ff !important; }
+
+    .status-tab--repaired i   { color:#10b981; }
+    .status-tab--repaired.active   { border-color:#10b981 !important; background:#10b981 !important; }
+    .status-tab--repaired.active i { color:#fff !important; }
+    .status-tab--repaired:not(.active):hover { border-color:#34d399; color:#065f46; background:#ecfdf5 !important; }
+
+    .status-tab--delivered i  { color:#06b6d4; }
+    .status-tab--delivered.active  { border-color:#06b6d4 !important; background:#06b6d4 !important; }
+    .status-tab--delivered.active i { color:#fff !important; }
+    .status-tab--delivered:not(.active):hover { border-color:#22d3ee; color:#155e75; background:#ecfeff !important; }
+
+    /* Payment toggle buttons */
+    .payment-tab { display:inline-flex; align-items:center; padding:.5rem 1rem; border-radius:var(--radius-md,8px); font-size:.8125rem; font-weight:600; border:2px solid var(--border-light,#e2e8f0); background:#fff; color:var(--text-secondary,#64748b); cursor:pointer; transition:all .2s; white-space:nowrap; }
+    .payment-tab:hover { border-color:#cbd5e1; background:#f8fafc; }
+    .payment-tab.active { color:#fff !important; border-color:#10b981; background:#10b981; }
+</style>
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-pen-to-square me-2" style="color:var(--primary);"></i>Tamir Düzenle #@Model.Id</h1>
+    <div class="d-flex gap-2">
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-eye me-1"></i>Detay</a>
+        @if (Model.RepairStatus != RepairStatus.Cancelled)
+        {
+            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelRepairModal"><i class="fa-solid fa-ban me-1"></i>İptal Et</button>
+        }
+    </div>
+</div>
+
+<form asp-action="Edit" method="post" enctype="multipart/form-data" id="editRepairForm">
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="CustomerId" type="hidden" />
+    <input asp-for="DevicePassword" type="hidden" />
+    <input asp-for="FrontPhotoUrl" type="hidden" />
+    <input asp-for="BackPhotoUrl" type="hidden" />
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All" class="alert alert-danger small mb-3"></div>
+    }
+
+    <div class="row g-3">
+
+        <!-- ?? Left Column ?? -->
+        <div class="col-lg-7">
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label asp-for="RepairType" class="form-label">Tamir Türü</label>
+                            <select asp-for="RepairType" asp-items="EnumDisplayExtensions.ToSelectList<RepairType>()" class="form-select" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="DeviceBrandId" class="form-label">Marka</label>
+                            <select asp-for="DeviceBrandId" asp-items="@ViewBag.Brands" class="form-select" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="DeviceModelId" class="form-label">Model</label>
+                            <select asp-for="DeviceModelId" class="form-select" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="DeviceColor" class="form-label">Renk</label>
+                            <input asp-for="DeviceColor" class="form-control" placeholder="Ör: Siyah" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Arıza ve Fiyatlandırma Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--orange">
+                        <i class="fa-solid fa-screwdriver-wrench"></i>
+                    </div>
+                    <h6 class="detail-card__title">Arıza ve Fiyatlandırma</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label asp-for="FaultDescription" class="form-label">Arıza Açıklaması</label>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input fault-checkbox" type="checkbox" id="fault_screen" value="Ekran Değişimi">
+                                <label class="form-check-label" for="fault_screen">Ekran Değişimi</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input fault-checkbox" type="checkbox" id="fault_battery" value="Batarya Değişimi">
+                                <label class="form-check-label" for="fault_battery">Batarya Değişimi</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input fault-checkbox" type="checkbox" id="fault_socket" value="Soket Değişimi">
+                                <label class="form-check-label" for="fault_socket">Soket Değişimi</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input fault-checkbox" type="checkbox" id="fault_software" value="Yazılım İşlemi">
+                                <label class="form-check-label" for="fault_software">Yazılım İşlemi</label>
+                            </div>
+                        </div>
+                        <textarea asp-for="FaultDescription" class="form-control" rows="3" placeholder="Arıza detaylarını yazınız..."></textarea>
+                        <span asp-validation-for="FaultDescription" class="text-danger small"></span>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="RepairPrice" class="form-label fw-semibold">Tamir Ücreti <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">₺</span>
+                                <input asp-for="RepairPrice" type="number" class="form-control" min="0" step="0.01" placeholder="0.00" required
+                                       value="@Model.RepairPrice.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" />
+                            </div>
+                            <span asp-validation-for="RepairPrice" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="RepairStatus" class="form-label">Tamir Durumu</label>
+                            <input type="hidden" name="RepairStatus" id="RepairStatus" value="@((int)Model.RepairStatus)" />
+                            <div class="status-tab-group" id="statusTabGroup">
+                                <button type="button" class="status-tab status-tab--pending @(Model.RepairStatus == RepairStatus.Pending ? "active" : "")" data-value="@((int)RepairStatus.Pending)">
+                                    <i class="fa-solid fa-clock"></i> Beklemede
+                                </button>
+                                <button type="button" class="status-tab status-tab--repairing @(Model.RepairStatus == RepairStatus.BeingRepaired ? "active" : "")" data-value="@((int)RepairStatus.BeingRepaired)">
+                                    <i class="fa-solid fa-screwdriver-wrench"></i> Tamir Ediliyor
+                                </button>
+                                <button type="button" class="status-tab status-tab--repaired @(Model.RepairStatus == RepairStatus.Repaired ? "active" : "")" data-value="@((int)RepairStatus.Repaired)">
+                                    <i class="fa-solid fa-circle-check"></i> Tamir Edildi
+                                </button>
+                                <button type="button" class="status-tab status-tab--delivered @(Model.RepairStatus == RepairStatus.Delivered ? "active" : "")" data-value="@((int)RepairStatus.Delivered)">
+                                    <i class="fa-solid fa-truck"></i> Teslim Edildi
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Süre Takibi Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon" style="background:rgba(234,88,12,.1);color:#ea580c;">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                    </div>
+                    <h6 class="detail-card__title">Süre Takibi</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="DeliveryDeadline" class="form-label">Teslim Süresi</label>
+                            <input asp-for="DeliveryDeadline" type="datetime-local" class="form-control" required />
+                            <span asp-validation-for="DeliveryDeadline" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Notlar Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-note-sticky"></i>
+                    </div>
+                    <h6 class="detail-card__title">Notlar</h6>
+                </div>
+                <div class="detail-card__body">
+                    <label asp-for="TechnicianNotes" class="form-label">Teknisyen Notları</label>
+                    <textarea asp-for="TechnicianNotes" class="form-control" rows="3" placeholder="Yapılan işlemler, ek notlar..."></textarea>
+                </div>
+            </div>
+
+            <!-- 5. Fotoğraflar Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-camera"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fotoğraflar</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Ön Fotoğraf</label>
+                            @if (!string.IsNullOrEmpty(Model.FrontPhotoUrl))
+                            {
+                                <div class="edit-photo-preview mb-2">
+                                    <img src="@Model.FrontPhotoUrl" alt="Ön fotoğraf" />
+                                </div>
+                            }
+                            <div class="input-group">
+                                <input type="file" name="frontPhoto" id="frontPhotoFile" accept="image/*" class="form-control" />
+                                <label class="btn btn-outline-secondary mb-0" for="frontPhotoCam" title="Kameradan Çek">
+                                    <i class="fa-solid fa-camera"></i>
+                                </label>
+                                <input type="file" id="frontPhotoCam" accept="image/*" capture="environment" class="d-none" onchange="syncCameraFile(this, 'frontPhotoFile')" />
+                            </div>
+                            <small class="text-muted d-block mt-1" style="font-size: 0.70rem;">(Kamera butonu sadece mobil/tablet içindir)</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Arka Fotoğraf</label>
+                            @if (!string.IsNullOrEmpty(Model.BackPhotoUrl))
+                            {
+                                <div class="edit-photo-preview mb-2">
+                                    <img src="@Model.BackPhotoUrl" alt="Arka fotoğraf" />
+                                </div>
+                            }
+                            <div class="input-group">
+                                <input type="file" name="backPhoto" id="backPhotoFile" accept="image/*" class="form-control" />
+                                <label class="btn btn-outline-secondary mb-0" for="backPhotoCam" title="Kameradan Çek">
+                                    <i class="fa-solid fa-camera"></i>
+                                </label>
+                                <input type="file" id="backPhotoCam" accept="image/*" capture="environment" class="d-none" onchange="syncCameraFile(this, 'backPhotoFile')" />
+                            </div>
+                            <small class="text-muted d-block mt-1" style="font-size: 0.70rem;">(Kamera butonu sadece mobil/tablet içindir)</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ?? Right Column ?? -->
+        <div class="col-lg-5">
+
+            <!-- 5. Kullanılan Parçalar Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--orange">
+                        <i class="fa-solid fa-microchip"></i>
+                    </div>
+                    <h6 class="detail-card__title">Kullanılan Parçalar</h6>
+                    @if (repairItems.Any())
+                    {
+                        <span class="ms-auto text-muted" style="font-size:.75rem;">@repairItems.Count parça</span>
+                    }
+                </div>
+
+                @if (repairItems.Any())
+                {
+                    <div class="detail-card__body p-0">
+                        <div class="table-responsive">
+                            <table class="table edit-parts-table">
+                                <thead>
+                                    <tr>
+                                        <th>Parça</th>
+                                        <th class="text-center">Adet</th>
+                                        @if (canViewProfit)
+                                        {
+                                        <th class="text-end">Alış</th>
+                                        <th class="text-end">Toplam Maliyet</th>
+                                        }
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in repairItems)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@item.PartName</td>
+                                            <td class="text-center">@item.Quantity</td>
+                                            @if (canViewProfit)
+                                            {
+                                            <td class="text-end">@item.UnitPurchasePrice.ToString("C")</td>
+                                            <td class="text-end fw-semibold">@item.TotalPurchasePrice.ToString("C")</td>
+                                            }
+                                            <td class="text-center">
+                                                <div class="repair-sub-form" data-action="@Url.Action("RemoveRepairItem")" style="display:inline;">
+                                                    <input type="hidden" name="repairItemId" value="@item.Id" />
+                                                    <input type="hidden" name="repairId" value="@Model.Id" />
+                                                    <button type="button" class="btn btn-sm btn-outline-danger repair-sub-submit" title="Kaldır">
+                                                        <i class="fa-solid fa-trash-can"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                @if (canViewProfit)
+                                {
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="2" class="text-end fw-semibold">Parça Maliyeti</td>
+                                        <td></td>
+                                        <td class="text-end fw-semibold" style="color:var(--warning);">@partsCost.ToString("C")</td>
+                                        <td></td>
+                                    </tr>
+                                    <tr class="edit-parts-table__total-row">
+                                        <td colspan="2" class="text-end fw-bold">Kâr (Tamir Ücreti - Maliyet)</td>
+                                        <td></td>
+                                        <td class="text-end fw-bold" style="color:var(--success);">@((Model.RepairPrice - partsCost).ToString("C"))</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                                }
+                            </table>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="detail-card__body">
+                        <div class="text-center text-muted py-3" style="font-size:.8rem;">
+                            <i class="fa-solid fa-inbox d-block mb-2" style="font-size:1.5rem;opacity:.3;"></i>
+                            Henüz parça eklenmemiş.
+                        </div>
+                    </div>
+                }
+
+                <!-- Add Part Form -->
+                <div class="edit-parts-add">
+                    <div class="repair-sub-form" data-action="@Url.Action("AddRepairItem")">
+                        <input type="hidden" name="repairId" value="@Model.Id" />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-12">
+                                <label class="form-label">Kategori</label>
+                                <select id="PartCategoryId" asp-items="@ViewBag.PartCategories" class="form-select">
+                                    <option value="">Seçiniz</option>
+                                </select>
+                            </div>
+                            <div class="col-8">
+                                <label class="form-label">Parça</label>
+                                <select id="PartId" name="partId" class="form-select">
+                                    <option value="">Seçiniz</option>
+                                </select>
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label">Adet</label>
+                                <input type="number" name="quantity" value="1" min="1" class="form-control" />
+                            </div>
+                            <div class="col-12">
+                                <button type="button" class="btn btn-success w-100 repair-sub-submit"><i class="fa-solid fa-plus me-1"></i>Parça Ekle</button>
+                            </div>
+                            <div class="col-12">
+                                <button type="button" class="btn btn-outline-primary btn-sm w-100" data-bs-toggle="modal" data-bs-target="#quickPartModal" style="font-size:.78rem;">
+                                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Yeni Parça Tanımla
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ödeme Bilgileri Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-credit-card"></i>
+                    </div>
+                    <h6 class="detail-card__title">Ödeme Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    @if (isYonetici || isKasiyer)
+                    {
+                    <input type="hidden" name="PaymentStatus" id="PaymentStatusHidden" value="@((int)Model.PaymentStatus)" />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Ödeme Durumu</label>
+                        <div class="payment-btn-group d-flex gap-2 flex-wrap">
+                            <button type="button" class="payment-tab @(Model.PaymentStatus == PaymentStatus.Unpaid ? "active" : "")" data-value="@((int)PaymentStatus.Unpaid)">
+                                <i class="fa-solid fa-clock me-1"></i>Ödenmedi
+                            </button>
+                            <button type="button" class="payment-tab @(Model.PaymentStatus == PaymentStatus.PaidCash ? "active" : "")" data-value="@((int)PaymentStatus.PaidCash)">
+                                <i class="fa-solid fa-money-bill-wave me-1"></i>Nakit ile Ödendi
+                            </button>
+                            <button type="button" class="payment-tab @(Model.PaymentStatus == PaymentStatus.PaidCard ? "active" : "")" data-value="@((int)PaymentStatus.PaidCard)">
+                                <i class="fa-solid fa-credit-card me-1"></i>Kart ile Ödendi
+                            </button>
+                            <button type="button" class="payment-tab @(Model.PaymentStatus == PaymentStatus.PaidTransfer ? "active" : "")" data-value="@((int)PaymentStatus.PaidTransfer)">
+                                <i class="fa-solid fa-building-columns me-1"></i>Havale ile Ödendi
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KDV & Komisyon (Kart ile Ödendi seçildiğinde görünür) -->
+                    <input type="hidden" asp-for="VatPercent" id="VatPercentHidden" />
+                    <input type="hidden" asp-for="CommissionPercent" id="CommissionPercentHidden" />
+                    <div id="repairVatCommSection" class="@(Model.PaymentStatus == PaymentStatus.PaidCard ? "" : "d-none")">
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label mb-1" style="font-size:.75rem;color:var(--text-muted);">KDV (%)</label>
+                                <input type="number" id="repairVatPercent" class="form-control form-control-sm" min="0" max="100" step="0.01" value="" placeholder="&#214;rn: 20" style="font-size:.8rem;" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" style="font-size:.75rem;color:var(--text-muted);">Komisyon (%)</label>
+                                <input type="number" id="repairCommPercent" class="form-control form-control-sm" min="0" max="100" step="0.01" value="" placeholder="&#214;rn: 3" style="font-size:.8rem;" />
+                            </div>
+                        </div>
+                        <div id="repairVatCommBreakdown" class="d-none" style="font-size:.78rem;">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="text-muted">Ara Toplam</span>
+                                <span class="fw-semibold" id="repairSubTotal">&#8378;0,00</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-1" id="repairVatRow" style="display:none!important;">
+                                <span class="text-muted">KDV (<span id="repairVatLabel">0</span>%)</span>
+                                <span class="fw-semibold" id="repairVatAmount">&#8378;0,00</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-1" id="repairCommRow" style="display:none!important;">
+                                <span class="text-muted">Komisyon (<span id="repairCommLabel">0</span>%)</span>
+                                <span class="fw-semibold" id="repairCommAmount">&#8378;0,00</span>
+                            </div>
+                            <hr class="my-2" style="border-color:rgba(16,185,129,.15);" />
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold">Tahsil Edilecek</span>
+                                <span class="fw-bold" style="font-size:1.1rem;color:var(--success);" id="repairFinalTotal">&#8378;0,00</span>
+                            </div>
+                        </div>
+                        <div class="mt-2 p-2 rounded" style="background:rgba(59,130,246,.04);font-size:.7rem;color:var(--text-muted);">
+                            <i class="fa-solid fa-circle-info me-1"></i>KDV ve komisyon toplam fiyat&#305; de&#287;i&#351;tirmez, k&#226;rdan d&#252;&#351;&#252;l&#252;r.
+                        </div>
+                    </div>
+                    }
+                    else
+                    {
+                        <input type="hidden" name="PaymentStatus" value="@((int)Model.PaymentStatus)" />
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ??? Sticky Bottom Bar ??? -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Güncelle</button>
+        </div>
+    </div>
+</form>
+
+<!-- Quick Part Modal -->
+<div class="modal fade" id="quickPartModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);">
+            <div class="modal-header" style="background:#f0fdf4;border-bottom:1px solid #bbf7d0;">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#166534;">
+                    <i class="fa-solid fa-wand-magic-sparkles me-2"></i>Yeni Parça Tanımla
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Kategori <span class="text-danger">*</span></label>
+                    <select id="qpCategoryId" class="form-select">
+                        <option value="">Seçiniz</option>
+                        @if (ViewBag.PartCategories is SelectList partCatList)
+                        {
+                            @foreach (var item in partCatList)
+                            {
+                                <option value="@item.Value">@item.Text</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Parça Adı <span class="text-danger">*</span></label>
+                    <input type="text" id="qpName" class="form-control" placeholder="Örn: iPhone 17 Pro Max Ekran" maxlength="100" />
+                </div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Stok Adedi</label>
+                        <input type="number" id="qpStockQuantity" class="form-control" min="0" value="1" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Alış Fiyatı (&#8378;)</label>
+                        <input type="number" id="qpPurchasePrice" class="form-control" min="0" step="0.01" value="0" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Tedarikçi</label>
+                        <select id="qpSupplierIdNew" class="form-select">
+                            <option value="">Seçiniz (Opsiyonel)</option>
+                            @if (ViewBag.Suppliers is SelectList supplierListNew)
+                            {
+                                @foreach (var item in supplierListNew)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-3 p-2 rounded" style="background:rgba(59,130,246,.04);font-size:.72rem;color:var(--text-muted);">
+                    <i class="fa-solid fa-circle-info me-1" style="color:var(--primary);"></i>
+                    Parça hızlıca tanımlanacak ve kategorisindeki parça listesine eklenecektir. Sonrasında yukarıdan seçip tamire dahil edebilirsiniz.
+                </div>
+                <div id="qpResultMsg" class="mt-2 d-none" style="font-size:.8rem;"></div>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid #f0f0f5;">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-success btn-sm" id="qpSubmitBtn">
+                    <i class="fa-solid fa-check me-1"></i>Tanımla ve Ekle
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Repair Modal -->
+@if (Model.RepairStatus != RepairStatus.Delivered && Model.RepairStatus != RepairStatus.Cancelled)
+{
+<div class="modal fade" id="cancelRepairModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);">
+            <div class="modal-header" style="background:#fef2f2;border-bottom:1px solid #fecaca;">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#991b1b;">
+                    <i class="fa-solid fa-ban me-2"></i>Tamiri İptal Et
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                <div class="modal-body">
+                    <p class="text-muted" style="font-size:.875rem;">Bu tamir kaydını iptal etmek istediğinize emin misiniz? İptal nedenini yazınız.</p>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">İptal Nedeni <span class="text-danger">*</span></label>
+                        <textarea name="cancellationReason" class="form-control" rows="3" required placeholder="İptal nedenini yazınız..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-ban me-1"></i>İptal Et</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+}
+
+<!-- Quick Purchase Modal -->
+<div class="modal fade" id="quickPurchaseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);">
+            <div class="modal-header" style="background:#eff6ff;border-bottom:1px solid #bfdbfe;">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#1e40af;">
+                    <i class="fa-solid fa-cart-plus me-2"></i>Hızlı Stok Alımı
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3 p-2 rounded" style="background:rgba(245,158,11,.06);font-size:.8rem;color:#92400e;">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                    <strong id="qpPartNameLabel"></strong> parçasının stoğu tükenmiş. Hızlı alım yaparak stoğu artırabilirsiniz.
+                </div>
+                <input type="hidden" id="qpPartId" />
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Adet <span class="text-danger">*</span></label>
+                        <input type="number" id="qpQuantity" class="form-control" min="1" value="1" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Alış Fiyatı (&#8378;) <span class="text-danger">*</span></label>
+                        <input type="number" id="qpUnitCost" class="form-control" min="0" step="0.01" value="0" />
+                    </div>
+                    <div class="col-12 mt-3">
+                        <label class="form-label fw-semibold">Tedarikçi</label>
+                        <select id="qpSupplierId" class="form-select">
+                            <option value="">Seçiniz (Opsiyonel)</option>
+                            @if (ViewBag.Suppliers is SelectList supplierList)
+                            {
+                                @foreach (var item in supplierList)
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-3 p-2 rounded" style="background:rgba(59,130,246,.04);font-size:.72rem;color:var(--text-muted);">
+                    <i class="fa-solid fa-circle-info me-1" style="color:var(--primary);"></i>
+                    Alış fiyatı, ağırlıklı ortalama maliyet hesabıyla mevcut fiyata dahil edilecektir.
+                </div>
+                <div id="qpResultMsg" class="mt-2 d-none" style="font-size:.8rem;"></div>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid #f0f0f5;">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-primary btn-sm" id="qpPurchaseBtn">
+                    <i class="fa-solid fa-cart-plus me-1"></i>Hızlı Alım Yap
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Zero Stock Confirm Modal -->
+<div class="modal fade" id="zeroStockConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);">
+            <div class="modal-header" style="background:#fefce8;border-bottom:1px solid #fde68a;">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#92400e;">
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i>Stok Uyarısı
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0" style="font-size:.875rem;color:var(--text-secondary);">
+                    <strong id="zscPartName"></strong> parçasının stoğu elinizde yok. Hızlı alım yapmak ister misiniz?
+                </p>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid #f0f0f5;">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hayır</button>
+                <button type="button" class="btn btn-primary btn-sm" id="zscYesBtn">
+                    <i class="fa-solid fa-check me-1"></i>Evet, Hızlı Alım Yap
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+<script src="~/js/brand-model-cascade.js" asp-append-version="true"></script>
+<script>initBrandModelCascade('DeviceBrandId', 'DeviceModelId', '@Model.DeviceModelId');</script>
+<script src="~/js/category-part-cascade.js" asp-append-version="true"></script>
+<script>initCategoryPartCascade('PartCategoryId', 'PartId', null);</script>
+<script>
+$(function () {
+    var s2opts = { theme: 'bootstrap-5', language: 'tr', width: '100%', placeholder: 'Seçiniz', allowClear: true };
+    $('#DeviceBrandId').select2(s2opts);
+    $('#DeviceModelId').select2(s2opts);
+    $('#PartCategoryId').select2(s2opts);
+    $('#PartId').select2(s2opts);
+    $('#qpCategoryId').select2($.extend({}, s2opts, { dropdownParent: $('#quickPartModal') }));
+    $('#qpSupplierId').select2($.extend({}, s2opts, { dropdownParent: $('#quickPurchaseModal') }));
+
+    // Hızlı Arıza Seçimi Mantığı
+    function initFaultCheckboxes() {
+        var currentText = $('#FaultDescription').val() || '';
+        $('.fault-checkbox').each(function () {
+            var val = $(this).val();
+            if (currentText.includes(val)) {
+                $(this).prop('checked', true);
+            }
+        });
+    }
+    initFaultCheckboxes();
+
+    $('.fault-checkbox').on('change', function () {
+        var val = $(this).val();
+        var currentText = $('#FaultDescription').val() || '';
+        
+        if ($(this).is(':checked')) {
+            if (currentText.length > 0) {
+                if (!currentText.includes(val)) {
+                    $('#FaultDescription').val(currentText + (currentText.endsWith(' ') ? '' : ' ') + val);
+                }
+            } else {
+                $('#FaultDescription').val(val);
+            }
+        } else {
+            var newText = currentText.replace(val, '').replace(/\s{2,}/g, ' ').trim();
+            $('#FaultDescription').val(newText);
+        }
+    });
+});
+</script>
+    <script>
+        // Quick Part creation
+        (function () {
+            var btn = document.getElementById('qpSubmitBtn');
+            if (!btn) return;
+
+            btn.addEventListener('click', function () {
+                var catId = parseInt(document.getElementById('qpCategoryId').value) || 0;
+                var name = (document.getElementById('qpName').value || '').trim();
+                var stock = parseInt(document.getElementById('qpStockQuantity').value) || 0;
+                var purchase = parseFloat(document.getElementById('qpPurchasePrice').value) || 0;
+                var supplierEl = document.getElementById('qpSupplierIdNew');
+                var supplierId = supplierEl && supplierEl.value ? parseInt(supplierEl.value) : null;
+                var msgEl = document.getElementById('qpResultMsg');
+
+                if (catId <= 0) { showMsg(msgEl, 'Kategori seçiniz.', true); return; }
+                if (name.length === 0) { showMsg(msgEl, 'Parça adı giriniz.', true); return; }
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Kaydediliyor...';
+
+                var token = document.querySelector('input[name="__RequestVerificationToken"]');
+                fetch('@Url.Action("CreateQuickPart", "Repair")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token ? token.value : ''
+                    },
+                    body: JSON.stringify({
+                        categoryId: catId,
+                        name: name,
+                        stockQuantity: stock,
+                        purchasePrice: purchase,
+                        supplierId: supplierId
+                    })
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-check me-1"></i>Tan\u0131mla ve Ekle';
+                    if (data.success) {
+                        showMsg(msgEl, 'Par\u00e7a ba\u015far\u0131yla tan\u0131mland\u0131!', false);
+                        // Set category dropdown and reload parts
+                        var catSelect = document.getElementById('PartCategoryId');
+                        if (catSelect) {
+                            catSelect.value = catId;
+                            catSelect.dispatchEvent(new Event('change'));
+                        }
+                        // Auto-select the new part after a short delay for cascade load
+                        setTimeout(function () {
+                            var partSelect = document.getElementById('PartId');
+                            if (partSelect && data.partId) {
+                                partSelect.value = data.partId;
+                            }
+                        }, 500);
+                        // Clear modal fields
+                        document.getElementById('qpName').value = '';
+                        document.getElementById('qpStockQuantity').value = '1';
+                        document.getElementById('qpPurchasePrice').value = '0';
+                        // Close modal after brief success message
+                        setTimeout(function () {
+                            var modal = bootstrap.Modal.getInstance(document.getElementById('quickPartModal'));
+                            if (modal) modal.hide();
+                            msgEl.classList.add('d-none');
+                        }, 1200);
+                    } else {
+                        showMsg(msgEl, data.message || 'Hata olu\u015ftu.', true);
+                    }
+                })
+                .catch(function () {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-check me-1"></i>Tan\u0131mla ve Ekle';
+                    showMsg(msgEl, 'Ba\u011flant\u0131 hatas\u0131.', true);
+                });
+            });
+
+            function showMsg(el, msg, isError) {
+                el.textContent = msg;
+                el.className = 'mt-2 p-2 rounded';
+                el.style.fontSize = '.8rem';
+                if (isError) {
+                    el.style.background = 'rgba(239,68,68,.08)';
+                    el.style.color = '#dc2626';
+                } else {
+                    el.style.background = 'rgba(16,185,129,.08)';
+                    el.style.color = '#059669';
+                }
+            }
+        })();
+    </script>
+    <script>
+        // Payment Status toggle buttons + KDV/Commission
+        (function () {
+            var payHidden = document.getElementById('PaymentStatusHidden');
+            var section = document.getElementById('repairVatCommSection');
+            var PAID_CARD = @((int)PaymentStatus.PaidCard);
+
+            // Read RepairPrice live from the input each time (never cache it in a closure
+            // variable — the user may edit it before clicking a payment tab).
+            function getRepairPrice() {
+                var input = document.querySelector('[name="RepairPrice"]');
+                var val = input ? parseFloat(input.value) : NaN;
+                return isNaN(val) ? @(Model.RepairPrice.ToString("F2", CultureInfo.InvariantCulture)) : val;
+            }
+
+            function fmtTL(n) { return '\u20ba' + n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+            function toggleSection(val) {
+                if (val === PAID_CARD) {
+                    section.classList.remove('d-none');
+                } else {
+                    section.classList.add('d-none');
+                    document.getElementById('repairVatPercent').value = '';
+                    document.getElementById('repairCommPercent').value = '';
+                    document.getElementById('VatPercentHidden').value = '';
+                    document.getElementById('CommissionPercentHidden').value = '';
+                    document.getElementById('repairVatCommBreakdown').classList.add('d-none');
+                }
+            }
+
+            function recalc() {
+                var grandTotal = getRepairPrice();
+                var vatPct = parseFloat(document.getElementById('repairVatPercent').value) || 0;
+                var commPct = parseFloat(document.getElementById('repairCommPercent').value) || 0;
+                document.getElementById('VatPercentHidden').value = vatPct > 0 ? vatPct : '';
+                document.getElementById('CommissionPercentHidden').value = commPct > 0 ? commPct : '';
+                var breakdown = document.getElementById('repairVatCommBreakdown');
+                if (vatPct > 0 || commPct > 0) {
+                    breakdown.classList.remove('d-none');
+                    document.getElementById('repairSubTotal').textContent = fmtTL(grandTotal);
+                    var vatAmt = grandTotal * vatPct / 100;
+                    var afterVat = grandTotal + vatAmt;
+                    var commAmt = afterVat * commPct / 100;
+                    // finalTotal = grandTotal (KDV & Komisyon are internal deductions, not additions)
+                    var finalTotal = grandTotal;
+                    var vatRow = document.getElementById('repairVatRow');
+                    var commRow = document.getElementById('repairCommRow');
+                    if (vatPct > 0) {
+                        document.getElementById('repairVatLabel').textContent = vatPct;
+                        document.getElementById('repairVatAmount').textContent = fmtTL(vatAmt);
+                        vatRow.style.cssText = ''; vatRow.classList.remove('d-none');
+                    } else { vatRow.style.cssText = 'display:none!important;'; }
+                    if (commPct > 0) {
+                        document.getElementById('repairCommLabel').textContent = commPct;
+                        document.getElementById('repairCommAmount').textContent = fmtTL(commAmt);
+                        commRow.style.cssText = ''; commRow.classList.remove('d-none');
+                    } else { commRow.style.cssText = 'display:none!important;'; }
+                    document.getElementById('repairFinalTotal').textContent = fmtTL(finalTotal);
+                } else { breakdown.classList.add('d-none'); }
+            }
+
+            document.querySelectorAll('.payment-tab').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.querySelectorAll('.payment-tab').forEach(function (b) { b.classList.remove('active'); });
+                    btn.classList.add('active');
+                    var val = parseInt(btn.dataset.value);
+                    payHidden.value = val;
+                    toggleSection(val);
+                });
+            });
+
+            document.getElementById('repairVatPercent').addEventListener('input', recalc);
+            document.getElementById('repairCommPercent').addEventListener('input', recalc);
+
+            // Init
+            toggleSection(parseInt(payHidden.value));
+            recalc();
+        })();
+    </script>
+    <script>
+        (function () {
+            var hiddenInput = document.getElementById('RepairStatus');
+            var tabGroup = document.getElementById('statusTabGroup');
+            if (!hiddenInput || !tabGroup) return;
+            var tabs = tabGroup.querySelectorAll('.status-tab');
+
+            var statusColors = {
+                'pending':    { bg: '#f59e0b', border: '#f59e0b' },
+                'inspecting': { bg: '#3b82f6', border: '#3b82f6' },
+                'repairing':  { bg: '#8b5cf6', border: '#8b5cf6' },
+                'repaired':   { bg: '#10b981', border: '#10b981' },
+                'delivered':  { bg: '#06b6d4', border: '#06b6d4' }
+            };
+
+            function getStatusKey(el) {
+                var cls = el.className;
+                if (cls.indexOf('--pending') !== -1) return 'pending';
+                if (cls.indexOf('--inspecting') !== -1) return 'inspecting';
+                if (cls.indexOf('--repairing') !== -1) return 'repairing';
+                if (cls.indexOf('--repaired') !== -1) return 'repaired';
+                if (cls.indexOf('--delivered') !== -1) return 'delivered';
+                return null;
+            }
+
+            function setActive(val) {
+                val = String(val);
+                tabs.forEach(function (t) {
+                    var isActive = t.dataset.value === val;
+                    t.classList.toggle('active', isActive);
+                    if (isActive) {
+                        var key = getStatusKey(t);
+                        var c = key ? statusColors[key] : null;
+                        if (c) {
+                            t.style.background = c.bg;
+                            t.style.borderColor = c.border;
+                            t.style.color = '#fff';
+                        }
+                        var icon = t.querySelector('i');
+                        if (icon) icon.style.color = '#fff';
+                    } else {
+                        t.style.background = '';
+                        t.style.borderColor = '';
+                        t.style.color = '';
+                        var icon = t.querySelector('i');
+                        if (icon) icon.style.color = '';
+                    }
+                });
+                hiddenInput.value = val;
+            }
+
+            setActive(hiddenInput.value);
+
+            tabs.forEach(function (t) {
+                t.addEventListener('click', function () {
+                    setActive(t.dataset.value);
+                });
+            });
+        })();
+    </script>
+    <script>
+        (function () {
+            const mainForm = document.getElementById('editRepairForm');
+            const fieldNames = [
+                'repairDto.CustomerId',
+                'repairDto.RepairType',
+                'repairDto.DeviceBrandId', 'repairDto.DeviceModelId', 'repairDto.DeviceColor',
+                'repairDto.FaultDescription', 'repairDto.DevicePassword',
+                'repairDto.FrontPhotoUrl', 'repairDto.BackPhotoUrl',
+                'repairDto.RepairPrice',
+                'repairDto.RepairStatus', 'repairDto.PaymentStatus',
+                'repairDto.TechnicianNotes',
+                'repairDto.DeliveryDeadline',
+                'repairDto.VatPercent', 'repairDto.CommissionPercent'
+            ];
+            const sourceIds = [
+                'CustomerId',
+                'RepairType',
+                'DeviceBrandId', 'DeviceModelId', 'DeviceColor',
+                'FaultDescription', 'DevicePassword',
+                'FrontPhotoUrl', 'BackPhotoUrl',
+                'RepairPrice',
+                'RepairStatus', 'PaymentStatusHidden',
+                'TechnicianNotes',
+                'DeliveryDeadline',
+                'VatPercentHidden', 'CommissionPercentHidden'
+            ];
+
+            document.querySelectorAll('.repair-sub-submit').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var container = btn.closest('.repair-sub-form');
+                    var action = container.getAttribute('data-action');
+                    var form = document.createElement('form');
+                    form.method = 'post';
+                    form.action = action;
+                    form.style.display = 'none';
+
+                    // Copy sub-form fields
+                    container.querySelectorAll('input, select').forEach(function (el) {
+                        if (el.name) {
+                            var hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = el.name;
+                            hidden.value = el.value;
+                            form.appendChild(hidden);
+                        }
+                    });
+
+                    // Copy main form fields for repairDto
+                    for (var i = 0; i < sourceIds.length; i++) {
+                        var src = mainForm.querySelector('[name="' + sourceIds[i] + '"]');
+                        if (src) {
+                            var hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = fieldNames[i];
+                            // For numeric inputs use parseFloat → invariant string to avoid
+                            // Turkish locale comma-separator being misread by the .NET model
+                            // binder as a thousands separator (e.g. "1500,00" → 150000).
+                            if (src.type === 'number') {
+                                var num = parseFloat(src.value);
+                                hidden.value = isNaN(num) ? '0' : num.toString();
+                            } else {
+                                hidden.value = src.value;
+                            }
+                            form.appendChild(hidden);
+                        }
+                    }
+
+                    // Add anti-forgery token from main form
+                    var token = mainForm.querySelector('input[name="__RequestVerificationToken"]');
+                    if (token) {
+                        var tokenInput = document.createElement('input');
+                        tokenInput.type = 'hidden';
+                        tokenInput.name = '__RequestVerificationToken';
+                        tokenInput.value = token.value;
+                        form.appendChild(tokenInput);
+                    }
+
+                    document.body.appendChild(form);
+                    form.submit();
+                });
+            });
+        })();
+    </script>
+    <script>
+        function syncCameraFile(camInput, fileInputId) {
+            if (camInput.files && camInput.files.length > 0) {
+                var fileInput = document.getElementById(fileInputId);
+                try {
+                    var dt = new DataTransfer();
+                    dt.items.add(camInput.files[0]);
+                    fileInput.files = dt.files;
+                    fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+                } catch(e) { }
+                camInput.value = '';
+            }
+        }
+    </script>
+    <script>
+        // Quick Purchase flow for zero-stock parts
+        (function () {
+            var partSelect = document.getElementById('PartId');
+            if (!partSelect) return;
+
+            var pendingPartId = null;
+            var pendingPartName = '';
+            var pendingPurchasePrice = 0;
+
+            // Listen for part selection change (jQuery for Select2 compat)
+            if (typeof $ !== 'undefined') {
+                $(partSelect).on('change', function () {
+                    checkStockOnSelect();
+                });
+            } else {
+                partSelect.addEventListener('change', function () {
+                    checkStockOnSelect();
+                });
+            }
+
+            function checkStockOnSelect() {
+                var selected = partSelect.options[partSelect.selectedIndex];
+                if (!selected || !selected.value) return;
+
+                var stock = parseInt(selected.getAttribute('data-stock'));
+                if (isNaN(stock)) return; // No stock data = skip
+                if (stock > 0) return; // Has stock = normal flow
+
+                // Zero stock detected
+                var rawName = selected.textContent;
+                // Strip the stock label suffix for display
+                pendingPartName = rawName.replace(/\s*\(Stok:.*\)\s*$/, '').trim();
+                pendingPartId = parseInt(selected.value);
+                pendingPurchasePrice = parseFloat(selected.getAttribute('data-purchase-price')) || 0;
+
+                // Show confirm modal
+                document.getElementById('zscPartName').textContent = pendingPartName;
+                var confirmModal = new bootstrap.Modal(document.getElementById('zeroStockConfirmModal'));
+                confirmModal.show();
+            }
+
+            // "Evet" button in confirm modal
+            document.getElementById('zscYesBtn').addEventListener('click', function () {
+                var confirmModal = bootstrap.Modal.getInstance(document.getElementById('zeroStockConfirmModal'));
+                if (confirmModal) confirmModal.hide();
+
+                // Fill and show Quick Purchase modal
+                document.getElementById('qpPartNameLabel').textContent = pendingPartName;
+                document.getElementById('qpPartId').value = pendingPartId;
+                document.getElementById('qpQuantity').value = 1;
+                document.getElementById('qpUnitCost').value = pendingPurchasePrice > 0 ? pendingPurchasePrice.toFixed(2) : '';
+                var msgEl = document.getElementById('qpResultMsg');
+                msgEl.classList.add('d-none');
+
+                var purchaseModal = new bootstrap.Modal(document.getElementById('quickPurchaseModal'));
+                purchaseModal.show();
+            });
+
+            // "Hızlı Alım Yap" button
+            var purchaseBtn = document.getElementById('qpPurchaseBtn');
+            purchaseBtn.addEventListener('click', function () {
+                var partId = parseInt(document.getElementById('qpPartId').value) || 0;
+                var qty = parseInt(document.getElementById('qpQuantity').value) || 0;
+                var price = parseFloat(document.getElementById('qpUnitCost').value) || 0;
+                var supplierId = document.getElementById('qpSupplierId')?.value;
+                var parsedSupplierId = supplierId ? parseInt(supplierId) : null;
+                var msgEl = document.getElementById('qpResultMsg');
+
+                if (partId <= 0) { showQpMsg(msgEl, 'Ge\u00e7ersiz par\u00e7a.', true); return; }
+                if (qty <= 0) { showQpMsg(msgEl, 'Adet 0\'dan b\u00fcy\u00fck olmal\u0131d\u0131r.', true); return; }
+                if (price < 0) { showQpMsg(msgEl, 'Al\u0131\u015f fiyat\u0131 negatif olamaz.', true); return; }
+
+                purchaseBtn.disabled = true;
+                purchaseBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>\u0130\u015fleniyor...';
+
+                var token = document.querySelector('input[name="__RequestVerificationToken"]');
+                fetch('@Url.Action("QuickPurchasePart", "Repair")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token ? token.value : ''
+                    },
+                    body: JSON.stringify({
+                        partId: partId,
+                        quantity: qty,
+                        purchasePrice: price,
+                        supplierId: parsedSupplierId
+                    })
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    purchaseBtn.disabled = false;
+                    purchaseBtn.innerHTML = '<i class="fa-solid fa-cart-plus me-1"></i>H\u0131zl\u0131 Al\u0131m Yap';
+                    if (data.success) {
+                        showQpMsg(msgEl, 'Stok ba\u015far\u0131yla g\u00fcncellendi! Yeni stok: ' + data.newStock, false);
+
+                        // Reload the parts dropdown to reflect new stock
+                        var catSelect = document.getElementById('PartCategoryId');
+                        if (catSelect && catSelect.value) {
+                            catSelect.dispatchEvent(new Event('change'));
+                        }
+
+                        // Auto-select the part after reload
+                        setTimeout(function () {
+                            if (partSelect) {
+                                partSelect.value = partId;
+                                // Trigger Select2 update if active
+                                if (typeof $ !== 'undefined' && $.fn.select2 && $(partSelect).data('select2')) {
+                                    $(partSelect).trigger('change');
+                                }
+                            }
+                        }, 600);
+
+                        // Close modal after brief success
+                        setTimeout(function () {
+                            var modal = bootstrap.Modal.getInstance(document.getElementById('quickPurchaseModal'));
+                            if (modal) modal.hide();
+                            msgEl.classList.add('d-none');
+                        }, 1500);
+                    } else {
+                        showQpMsg(msgEl, data.message || 'Hata olu\u015ftu.', true);
+                    }
+                })
+                .catch(function () {
+                    purchaseBtn.disabled = false;
+                    purchaseBtn.innerHTML = '<i class="fa-solid fa-cart-plus me-1"></i>H\u0131zl\u0131 Al\u0131m Yap';
+                    showQpMsg(msgEl, 'Ba\u011flant\u0131 hatas\u0131.', true);
+                });
+            });
+
+            function showQpMsg(el, msg, isError) {
+                el.textContent = msg;
+                el.className = 'mt-2 p-2 rounded';
+                el.style.fontSize = '.8rem';
+                if (isError) {
+                    el.style.background = 'rgba(239,68,68,.08)';
+                    el.style.color = '#dc2626';
+                } else {
+                    el.style.background = 'rgba(16,185,129,.08)';
+                    el.style.color = '#059669';
+                }
+            }
+        })();
+    </script>
+}
+

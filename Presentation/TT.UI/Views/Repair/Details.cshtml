@@ -1,0 +1,727 @@
+@model RepairReadDto
+@using TT.Application.DTOs.RepairItem
+
+@{
+var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+int tenantRoleInt = 0;
+int.TryParse(tenantRoleClaim, out tenantRoleInt);
+var userRoles = (TenantRole)tenantRoleInt;
+bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+bool isKasiyer = userRoles.HasFlag(TenantRole.Kasiyer) && !isYonetici;
+bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
+var detailItems = ViewBag.RepairItems as List<RepairItemReadDto> ?? new List<RepairItemReadDto>();
+var partsCost = detailItems.Sum(i => i.TotalPurchasePrice);
+var totalProfit = Model.RepairPrice - partsCost - Model.VatAmount - Model.CommissionAmount;
+
+    var repairStatusText = Model.RepairStatus switch
+    {
+        RepairStatus.Pending => "Beklemede",
+        RepairStatus.BeingRepaired => "Tamir Ediliyor",
+        RepairStatus.Repaired => "Tamamlandı",
+        RepairStatus.Delivered => "Teslim Edildi",
+        RepairStatus.Cancelled => "İptal Edildi",
+        _ => "Beklemede"
+    };
+    var repairBadgeClass = Model.RepairStatus switch
+    {
+        RepairStatus.Pending => "pending",
+        RepairStatus.BeingRepaired => "repairing",
+        RepairStatus.Repaired => "repaired",
+        RepairStatus.Delivered => "delivered",
+        RepairStatus.Cancelled => "cancelled",
+        _ => "pending"
+    };
+    var paymentStatusText = Model.PaymentStatus switch
+    {
+        PaymentStatus.Unpaid => "Ödenmedi",
+        PaymentStatus.PaidCash => "Nakit",
+        PaymentStatus.PaidCard => "Kart",
+        PaymentStatus.PaidTransfer => "Havale",
+        _ => "Ödenmedi"
+    };
+    var paymentBadgeClass = Model.PaymentStatus switch
+    {
+        PaymentStatus.Unpaid => "unpaid",
+        _ => "paid"
+    };
+}
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+        <h1><i class="fa-solid fa-screwdriver-wrench me-2" style="color:var(--primary);"></i>Tamir Detayı #@Model.Id</h1>
+        @if (!string.IsNullOrEmpty(Model.RepairTrackingNumber))
+        {
+            <span class="badge" style="background:rgba(99,102,241,.1);color:#4338ca;font-family:monospace;font-size:.85rem;padding:.4rem .75rem;letter-spacing:1px;">
+                <i class="fa-solid fa-hashtag me-1"></i>@Model.RepairTrackingNumber
+            </span>
+        }
+        <div class="d-flex gap-2">
+            <span class="repair-badge repair-badge--@repairBadgeClass">@repairStatusText</span>
+            @if (isYonetici || isKasiyer)
+            {
+            <span class="repair-badge repair-badge--@paymentBadgeClass">@paymentStatusText</span>
+            }
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        @if (!string.IsNullOrEmpty(Model.RepairTrackingNumber))
+        {
+            <button type="button" class="btn btn-outline-primary btn-sm" id="printRepairLabelBtn">
+                <i class="fa-solid fa-print me-1"></i>Etiket Yazdır
+            </button>
+        }
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary btn-sm"><i class="fa-solid fa-pen-to-square me-1"></i>Düzenle</a>
+        
+        @if (Model.RepairStatus != RepairStatus.Delivered && Model.RepairStatus != RepairStatus.Cancelled && (isYonetici || isKasiyer))
+        {
+            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelRepairModal"><i class="fa-solid fa-ban me-1"></i>İptal Et</button>
+        }
+    </div>
+</div>
+
+<!-- ??? Card Layout ??? -->
+<div class="row g-3">
+
+    <!-- ?? Left Column ?? -->
+    <div class="col-lg-8">
+
+        <!-- Customer Card -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--blue">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <h6 class="detail-card__title">Müşteri Bilgileri</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Müşteri Adı</span>
+                            <span class="detail-field__value fw-semibold">@Model.CustomerName</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Telefon</span>
+                            <span class="detail-field__value">@Model.CustomerPhone</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Kayıt Tarihi</span>
+                            <span class="detail-field__value">@Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Device Card -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--purple">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </div>
+                <h6 class="detail-card__title">Cihaz & Arıza Bilgileri</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="row g-2">
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Marka / Model</span>
+                            <span class="detail-field__value">@(Model.DeviceBrandName ?? "-") @(Model.DeviceModelName ?? "")</span>
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.DeviceColor))
+                    {
+                        <div class="col-sm-4">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Renk</span>
+                                <span class="detail-field__value">@Model.DeviceColor</span>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.DevicePassword))
+                    {
+                        <div class="col-sm-4">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Cihaz Şifresi</span>
+                                <span class="detail-field__value"><code>@Model.DevicePassword</code></span>
+                            </div>
+                        </div>
+                    }
+                    <div class="col-12">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Arıza Açıklaması</span>
+                            <span class="detail-field__value">@Model.FaultDescription</span>
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.TechnicianNotes))
+                    {
+                        <div class="col-12">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Teknisyen Notları</span>
+                                <span class="detail-field__value">@Model.TechnicianNotes</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Parts Card -->
+        @if (detailItems.Any())
+        {
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--orange">
+                        <i class="fa-solid fa-microchip"></i>
+                    </div>
+                    <h6 class="detail-card__title">Kullanılan Parçalar</h6>
+                    <span class="ms-auto text-muted" style="font-size:.75rem;">@detailItems.Count parça</span>
+                </div>
+                <div class="detail-card__body p-0">
+                    <div class="table-responsive">
+                        <table class="table detail-parts-table">
+                            <thead>
+                                <tr>
+                                    <th>Parça</th>
+                                    <th class="text-center">Adet</th>
+                                    @if (canViewProfit)
+                                    {
+                                    <th class="text-end">Alış</th>
+                                    <th class="text-end">Toplam Maliyet</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in detailItems)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@item.PartName</td>
+                                        <td class="text-center">@item.Quantity</td>
+                                        @if (canViewProfit)
+                                        {
+                                        <td class="text-end">@item.UnitPurchasePrice.ToString("C")</td>
+                                        <td class="text-end fw-semibold">@item.TotalPurchasePrice.ToString("C")</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                            @if (canViewProfit)
+                            {
+                            <tfoot>
+                                <tr class="edit-parts-table__total-row">
+                                    <td colspan="2" class="text-end fw-bold">Parça Maliyeti</td>
+                                    <td></td>
+                                    <td class="text-end fw-bold" style="color:var(--warning);">@partsCost.ToString("C")</td>
+                                </tr>
+                            </tfoot>
+                            }
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Photos Card -->
+        @if (!string.IsNullOrEmpty(Model.FrontPhotoUrl) || !string.IsNullOrEmpty(Model.BackPhotoUrl))
+        {
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-camera"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Fotoğrafları</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        @if (!string.IsNullOrEmpty(Model.FrontPhotoUrl))
+                        {
+                            <div class="col-sm-6">
+                                <p class="text-muted small mb-1">Ön Fotoğraf</p>
+                                <a href="@Model.FrontPhotoUrl" target="_blank">
+                                    <img src="@Model.FrontPhotoUrl" alt="Ön fotoğraf" class="img-thumbnail w-100" style="border-radius:var(--radius);" />
+                                </a>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.BackPhotoUrl))
+                        {
+                            <div class="col-sm-6">
+                                <p class="text-muted small mb-1">Arka Fotoğraf</p>
+                                <a href="@Model.BackPhotoUrl" target="_blank">
+                                    <img src="@Model.BackPhotoUrl" alt="Arka fotoğraf" class="img-thumbnail w-100" style="border-radius:var(--radius);" />
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- ?? Right Column ?? -->
+    <div class="col-lg-4">
+
+        <!-- Status Card -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--blue">
+                    <i class="fa-solid fa-tags"></i>
+                </div>
+                <h6 class="detail-card__title">Durum</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="d-flex flex-column gap-3">
+                    <div>
+                        <span class="detail-field__label d-block mb-1">Tamir Durumu</span>
+                        <span class="repair-badge repair-badge--@repairBadgeClass" style="font-size:.75rem;">@repairStatusText</span>
+                    </div>
+                    @if (isYonetici || isKasiyer)
+                    {
+                    <div>
+                        <span class="detail-field__label d-block mb-1">Ödeme Durumu</span>
+                        <span class="repair-badge repair-badge--@paymentBadgeClass" style="font-size:.75rem;">@paymentStatusText</span>
+                    </div>
+                    }
+                    <hr style="margin:0;border-color:var(--border-light);">
+                    <div class="d-flex flex-column gap-1">
+                        <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                            <span class="text-muted"><i class="fa-regular fa-calendar me-1"></i>Kayıt</span>
+                            <span>@Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                        @if (Model.CompletedDate.HasValue)
+                        {
+                            <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                                <span class="text-muted"><i class="fa-solid fa-circle-check me-1"></i>Tamamlanma</span>
+                                <span>@Model.CompletedDate.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                            </div>
+                        }
+                        @if (Model.DeliveredDate.HasValue)
+                        {
+                            <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                                <span class="text-muted"><i class="fa-solid fa-truck me-1"></i>Teslim</span>
+                                <span>@Model.DeliveredDate.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Süre Takibi Card -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon" style="background:rgba(234,88,12,.1);color:#ea580c;">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+                <h6 class="detail-card__title">Süre Takibi</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                        <span class="text-muted"><i class="fa-solid fa-truck me-1"></i>Teslim Süresi</span>
+                        <span>@Model.DeliveryDeadline.ToString("dd.MM.yyyy HH:mm")</span>
+                    </div>
+                    <div>
+                        <span class="countdown-cell" data-deadline="@Model.DeliveryDeadline.ToString("o")" data-type="delivery"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pricing Card -->
+        @if (canViewProfit)
+        {
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--green">
+                    <i class="fa-solid fa-coins"></i>
+                </div>
+                <h6 class="detail-card__title">Fiyatlandırma</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="d-flex flex-column gap-2">
+                    <!-- Estimated -->
+                    <div class="d-flex justify-content-between detail-price-row">
+                        <span class="text-muted">Tahmini Fiyat</span>
+                        <span>@(Model.EstimatedPrice?.ToString("C") ?? "-")</span>
+                    </div>
+
+                    <hr style="margin:0;border-color:var(--border-light);">
+
+                    <!-- RepairPrice -->
+                    <div class="d-flex justify-content-between detail-price-row">
+                        <span class="fw-semibold">Tamir Ücreti</span>
+                        <span class="fw-semibold" style="color:var(--primary);">@Model.RepairPrice.ToString("C")</span>
+                    </div>
+
+                    <hr style="margin:0;border-color:var(--border-light);">
+
+                    <!-- Parts cost -->
+                    <div class="d-flex justify-content-between detail-price-row">
+                        <span class="text-muted">Parça Maliyeti</span>
+                        <span style="color:var(--warning);">@partsCost.ToString("C")</span>
+                    </div>
+
+                    @if (Model.VatAmount > 0)
+                    {
+                    <hr style="margin:0;border-color:var(--border-light);">
+                    <div class="d-flex justify-content-between detail-price-row">
+                        <span class="text-muted"><i class="fa-solid fa-percent me-1" style="font-size:.7rem;"></i>KDV Kesintisi <small class="text-muted">(%@((Model.VatPercent ?? 0).ToString("0.##")))</small></span>
+                        <span style="color:#ef4444;">@Model.VatAmount.ToString("C")</span>
+                    </div>
+                    }
+
+                    @if (Model.CommissionAmount > 0)
+                    {
+                    <hr style="margin:0;border-color:var(--border-light);">
+                    <div class="d-flex justify-content-between detail-price-row">
+                        <span class="text-muted"><i class="fa-solid fa-building-columns me-1" style="font-size:.7rem;"></i>Komisyon Kesintisi <small class="text-muted">(%@((Model.CommissionPercent ?? 0).ToString("0.##")))</small></span>
+                        <span style="color:#ef4444;">@Model.CommissionAmount.ToString("C")</span>
+                    </div>
+                    }
+
+                    <hr style="margin:0;border-color:var(--border-light);">
+
+                    <!-- Profit -->
+                    <div class="d-flex justify-content-between detail-price-row detail-price-total">
+                        <span class="fw-bold">Toplam Kâr</span>
+                        <span class="fw-bold" style="color:@(totalProfit >= 0 ? "var(--success)" : "var(--danger)");font-size:1.05rem;">@totalProfit.ToString("C")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        }
+        else if (isKasiyer)
+        {
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--green">
+                    <i class="fa-solid fa-coins"></i>
+                </div>
+                <h6 class="detail-card__title">Fiyatlandırma</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between detail-price-row">
+                        <span class="text-muted">Tahmini Fiyat</span>
+                        <span>@(Model.EstimatedPrice?.ToString("C") ?? "-")</span>
+                    </div>
+
+                    <hr style="margin:0;border-color:var(--border-light);">
+
+                    <div class="d-flex justify-content-between detail-price-row detail-price-total">
+                        <span class="fw-bold">Tamir Ücreti</span>
+                        <span class="fw-bold" style="color:var(--primary);font-size:1.05rem;">@Model.RepairPrice.ToString("C")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        }
+    </div>
+</div>
+
+<style>
+    .countdown-badge { display:inline-block; padding:2px 8px; border-radius:6px; font-size:.7rem; font-weight:600; white-space:nowrap; }
+    .countdown-badge--ok { background:#ecfdf5; color:#065f46; }
+    .countdown-badge--warn { background:#fffbeb; color:#92400e; }
+    .countdown-badge--danger { background:#fef2f2; color:#991b1b; }
+    .countdown-badge--expired { background:#fecaca; color:#7f1d1d; }
+    .repair-badge--cancelled { background:#fecaca; color:#991b1b; }
+</style>
+
+@if (!string.IsNullOrEmpty(Model.CancellationReason))
+{
+<div class="detail-card" style="border-left:4px solid var(--danger);">
+    <div class="detail-card__header">
+        <div class="detail-card__icon" style="background:rgba(239,68,68,.1);color:#ef4444;">
+            <i class="fa-solid fa-ban"></i>
+        </div>
+        <h6 class="detail-card__title">İptal Nedeni</h6>
+    </div>
+    <div class="detail-card__body">
+        <p class="mb-0">@Model.CancellationReason</p>
+    </div>
+</div>
+}
+
+<!-- Cancel Repair Modal -->
+@if (Model.RepairStatus != RepairStatus.Delivered && Model.RepairStatus != RepairStatus.Cancelled)
+{
+<div class="modal fade" id="cancelRepairModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);">
+            <div class="modal-header" style="background:#fef2f2;border-bottom:1px solid #fecaca;">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#991b1b;">
+                    <i class="fa-solid fa-ban me-2"></i>Tamiri İptal Et
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                <div class="modal-body">
+                    <p class="text-muted" style="font-size:.875rem;">Bu tamir kaydını iptal etmek istediğinize emin misiniz? İptal nedenini yazınız.</p>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">İptal Nedeni <span class="text-danger">*</span></label>
+                        <textarea name="cancellationReason" class="form-control" rows="3" required placeholder="İptal nedenini yazınız..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-ban me-1"></i>İptal Et</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+}
+
+<!-- Müşteri Bilgi Formu (print-only) -->
+<div id="customerReceipt" class="customer-receipt d-none">
+    <div class="receipt-header">
+        <h2 class="receipt-company">TelefonHub</h2>
+        <p class="receipt-subtitle">Müşteri Bilgi Formu</p>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-info">
+        <div class="receipt-row">
+            <span>Form No:</span>
+            <strong>#@Model.Id</strong>
+        </div>
+        <div class="receipt-row">
+            <span>Tarih:</span>
+            <strong>@Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")</strong>
+        </div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-section-title">Müşteri Bilgileri</div>
+    <div class="receipt-info">
+        <div class="receipt-row">
+            <span>Ad Soyad:</span>
+            <strong>@Model.CustomerName</strong>
+        </div>
+        <div class="receipt-row">
+            <span>Telefon:</span>
+            <strong>@Model.CustomerPhone</strong>
+        </div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-section-title">Cihaz Bilgileri</div>
+    <div class="receipt-info">
+        <div class="receipt-row">
+            <span>Marka / Model:</span>
+            <strong>@(Model.DeviceBrandName ?? "-") @(Model.DeviceModelName ?? "")</strong>
+        </div>
+        @if (!string.IsNullOrEmpty(Model.DeviceColor))
+        {
+        <div class="receipt-row">
+            <span>Renk:</span>
+            <strong>@Model.DeviceColor</strong>
+        </div>
+        }
+        <div class="receipt-row">
+            <span>Arıza:</span>
+            <strong>@Model.FaultDescription</strong>
+        </div>
+    </div>
+    @if (detailItems.Any())
+    {
+    <div class="receipt-divider"></div>
+    <div class="receipt-section-title">Kullanılan Parçalar</div>
+    <table class="receipt-table">
+        <thead>
+            <tr>
+                <th>Parça</th>
+                <th class="text-center">Adet</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in detailItems)
+            {
+            <tr>
+                <td>@item.PartName</td>
+                <td class="text-center">@item.Quantity</td>
+            </tr>
+            }
+        </tbody>
+    </table>
+    }
+    <div class="receipt-divider"></div>
+    <div class="receipt-totals">
+        <div class="receipt-row receipt-grand-total">
+            <span>TAMİR ÜCRETİ</span>
+            <strong>@Model.RepairPrice.ToString("C")</strong>
+        </div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-footer">
+        <p>Bizi tercih ettiğiniz için teşekkür ederiz.</p>
+        <p class="receipt-date">@DateTime.Now.ToString("dd.MM.yyyy HH:mm")</p>
+    </div>
+</div>
+
+<style>
+    .customer-receipt { font-family: 'Courier New', monospace; max-width: 320px; margin: 0 auto; padding: 20px; background: #fff; color: #000; font-size: 12px; }
+    .receipt-header { text-align: center; margin-bottom: 8px; }
+    .receipt-company { font-size: 18px; font-weight: 800; margin: 0; letter-spacing: 1px; }
+    .receipt-subtitle { font-size: 11px; color: #666; margin: 4px 0 0; }
+    .receipt-divider { border-top: 1px dashed #000; margin: 8px 0; }
+    .receipt-section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; color: #333; }
+    .receipt-info { }
+    .receipt-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 11px; gap: 8px; }
+    .receipt-row span { color: #555; flex-shrink: 0; }
+    .receipt-row strong { text-align: right; word-break: break-word; }
+    .receipt-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    .receipt-table th { border-bottom: 1px solid #000; padding: 4px 2px; font-size: 9px; text-transform: uppercase; }
+    .receipt-table td { padding: 3px 2px; border-bottom: 1px dotted #ccc; }
+    .receipt-totals { }
+    .receipt-grand-total { font-size: 14px; margin-top: 4px; padding-top: 4px; border-top: 2px solid #000; }
+    .receipt-footer { text-align: center; margin-top: 12px; font-size: 10px; color: #666; }
+    .receipt-footer p { margin: 2px 0; }
+
+    @@media print {
+        body.printing-receipt * { display: none !important; }
+        body.printing-receipt .customer-receipt { display: block !important; position: fixed; top: 0; left: 0; width: 80mm; padding: 10px; margin: 0; z-index: 99999; background: #fff; }
+        body.printing-receipt .customer-receipt * { display: revert !important; }
+    }
+</style>
+
+@section Scripts {
+<script>
+// WebUSB helper is loaded from /js/webusb-printer.js (via Layout)
+</script>
+<script>
+function printCustomerReceipt() {
+    document.body.classList.add('printing-receipt');
+    var receipt = document.getElementById('customerReceipt');
+    receipt.classList.remove('d-none');
+    setTimeout(function() {
+        window.print();
+        setTimeout(function() {
+            document.body.classList.remove('printing-receipt');
+            receipt.classList.add('d-none');
+        }, 500);
+    }, 100);
+}
+</script>
+<script>
+(function () {
+    function updateCountdowns() {
+        var cells = document.querySelectorAll('.countdown-cell');
+        var now = new Date();
+        cells.forEach(function (cell) {
+            var deadline = new Date(cell.dataset.deadline);
+            var diff = deadline - now;
+            if (diff <= 0) {
+                cell.innerHTML = '<span class="countdown-badge countdown-badge--expired"><i class="fa-solid fa-exclamation-triangle me-1"></i>S\u00fcresi Doldu</span>';
+                return;
+            }
+            var totalMin = Math.floor(diff / 60000);
+            var hours = Math.floor(totalMin / 60);
+            var mins = totalMin % 60;
+            var days = Math.floor(hours / 24);
+            var txt = '';
+            if (days > 0) txt = days + 'g ' + (hours % 24) + 's ' + mins + 'dk';
+            else if (hours > 0) txt = hours + 's ' + mins + 'dk';
+            else txt = mins + 'dk';
+            var cls = 'countdown-badge--ok';
+            if (totalMin <= 60) cls = 'countdown-badge--danger';
+            else if (totalMin <= 180) cls = 'countdown-badge--warn';
+            var icon = cell.dataset.type === 'inspection' ? 'fa-magnifying-glass' : 'fa-truck';
+            cell.innerHTML = '<span class="countdown-badge ' + cls + '"><i class="fa-solid ' + icon + ' me-1"></i>' + txt + '</span>';
+        });
+    }
+    updateCountdowns();
+    setInterval(updateCountdowns, 60000);
+})();
+</script>
+@if (!string.IsNullOrEmpty(Model.RepairTrackingNumber))
+{
+<script>
+document.getElementById('printRepairLabelBtn')?.addEventListener('click', function() {
+    var savedFormat = localStorage.getItem('tp_label_format') || 'xprinter';
+    if (savedFormat !== 'xprinter' && savedFormat !== 'a4') savedFormat = 'xprinter';
+    Swal.fire({
+        title: 'Etiket Yazdır',
+        html: '<div class="mb-3 text-center"><span style="font-size:1.25rem;font-weight:700;font-family:monospace;color:#4338ca;">@Model.RepairTrackingNumber</span></div>' +
+              '<div class="mb-3"><label class="form-label fw-semibold" style="font-size:.8125rem;">Yazıcı Formatı</label>' +
+              '<div class="d-flex flex-column gap-2">' +
+              '<button type="button" class="btn btn-sm ' + (savedFormat === 'xprinter' ? 'btn-primary' : 'btn-outline-secondary') + ' repFmtBtn" data-format="xprinter"><i class="fa-solid fa-tag me-1"></i>XPrinter 40x30 (USB)</button>' +
+              '<button type="button" class="btn btn-sm ' + (savedFormat === 'a4' ? 'btn-primary' : 'btn-outline-secondary') + ' repFmtBtn" data-format="a4"><i class="fa-solid fa-file me-1"></i>A4 (PDF)</button>' +
+              '</div><input type="hidden" id="repLabelFmt" value="' + savedFormat + '"></div>' +
+              '<div class="mb-3"><label class="form-label fw-semibold" style="font-size:.8125rem;">Kaç adet etiket basılacak?</label>' +
+              '<input type="number" id="repLabelQty" class="form-control" value="1" min="1" max="500" /></div>' +
+              '<div class="form-check form-switch pt-1 mb-2">' +
+              '<input class="form-check-input" type="checkbox" id="repIncludeBarcode" checked>' +
+              '<label class="form-check-label small fw-semibold" for="repIncludeBarcode">Çizgi barkod olsun (yalnızca XPrinter)</label>' +
+              '</div>',
+        showCancelButton: true,
+        confirmButtonText: '<i class="fa-solid fa-print me-1"></i>Yazdır',
+        cancelButtonText: 'İptal',
+        confirmButtonColor: '#6366f1',
+        didOpen: function() {
+            document.querySelectorAll('.repFmtBtn').forEach(function(b) {
+                b.addEventListener('click', function() {
+                    var fmt = this.dataset.format;
+                    document.getElementById('repLabelFmt').value = fmt;
+                    localStorage.setItem('tp_label_format', fmt);
+                    document.querySelectorAll('.repFmtBtn').forEach(function(x) {
+                        x.classList.toggle('btn-primary', x.dataset.format === fmt);
+                        x.classList.toggle('btn-outline-secondary', x.dataset.format !== fmt);
+                    });
+                });
+            });
+        }
+    }).then(function(result) {
+        if (!result.isConfirmed) return;
+        var fmt = document.getElementById('repLabelFmt').value;
+        var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+        if (fmt === 'xprinter') {
+            var repQty = parseInt(document.getElementById('repLabelQty')?.value) || 1;
+            var includeBarcode = document.getElementById('repIncludeBarcode')?.checked || true;
+            if (repQty < 1) repQty = 1;
+            // ✅ FIX: Acquire USB device permission BEFORE fetch (user gesture is still active)
+            window.ensureUsbDevice()
+            .then(function() {
+                return fetch('@Url.Action("PrintRepairTSPL", "Barcode")', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
+                    body: 'id=@Model.Id&quantity=' + repQty + '&includeBarcode=' + includeBarcode
+                });
+            })
+            .then(function(r) { return r.json(); })
+            .then(async function(data) {
+                if (!data.success) { Swal.fire('Hata', data.message || 'Komut olusturulamadi.', 'error'); return; }
+                try {
+                    await window.printToUsbDevice(data.commands);
+                    Swal.fire({ icon: 'success', title: 'Gönderildi', text: 'Etiket yaziciya gonderildi.', timer: 1500, showConfirmButton: false });
+                } catch (usbErr) {
+                    Swal.fire('Yazıcı Hatası', usbErr.message || 'USB yazicisina erisilemedi.', 'error');
+                }
+            })
+            .catch(function(err) { Swal.fire('Hata', err.message || 'Baglanti hatasi.', 'error'); });
+        } else {
+            // A4 PDF
+            fetch('@Url.Action("GenerateRepairLabel", "Barcode")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
+                body: 'id=@Model.Id&quantity=1&format=a4'
+            })
+            .then(function(r) { return r.ok ? r.blob() : Promise.reject('Hata'); })
+            .then(function(blob) {
+                var url = URL.createObjectURL(blob);
+                var w = window.open(url, '_blank');
+                if (w) { w.addEventListener('load', function() { w.focus(); w.print(); }); }
+            })
+            .catch(function() { Swal.fire('Hata', 'Etiket oluşturulamadı.', 'error'); });
+        }
+    });
+});
+</script>
+}
+}

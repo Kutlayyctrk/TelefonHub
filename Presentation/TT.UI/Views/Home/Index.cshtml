@@ -1,0 +1,1180 @@
+@model DashboardViewModel
+@using TT.Domain.Enums
+@using TT.Domain.Utilities
+@using TT.Application.DTOs.Feedback
+@{
+    var dashTenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int dashRoleInt = 0;
+    int.TryParse(dashTenantRoleClaim, out dashRoleInt);
+    var dashUserRoles = (TenantRole)dashRoleInt;
+    bool dashIsYonetici = User.IsInRole(RoleConstants.SuperAdmin) || dashUserRoles.HasFlag(TenantRole.Yonetici);
+    bool dashIsKasiyer = dashUserRoles.HasFlag(TenantRole.Kasiyer) && !dashIsYonetici;
+    bool dashIsTeknisyen = dashUserRoles.HasFlag(TenantRole.Teknisyen) && !dashIsYonetici && !dashIsKasiyer;
+
+    // Dikkat Edilmesi Gerekenler - compute alert counts for current role
+    bool hasLowStockAlert = (Model.LowStockParts + Model.LowStockAccessories) > 0;
+    bool hasUpcomingPaymentsAlert = Model.UpcomingPaymentsCount > 0;
+    bool hasUpcomingDeliveriesAlert = Model.UpcomingDeliveriesCount > 0;
+    bool hasSubscriptionAlert = Model.SubscriptionDaysRemaining.HasValue;
+    bool hasMissingPriceAlert = Model.MissingPriceCount > 0;
+
+    bool hasPendingSaleCancellations = Model.PendingSaleCancellations > 0;
+    bool hasPendingWasteRequests = Model.PendingWasteRequests > 0;
+    bool hasPendingTodos = Model.PendingTodoCount > 0;
+
+    bool showDikkatWidget = false;
+    if (dashIsYonetici)
+        showDikkatWidget = hasUpcomingDeliveriesAlert || hasSubscriptionAlert || hasUpcomingPaymentsAlert || hasLowStockAlert || hasMissingPriceAlert || hasPendingSaleCancellations || hasPendingWasteRequests || hasPendingTodos;
+    else if (dashIsKasiyer)
+        showDikkatWidget = hasUpcomingDeliveriesAlert || hasLowStockAlert || hasUpcomingPaymentsAlert || hasMissingPriceAlert || hasPendingTodos;
+    else if (dashIsTeknisyen)
+        showDikkatWidget = hasUpcomingDeliveriesAlert || hasPendingTodos;
+
+    // ── Günlük Hedef card computation ──
+    var dtDailyTarget = Model.DailyTarget;
+    int dtCurrentUserId = Model.CurrentUserId;
+    DailyTargetMetricsDto? dtCardMetrics = null;
+    if (dtDailyTarget != null)
+    {
+        if (dashIsYonetici)
+        {
+            dtCardMetrics = dtDailyTarget.StoreSummary;
+        }
+        else
+        {
+            var dtMyRow = dtDailyTarget.StaffRows.FirstOrDefault(r => r.StaffId == dtCurrentUserId);
+            if (dtMyRow != null) dtCardMetrics = dtMyRow.Metrics;
+        }
+    }
+    bool dtHasTarget = dtCardMetrics != null && dtCardMetrics.HasTarget;
+    decimal dtRevPct = 0;
+    string dtCardColor = "orange";
+    string dtSubText = "Hedef Tan\u0131mlanmad\u0131";
+    string dtValueText = "—";
+    string dtPrimaryMetric = dtDailyTarget?.PrimaryMetric ?? "Gelir";
+    if (dtHasTarget)
+    {
+        if (dashIsYonetici && dtPrimaryMetric == "NetKar")
+        {
+            // Yönetici: Net Kâr takip kriterine göre göster
+            decimal dtTarget = dtCardMetrics!.NetProfitTodayTarget;
+            decimal dtActual = dtCardMetrics.NetProfitTodayActual;
+            dtRevPct = dtTarget > 0 ? Math.Round(dtActual / dtTarget * 100, 0) : (dtActual > 0 ? 100 : 0);
+            dtCardColor = dtRevPct >= 100 ? "green" : (dtRevPct >= 50 ? "orange" : "red");
+            dtValueText = $"%{dtRevPct:N0}";
+            dtSubText = $"\u20ba{dtActual:N0} / \u20ba{dtTarget:N0} (Net K\u00e2r)";
+        }
+        else
+        {
+            // Yönetici olmayan kullanıcılar veya Gelir takibi: her zaman Gelir göster
+            decimal dtTarget = dtCardMetrics!.RevenueTodayTarget;
+            decimal dtActual = dtCardMetrics.RevenueTodayActual;
+            dtRevPct = dtTarget > 0 ? Math.Round(dtActual / dtTarget * 100, 0) : (dtActual > 0 ? 100 : 0);
+            dtCardColor = dtRevPct >= 100 ? "green" : (dtRevPct >= 50 ? "orange" : "red");
+            dtValueText = $"%{dtRevPct:N0}";
+            dtSubText = $"\u20ba{dtActual:N0} / \u20ba{dtTarget:N0}";
+        }
+    }
+}
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-chart-line me-2" style="color:var(--primary);"></i>Dashboard</h1>
+    <div class="d-flex align-items-center gap-2">
+        @if (dashIsYonetici || dashIsKasiyer)
+        {
+        <button type="button" id="privacyToggleBtn" class="btn btn-sm" style="background:rgba(99,102,241,.08);color:#6366f1;border:1px solid rgba(99,102,241,.2);border-radius:8px;font-size:.78rem;padding:.35em .75em;transition:all .2s;" title="Tutarları gizle/göster">
+            <i class="fa-solid fa-eye me-1" id="privacyToggleIcon"></i><span id="privacyToggleText">Gizle</span>
+        </button>
+        }
+        <button type="button" class="btn btn-sm" style="background:rgba(99,102,241,.12);color:#a5b4fc;border:1px solid rgba(99,102,241,.25);border-radius:8px;font-size:.8rem;padding:.4em .8em;" data-bs-toggle="modal" data-bs-target="#feedbackModal" title="Geri Bildirim Gönder">
+            <i class="fa-solid fa-comment-dots me-1"></i>Geri Bildirim
+        </button>
+        <span class="text-muted" style="font-size:.8rem;">
+            <i class="fa-regular fa-calendar me-1"></i>@TTDateTime.Now.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR"))
+        </span>
+    </div>
+</div>
+
+<!-- Feedback Modal -->
+<div class="modal fade" id="feedbackModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 25px 60px rgba(0,0,0,.15);overflow:hidden;">
+            <div class="modal-header" style="border-bottom:1px solid #f0f0f5;padding:1.25rem 1.5rem;background:#f8fafc;">
+                <h5 class="modal-title" style="color:#111827;font-weight:700;font-size:1rem;display:flex;align-items:center;gap:.5rem;">
+                    <span style="width:32px;height:32px;border-radius:8px;background:rgba(99,102,241,.1);display:inline-flex;align-items:center;justify-content:center;">
+                        <i class="fa-solid fa-comment-dots" style="color:#6366f1;font-size:.85rem;"></i>
+                    </span>
+                    Geri Bildirim Gönder
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-controller="Home" asp-action="SubmitFeedback" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body" style="padding:1.5rem;">
+                    <div class="mb-3">
+                        <label class="form-label" style="color:#6b7280;font-weight:600;font-size:.8125rem;">Tür</label>
+                        <select name="Type" class="form-select">
+                            <option value="0">Şikayet</option>
+                            <option value="1">Öneri</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" style="color:#6b7280;font-weight:600;font-size:.8125rem;">Mesajınız</label>
+                        <textarea name="Message" class="form-control" rows="4" required placeholder="Mesajınızı yazın..." maxlength="2000"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer" style="border-top:1px solid #f0f0f5;padding:1rem 1.5rem;background:#f8fafc;">
+                    <button type="button" class="btn btn-sm" style="color:#6b7280;background:#f1f5f9;border:1px solid #e5e7eb;border-radius:8px;padding:.45rem 1rem;font-weight:600;font-size:.8125rem;" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary btn-sm" style="border-radius:8px;padding:.45rem 1rem;font-weight:600;font-size:.8125rem;">
+                        <i class="fa-solid fa-paper-plane me-1"></i>Gönder
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* ── Hızlı Satış Panel ── */
+    .dash-qs-panel {
+        background: #fff;
+        border: 1.5px solid var(--border-light, #e5e7eb);
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .dash-qs-panel__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: .75rem 1rem;
+        border-bottom: 1px solid var(--border-light, #e5e7eb);
+        background: #f9fafb;
+        flex-shrink: 0;
+    }
+    .dash-qs-panel__title {
+        font-size: .85rem;
+        font-weight: 700;
+        color: #111827;
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+    }
+    .dash-qs-panel__toggle { background:none; border:none; cursor:pointer; color:#9ca3af; font-size:.75rem; padding:2px 6px; border-radius:4px; transition:all .15s; display:flex; align-items:center; }
+    .dash-qs-panel__toggle:hover { color:#6366f1; }
+    .dash-qs-panel__toggle i { transition:transform .2s; }
+    .dash-qs-panel--collapsed .dash-qs-panel__body { display:none; }
+    .dash-qs-panel--collapsed .dash-qs-panel__header { border-bottom:none; }
+    .dash-qs-panel--collapsed .dash-qs-panel__toggle i { transform:rotate(-90deg); }
+    .dash-qs-panel__actions { display: flex; gap: .5rem; }
+    .dash-qs-panel__link {
+        font-size: .75rem;
+        font-weight: 600;
+        padding: .3rem .7rem;
+        border-radius: 8px;
+        text-decoration: none;
+        background: rgba(16,185,129,.1);
+        color: #059669;
+        border: 1px solid rgba(16,185,129,.2);
+        transition: all .15s;
+    }
+    .dash-qs-panel__link:hover { background: rgba(16,185,129,.18); color: #047857; text-decoration: none; }
+    .dash-qs-panel__link--blue {
+        background: rgba(37,99,235,.08);
+        color: #2563eb;
+        border-color: rgba(37,99,235,.18);
+    }
+    .dash-qs-panel__link--blue:hover { background: rgba(37,99,235,.15); color: #1d4ed8; }
+    .dash-qs-panel__body { flex: 1; padding: .75rem 1rem; overflow-y: auto; min-height: 120px; }
+    .dash-qs-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        grid-template-rows: repeat(2, 110px);
+        gap: 8px;
+    }
+    .dash-qs-card--empty {
+        background: #f9fafb;
+        border: 1.5px dashed #d1d5db;
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        cursor: pointer;
+        transition: all .12s;
+    }
+    .dash-qs-card--empty:hover { border-color: #6366f1; background: rgba(99,102,241,.04); }
+    .dash-qs-card--empty__label { font-size: 11px; font-weight: 600; color: #9ca3af; }
+    .dash-qs-card--empty__icon { font-size: 16px; color: #d1d5db; }
+    .dash-qs-card {
+        background: #fff;
+        border: 1.5px solid var(--border-light, #e5e7eb);
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        cursor: pointer;
+        transition: all .12s;
+        text-decoration: none;
+        width: 100%;
+        height: 110px;
+        box-sizing: border-box;
+        overflow: hidden;
+        min-width: 0;
+    }
+    .dash-qs-card:hover { border-color: #c4c9d8; box-shadow: 0 3px 10px rgba(0,0,0,.06); text-decoration: none; }
+    .dash-qs-card:active { transform: scale(.97); }
+    .dash-qs-card--out { opacity: .5; cursor: not-allowed; }
+    .dash-qs-card__cat { font-size: 10px; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .dash-qs-card__name { font-size: 12px; font-weight: 700; color: #111827; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 0; }
+    .dash-qs-card__middle { display: flex; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; min-width: 0; flex-shrink: 0; }
+    .dash-qs-card__stock { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 55%; flex-shrink: 1; }
+    .dash-qs-card__stock--ok  { background: #f0fdf4; color: #16a34a; }
+    .dash-qs-card__stock--low { background: #fff7ed; color: #ea580c; }
+    .dash-qs-card__stock--out { background: #fef2f2; color: #dc2626; }
+    .dash-qs-card__price { font-size: 14px; font-weight: 800; color: #2563eb; white-space: nowrap; flex-shrink: 0; }
+    .dash-qs-card__btn { width: 100%; background: #2563eb; color: #fff; border: none; border-radius: 7px; padding: 5px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .12s; text-align: center; flex-shrink: 0; }
+    .dash-qs-card__btn:hover { background: #1d4ed8; }
+    .dash-qs-card__btn--out { background: #d1d5db; cursor: not-allowed; }
+    .dash-qs-loading { color: #9ca3af; font-size: .8rem; padding: .5rem 0; }
+    .dash-qs-empty { text-align: center; color: #9ca3af; font-size: .8rem; padding: 1rem 0; line-height: 1.7; }
+
+    /* ── Hızlı Satış Grid — Responsive ── */
+    @@media (max-width: 767.98px) {
+        .dash-qs-grid {
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: none;
+        }
+        .dash-qs-card {
+            height: auto;
+            min-height: 120px;
+        }
+        .dash-qs-card__name {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: unset;
+            word-break: break-word;
+        }
+        .dash-qs-card__cat {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: unset;
+        }
+        .dash-qs-card__price { font-size: 13px; }
+        .dash-qs-card__stock { max-width: 100%; }
+        .dash-qs-panel__actions { gap: .35rem; }
+        .dash-qs-panel__link { font-size: .7rem; padding: .25rem .55rem; }
+    }
+
+    @@media (min-width: 768px) and (max-width: 1023.98px) {
+        .dash-qs-grid {
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: none;
+        }
+        .dash-qs-card {
+            height: auto;
+            min-height: 110px;
+        }
+    }
+</style>
+
+@if (dashIsKasiyer)
+{
+<!-- â•â•â• KASIYER DASHBOARD â•â•â• -->
+
+<!-- Metric Cards -->
+<div class="row g-3 mb-4">
+    <!-- Günlük Ciro -->
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("DailyRevenue", "Home")" class="text-decoration-none">
+        <div class="dash-metric dash-metric--green" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-turkish-lira-sign"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Günlük Ciro</span>
+                <span class="dash-metric__value" data-sensitive="true" data-original="&#8378;@Model.DailyRevenue.ToString("N0")">&#8378;@Model.DailyRevenue.ToString("N0")</span>
+                <span class="dash-metric__subtext">bugünkü toplam satış</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-coins"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+
+    <!-- Düşük Stok Adedi -->
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("LowStock", "Home")" class="text-decoration-none">
+        <div class="dash-metric dash-metric--orange @(Model.LowStockParts + Model.LowStockAccessories > 0 ? "dash-metric--pulse" : "")" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Düşük Stok</span>
+                <span class="dash-metric__value">@(Model.LowStockParts + Model.LowStockAccessories)</span>
+                <span class="dash-metric__subtext">parça + aksesuar kritik seviyede</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+
+    <!-- Tamir Bekleyen Ürünler -->
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("Index", "Repair", new { status = "Active" })" class="text-decoration-none">
+        <div class="dash-metric dash-metric--blue" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Tamir Bekleyen</span>
+                <span class="dash-metric__value">@Model.PendingRepairsCount</span>
+                <span class="dash-metric__subtext">beklemede + inceleniyor + tamir ediliyor</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-clock"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+
+    <!-- Yaklaşan Ödemeler -->
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("Index", "Purchase", new { filter = "upcoming" })" class="text-decoration-none">
+        <div class="dash-metric dash-metric--purple @(Model.UpcomingPaymentsCount > 0 ? "dash-metric--pulse" : "")" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-calendar-days"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Yakla&#351;an &#214;demeler</span>
+                <span class="dash-metric__value">@Model.UpcomingPaymentsCount</span>
+                <span class="dash-metric__subtext">yakla&#351;an vadeli &#246;deme</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-clock"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+
+</div>
+
+<!-- Hızlı Satış Grid + Dikkat Widget -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="dash-qs-panel h-100">
+            <div class="dash-qs-panel__header">
+                <span class="dash-qs-panel__title">
+                    <i class="fa-solid fa-bolt" style="color:#eab308;"></i> Hızlı Satış
+                </span>
+                <div class="dash-qs-panel__actions">
+                    <a href="@Url.Action("Create", "Sales")" class="dash-qs-panel__link">
+                        <i class="fa-solid fa-cash-register me-1"></i>Satış Yap
+                    </a>
+                    <a href="@Url.Action("Create", "Purchase")" class="dash-qs-panel__link dash-qs-panel__link--blue">
+                        <i class="fa-solid fa-cart-plus me-1"></i>Alım Yap
+                    </a>
+                    <a href="@Url.Action("Create", "Repair")" class="dash-qs-panel__link" style="background: rgba(139,92,246,.08); color: #8b5cf6; border-color: rgba(139,92,246,.18);">
+                        <i class="fa-solid fa-screwdriver-wrench me-1"></i>Tamir Oluştur
+                    </a>
+                </div>
+            </div>
+            <div class="dash-qs-panel__body">
+                <div class="dash-qs-grid" id="dashQsGrid">
+                    <div class="dash-qs-loading" id="dashQsLoading">
+                        <i class="fa-solid fa-spinner fa-spin me-1"></i>Yükleniyor...
+                    </div>
+                </div>
+                <div id="dashQsEmpty" class="dash-qs-empty d-none">
+                    <i class="fa-solid fa-bolt fa-lg mb-1 d-block" style="opacity:.2;color:#eab308;"></i>
+                    Hızlı satış ürünü ayarlanmamış.<br>
+                    <a href="@Url.Action("Create", "Sales")" style="font-size:.75rem;">Satış ekranından ayarlayın</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    @if (showDikkatWidget)
+    {
+    <div class="col-lg-6">
+        <div class="dikkat-widget h-100">
+            <div class="dikkat-widget__header">
+                <div class="dikkat-widget__header-icon">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 class="dikkat-widget__title">Dikkat Edilmesi Gerekenler</h3>
+            </div>
+            <div class="dikkat-widget__body">
+                @if (hasUpcomingDeliveriesAlert)
+                {
+                <a href="@Url.Action("Index", "Repair", new { filter = "delivery" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-clock"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.UpcomingDeliveriesCount adet teslim s&#252;resi yakla&#351;an tamir</span>
+                        <span class="dikkat-item__desc">2 saat i&#231;inde teslim edilmesi gereken tamirler</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.UpcomingDeliveriesCount</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if (dashIsYonetici && hasSubscriptionAlert)
+                {
+                <a href="@Url.Action("Renew", "Subscription")" class="dikkat-item dikkat-item--warning">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        @if (Model.IsTrialSubscription)
+                        {
+                        <span class="dikkat-item__title">Deneme s&#252;renizin biti&#351;ine @Model.SubscriptionDaysRemaining g&#252;n kald&#305;</span>
+                        <span class="dikkat-item__desc">Plan se&#231;mek i&#231;in t&#305;klay&#305;n</span>
+                        }
+                        else
+                        {
+                        <span class="dikkat-item__title">Aboneli&#287;inizin biti&#351;ine @Model.SubscriptionDaysRemaining g&#252;n kald&#305;</span>
+                        <span class="dikkat-item__desc">Aboneli&#287;inizi yenilemek i&#231;in t&#305;klay&#305;n</span>
+                        }
+                    </div>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if ((dashIsYonetici || dashIsKasiyer) && hasUpcomingPaymentsAlert)
+                {
+                <a href="@Url.Action("Index", "Purchase")" class="dikkat-item dikkat-item--warning">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-calendar-days"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.UpcomingPaymentsCount adet yakla&#351;an &#246;deme</span>
+                        <span class="dikkat-item__desc">7 g&#252;n i&#231;inde vadesi dolacak &#246;demeler</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--warning">@Model.UpcomingPaymentsCount</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if ((dashIsYonetici || dashIsKasiyer) && hasLowStockAlert)
+                {
+                    @if (Model.LowStockParts > 0)
+                    {
+                <a href="@Url.Action("Index", "Part", new { filter = "lowstock" })" class="dikkat-item dikkat-item--orange">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-microchip"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.LowStockParts adet d&#252;&#351;&#252;k stoklu yedek par&#231;a</span>
+                        <span class="dikkat-item__desc">Kritik seviyede stok bulunan par&#231;alar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--orange">@Model.LowStockParts</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                    @if (Model.LowStockAccessories > 0)
+                    {
+                <a href="@Url.Action("Index", "Accessory", new { filter = "lowstock" })" class="dikkat-item dikkat-item--orange">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-headphones"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.LowStockAccessories adet d&#252;&#351;&#252;k stoklu aksesuar</span>
+                        <span class="dikkat-item__desc">Kritik seviyede stok bulunan aksesuarlar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--orange">@Model.LowStockAccessories</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                }
+                @if ((dashIsYonetici || dashIsKasiyer) && hasMissingPriceAlert)
+                {
+                    @if (Model.MissingPriceParts > 0)
+                    {
+                <a href="@Url.Action("Index", "Part", new { filter = "missingprice" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.MissingPriceParts adet sat&#305;&#351; fiyat&#305; eksik par&#231;a</span>
+                        <span class="dikkat-item__desc">Sat&#305;&#351; fiyat&#305; tan&#305;mlanmam&#305;&#351; par&#231;alar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.MissingPriceParts</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                    @if (Model.MissingPriceAccessories > 0)
+                    {
+                <a href="@Url.Action("Index", "Accessory", new { filter = "missingprice" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.MissingPriceAccessories adet sat&#305;&#351; fiyat&#305; eksik aksesuar</span>
+                        <span class="dikkat-item__desc">Sat&#305;&#351; fiyat&#305; tan&#305;mlanmam&#305;&#351; aksesuarlar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.MissingPriceAccessories</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                    @if (Model.MissingPriceDevices > 0)
+                    {
+                <a href="@Url.Action("Index", "SecondHandDevice", new { filter = "missingprice" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.MissingPriceDevices adet sat&#305;&#351; fiyat&#305; eksik cihaz</span>
+                        <span class="dikkat-item__desc">Sat&#305;&#351; fiyat&#305; tan&#305;mlanmam&#305;&#351; cihazlar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.MissingPriceDevices</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+    }
+    </div>
+
+    <style>
+        /* ── Hızlı Satış Panel ── */
+        .dash-qs-panel {
+            background: #fff;
+            border: 1.5px solid var(--border-light, #e5e7eb);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .dash-qs-panel__header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: .75rem 1rem;
+            border-bottom: 1px solid var(--border-light, #e5e7eb);
+            background: #f9fafb;
+            flex-shrink: 0;
+        }
+        .dash-qs-panel__title {
+            font-size: .85rem;
+            font-weight: 700;
+            color: #111827;
+            display: flex;
+            align-items: center;
+            gap: .4rem;
+        }
+        .dash-qs-panel__toggle { background:none; border:none; cursor:pointer; color:#9ca3af; font-size:.75rem; padding:2px 6px; border-radius:4px; transition:all .15s; display:flex; align-items:center; }
+        .dash-qs-panel__toggle:hover { color:#6366f1; }
+        .dash-qs-panel__toggle i { transition:transform .2s; }
+        .dash-qs-panel--collapsed .dash-qs-panel__body { display:none; }
+        .dash-qs-panel--collapsed .dash-qs-panel__header { border-bottom:none; }
+        .dash-qs-panel--collapsed .dash-qs-panel__toggle i { transform:rotate(-90deg); }
+        .dash-qs-panel__actions { display: flex; gap: .5rem; }
+    .dash-qs-panel__link {
+        font-size: .75rem;
+        font-weight: 600;
+        padding: .3rem .7rem;
+        border-radius: 8px;
+        text-decoration: none;
+        background: rgba(16,185,129,.1);
+        color: #059669;
+        border: 1px solid rgba(16,185,129,.2);
+        transition: all .15s;
+    }
+    .dash-qs-panel__link:hover { background: rgba(16,185,129,.18); color: #047857; text-decoration: none; }
+    .dash-qs-panel__link--blue {
+        background: rgba(37,99,235,.08);
+        color: #2563eb;
+        border-color: rgba(37,99,235,.18);
+    }
+    .dash-qs-panel__link--blue:hover { background: rgba(37,99,235,.15); color: #1d4ed8; }
+    .dash-qs-panel__body { flex: 1; padding: .75rem 1rem; overflow-y: auto; min-height: 120px; }
+    .dash-qs-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        grid-template-rows: repeat(2, 110px);
+        gap: 8px;
+    }
+    .dash-qs-card--empty {
+        background: #f9fafb;
+        border: 1.5px dashed #d1d5db;
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        cursor: pointer;
+        transition: all .12s;
+    }
+    .dash-qs-card--empty:hover { border-color: #6366f1; background: rgba(99,102,241,.04); }
+    .dash-qs-card--empty__label { font-size: 11px; font-weight: 600; color: #9ca3af; }
+    .dash-qs-card--empty__icon { font-size: 16px; color: #d1d5db; }
+    .dash-qs-card {
+        background: #fff;
+        border: 1.5px solid var(--border-light, #e5e7eb);
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        cursor: pointer;
+        transition: all .12s;
+        text-decoration: none;
+        width: 100%;
+        height: 110px;
+        box-sizing: border-box;
+        overflow: hidden;
+        min-width: 0;
+    }
+    .dash-qs-card:hover { border-color: #c4c9d8; box-shadow: 0 3px 10px rgba(0,0,0,.06); text-decoration: none; }
+    .dash-qs-card:active { transform: scale(.97); }
+    .dash-qs-card--out { opacity: .5; cursor: not-allowed; }
+    .dash-qs-card__cat { font-size: 10px; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .dash-qs-card__name { font-size: 12px; font-weight: 700; color: #111827; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 0; }
+    .dash-qs-card__middle { display: flex; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; min-width: 0; flex-shrink: 0; }
+    .dash-qs-card__stock { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 55%; flex-shrink: 1; }
+    .dash-qs-card__stock--ok  { background: #f0fdf4; color: #16a34a; }
+    .dash-qs-card__stock--low { background: #fff7ed; color: #ea580c; }
+    .dash-qs-card__stock--out { background: #fef2f2; color: #dc2626; }
+    .dash-qs-card__price { font-size: 14px; font-weight: 800; color: #2563eb; white-space: nowrap; flex-shrink: 0; }
+    .dash-qs-card__btn {
+        width: 100%;
+        background: #2563eb;
+        color: #fff;
+        border: none;
+        border-radius: 7px;
+        padding: 5px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background .12s;
+        text-align: center;
+        flex-shrink: 0;
+    }
+    .dash-qs-card__btn:hover { background: #1d4ed8; }
+    .dash-qs-card__btn--out { background: #d1d5db; cursor: not-allowed; }
+    .dash-qs-loading { color: #9ca3af; font-size: .8rem; padding: .5rem 0; }
+    .dash-qs-empty { text-align: center; color: #9ca3af; font-size: .8rem; padding: 1rem 0; line-height: 1.7; }
+
+    /* ── Hızlı Satış Grid — Responsive ── */
+    @@media (max-width: 767.98px) {
+        .dash-qs-grid {
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: none;
+        }
+        .dash-qs-card {
+            height: auto;
+            min-height: 120px;
+        }
+        .dash-qs-card__name {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: unset;
+            word-break: break-word;
+        }
+        .dash-qs-card__cat {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: unset;
+        }
+        .dash-qs-card__price { font-size: 13px; }
+        .dash-qs-card__stock { max-width: 100%; }
+        .dash-qs-panel__actions { gap: .35rem; }
+        .dash-qs-panel__link { font-size: .7rem; padding: .25rem .55rem; }
+    }
+
+    @@media (min-width: 768px) and (max-width: 1023.98px) {
+        .dash-qs-grid {
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: none;
+        }
+        .dash-qs-card {
+            height: auto;
+            min-height: 110px;
+        }
+    }
+</style>
+
+}
+else
+{
+
+@* styles already rendered above *@
+
+<!-- â•â•â• Row 1: Gradient Metric Cards â•â•â• -->
+<div class="row g-3 mb-4">
+    <!-- Active Repairs (Beklemede + İnceleniyor + Tamir Ediliyor) -->
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("Index", "Repair", new { status = "Active" })" class="text-decoration-none">
+        <div class="dash-metric dash-metric--blue" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Aktif Tamirler</span>
+                <span class="dash-metric__value">@Model.ActiveRepairs</span>
+                <span class="dash-metric__subtext">tamir sürecinde bekleyen cihazlar</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-wrench"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+
+    <!-- Low Stock -->
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("LowStock", "Home")" class="text-decoration-none">
+        <div class="dash-metric dash-metric--orange @(Model.LowStockParts + Model.LowStockAccessories > 0 ? "dash-metric--pulse" : "")" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Düşük Stok</span>
+                <span class="dash-metric__value">@(Model.LowStockParts + Model.LowStockAccessories)</span>
+                <span class="dash-metric__subtext">parça + aksesuar kritik seviyede</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+
+    <!-- Daily Revenue (Yönetici only) -->
+    @if (dashIsYonetici)
+    {
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("DailyRevenue", "Home")" class="text-decoration-none">
+        <div class="dash-metric dash-metric--green" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-turkish-lira-sign"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Günlük Gelir</span>
+                <span class="dash-metric__value" data-sensitive="true" data-original="&#8378;@Model.DailyRevenue.ToString("N0")">&#8378;@Model.DailyRevenue.ToString("N0")</span>
+                <span class="dash-metric__subtext">bugünkü toplam satış</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-coins"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+    }
+
+    <!-- Yaklaşan Ödemeler (Yönetici only) -->
+    @if (dashIsYonetici)
+    {
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("Index", "Purchase", new { filter = "upcoming" })" class="text-decoration-none">
+        <div class="dash-metric dash-metric--purple @(Model.UpcomingPaymentsCount > 0 ? "dash-metric--pulse" : "")" style="cursor:pointer;">
+            <div class="dash-metric__icon">
+                <i class="fa-solid fa-calendar-days"></i>
+            </div>
+            <div class="dash-metric__body">
+                <span class="dash-metric__label">Yakla&#351;an &#214;demeler</span>
+                <span class="dash-metric__value">@Model.UpcomingPaymentsCount</span>
+                <span class="dash-metric__subtext">yakla&#351;an vadeli &#246;deme</span>
+            </div>
+            <div class="dash-metric__spark">
+                <i class="fa-solid fa-clock"></i>
+            </div>
+        </div>
+        </a>
+    </div>
+    }
+
+</div>
+
+<!-- â•â•â• Quick Actions + Dikkat Widget â•â•â• -->
+<div class="row g-3 mb-4">
+<div class="col-lg-6">
+    <div class="dash-qs-panel h-100" id="dashQsPanel">
+        <div class="dash-qs-panel__header">
+            <span class="dash-qs-panel__title">
+                <i class="fa-solid fa-bolt" style="color:#eab308;"></i> H&#305;zl&#305; Sat&#305;&#351;
+                <button type="button" class="dash-qs-panel__toggle" id="dashQsToggle" title="Daralt/Geni&#351;let">
+                    <i class="fa-solid fa-chevron-down"></i>
+                </button>
+            </span>
+            <div class="dash-qs-panel__actions">
+                <a href="@Url.Action("Create", "Sales")" class="dash-qs-panel__link">
+                    <i class="fa-solid fa-cash-register me-1"></i>Sat&#305;&#351; Yap
+                </a>
+                <a href="@Url.Action("Create", "Purchase")" class="dash-qs-panel__link dash-qs-panel__link--blue">
+                    <i class="fa-solid fa-cart-plus me-1"></i>Al&#305;m Yap
+                </a>
+                <a href="@Url.Action("Create", "Repair")" class="dash-qs-panel__link" style="background: rgba(139,92,246,.08); color: #8b5cf6; border-color: rgba(139,92,246,.18);">
+                    <i class="fa-solid fa-screwdriver-wrench me-1"></i>Tamir Olu&#351;tur
+                </a>
+            </div>
+        </div>
+        <div class="dash-qs-panel__body">
+            <div class="dash-qs-grid" id="dashQsGrid">
+                <div class="dash-qs-loading" id="dashQsLoading">
+                    <i class="fa-solid fa-spinner fa-spin me-1"></i>Y&#252;kleniyor...
+                </div>
+            </div>
+            <div id="dashQsEmpty" class="dash-qs-empty d-none">
+                <i class="fa-solid fa-bolt fa-lg mb-1 d-block" style="opacity:.2;color:#eab308;"></i>
+                H&#305;zl&#305; sat&#305;&#351; &#252;r&#252;n&#252; ayarlanmam&#305;&#351;.<br>
+                <a href="@Url.Action("Create", "Sales")" style="font-size:.75rem;">Sat&#305;&#351; ekran&#305;ndan ayarlay&#305;n</a>
+            </div>
+        </div>
+    </div>
+</div>
+@if (showDikkatWidget)
+{
+<div class="col-lg-6">
+        <div class="dikkat-widget h-100">
+            <div class="dikkat-widget__header">
+                <div class="dikkat-widget__header-icon">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 class="dikkat-widget__title">Dikkat Edilmesi Gerekenler</h3>
+            </div>
+            <div class="dikkat-widget__body">
+                @if (hasUpcomingDeliveriesAlert)
+                {
+                <a href="@Url.Action("Index", "Repair", new { filter = "delivery" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-clock"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.UpcomingDeliveriesCount adet teslim s&#252;resi yakla&#351;an tamir</span>
+                        <span class="dikkat-item__desc">2 saat i&#231;inde teslim edilmesi gereken tamirler</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.UpcomingDeliveriesCount</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if (hasPendingTodos)
+                {
+                <a href="@Url.Action("Index", "TodoItem")" class="dikkat-item dikkat-item--warning">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-list-check"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.PendingTodoCount adet bekleyen g&#246;rev</span>
+                        <span class="dikkat-item__desc">Tamamlanmam&#305;&#351; yap&#305;lacak g&#246;revleriniz var</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--warning">@Model.PendingTodoCount</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if (dashIsYonetici && hasPendingSaleCancellations)
+                {
+                <a href="@Url.Action("History", "Sales")" class="dikkat-item dikkat-item--orange">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-ban"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.PendingSaleCancellations adet sat&#305;&#351; iptali iste&#287;i</span>
+                        <span class="dikkat-item__desc">Onay&#305;n&#305;z&#305; bekleyen sat&#305;&#351; iptal talepleri</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--orange">@Model.PendingSaleCancellations</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if (dashIsYonetici && hasPendingWasteRequests)
+                {
+                <a href="@Url.Action("Index", "Waste")" class="dikkat-item dikkat-item--orange">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-trash-can-arrow-up"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.PendingWasteRequests adet zayi iste&#287;i</span>
+                        <span class="dikkat-item__desc">Onay&#305;n&#305;z&#305; bekleyen zayi talepleri</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--orange">@Model.PendingWasteRequests</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if (dashIsYonetici && hasSubscriptionAlert)
+                {
+                <a href="@Url.Action("Renew", "Subscription")" class="dikkat-item dikkat-item--warning">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        @if (Model.IsTrialSubscription)
+                        {
+                        <span class="dikkat-item__title">Deneme s&#252;renizin biti&#351;ine @Model.SubscriptionDaysRemaining g&#252;n kald&#305;</span>
+                        <span class="dikkat-item__desc">Plan se&#231;mek i&#231;in t&#305;klay&#305;n</span>
+                        }
+                        else
+                        {
+                        <span class="dikkat-item__title">Aboneli&#287;inizin biti&#351;ine @Model.SubscriptionDaysRemaining g&#252;n kald&#305;</span>
+                        <span class="dikkat-item__desc">Aboneli&#287;inizi yenilemek i&#231;in t&#305;klay&#305;n</span>
+                        }
+                    </div>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if ((dashIsYonetici || dashIsKasiyer) && hasUpcomingPaymentsAlert)
+                {
+                <a href="@Url.Action("Index", "Purchase")" class="dikkat-item dikkat-item--warning">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-calendar-days"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.UpcomingPaymentsCount adet yakla&#351;an &#246;deme</span>
+                        <span class="dikkat-item__desc">7 g&#252;n i&#231;inde vadesi dolacak &#246;demeler</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--warning">@Model.UpcomingPaymentsCount</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                }
+                @if ((dashIsYonetici || dashIsKasiyer) && hasLowStockAlert)
+                {
+                    @if (Model.LowStockParts > 0)
+                    {
+                <a href="@Url.Action("Index", "Part", new { filter = "lowstock" })" class="dikkat-item dikkat-item--orange">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-microchip"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.LowStockParts adet d&#252;&#351;&#252;k stoklu yedek par&#231;a</span>
+                        <span class="dikkat-item__desc">Kritik seviyede stok bulunan par&#231;alar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--orange">@Model.LowStockParts</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                    @if (Model.LowStockAccessories > 0)
+                    {
+                <a href="@Url.Action("Index", "Accessory", new { filter = "lowstock" })" class="dikkat-item dikkat-item--orange">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-headphones"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.LowStockAccessories adet d&#252;&#351;&#252;k stoklu aksesuar</span>
+                        <span class="dikkat-item__desc">Kritik seviyede stok bulunan aksesuarlar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--orange">@Model.LowStockAccessories</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                }
+                @if ((dashIsYonetici || dashIsKasiyer) && hasMissingPriceAlert)
+                {
+                    @if (Model.MissingPriceParts > 0)
+                    {
+                <a href="@Url.Action("Index", "Part", new { filter = "missingprice" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.MissingPriceParts adet sat&#305;&#351; fiyat&#305; eksik par&#231;a</span>
+                        <span class="dikkat-item__desc">Sat&#305;&#351; fiyat&#305; tan&#305;mlanmam&#305;&#351; par&#231;alar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.MissingPriceParts</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                    @if (Model.MissingPriceAccessories > 0)
+                    {
+                <a href="@Url.Action("Index", "Accessory", new { filter = "missingprice" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.MissingPriceAccessories adet sat&#305;&#351; fiyat&#305; eksik aksesuar</span>
+                        <span class="dikkat-item__desc">Sat&#305;&#351; fiyat&#305; tan&#305;mlanmam&#305;&#351; aksesuarlar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.MissingPriceAccessories</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                    @if (Model.MissingPriceDevices > 0)
+                    {
+                <a href="@Url.Action("Index", "SecondHandDevice", new { filter = "missingprice" })" class="dikkat-item dikkat-item--danger">
+                    <div class="dikkat-item__icon">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <div class="dikkat-item__body">
+                        <span class="dikkat-item__title">@Model.MissingPriceDevices adet sat&#305;&#351; fiyat&#305; eksik cihaz</span>
+                        <span class="dikkat-item__desc">Sat&#305;&#351; fiyat&#305; tan&#305;mlanmam&#305;&#351; cihazlar</span>
+                    </div>
+                    <span class="dikkat-item__badge dikkat-item__badge--danger">@Model.MissingPriceDevices</span>
+                    <i class="fa-solid fa-chevron-right dikkat-item__arrow"></i>
+                </a>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+    }
+</div>
+
+} @* end else (non-Kasiyer dashboard) *@
+
+@section Scripts {
+<script>
+(function () {
+    var STORAGE_KEY = 'dashboard_privacy_mode';
+    var btn = document.getElementById('privacyToggleBtn');
+    var icon = document.getElementById('privacyToggleIcon');
+    var text = document.getElementById('privacyToggleText');
+    if (!btn) return;
+
+    function applyPrivacy(hidden) {
+        var els = document.querySelectorAll('[data-sensitive]');
+        els.forEach(function (el) {
+            if (hidden) {
+                if (!el.getAttribute('data-original')) {
+                    el.setAttribute('data-original', el.textContent);
+                }
+                el.textContent = '****';
+                el.style.letterSpacing = '2px';
+            } else {
+                var orig = el.getAttribute('data-original');
+                if (orig) {
+                    el.textContent = orig;
+                }
+                el.style.letterSpacing = '';
+            }
+        });
+        if (hidden) {
+            icon.className = 'fa-solid fa-eye-slash me-1';
+            text.textContent = 'G\u00f6ster';
+            btn.style.background = 'rgba(239,68,68,.08)';
+            btn.style.color = '#ef4444';
+            btn.style.borderColor = 'rgba(239,68,68,.2)';
+        } else {
+            icon.className = 'fa-solid fa-eye me-1';
+            text.textContent = 'Gizle';
+            btn.style.background = 'rgba(99,102,241,.08)';
+            btn.style.color = '#6366f1';
+            btn.style.borderColor = 'rgba(99,102,241,.2)';
+        }
+        try { localStorage.setItem(STORAGE_KEY, hidden ? '1' : '0'); } catch (e) {}
+    }
+
+    var saved = '0';
+    try { saved = localStorage.getItem(STORAGE_KEY) || '0'; } catch (e) {}
+    var isHidden = saved === '1';
+    applyPrivacy(isHidden);
+
+    btn.addEventListener('click', function () {
+        isHidden = !isHidden;
+        applyPrivacy(isHidden);
+    });
+})();
+</script>
+<script>
+(function () {
+    var grid = document.getElementById('dashQsGrid');
+    if (!grid) return;
+
+    var chipsUrl = '@Url.Action("GetQuickSaleChips", "Sales")';
+    var salesUrl = '@Url.Action("Create", "Sales")';
+
+    function esc(s) {
+        var d = document.createElement('div');
+        d.textContent = s || '';
+        return d.innerHTML;
+    }
+
+    // ── Hızlı Satış collapse toggle ──
+    (function () {
+        var QS_KEY = 'tt_dash_qs_collapsed';
+        var panel = document.getElementById('dashQsPanel');
+        var toggle = document.getElementById('dashQsToggle');
+        if (!panel || !toggle) return;
+        try { if (localStorage.getItem(QS_KEY) === '1') panel.classList.add('dash-qs-panel--collapsed'); } catch (e) {}
+        toggle.addEventListener('click', function () {
+            var collapsed = panel.classList.toggle('dash-qs-panel--collapsed');
+            try { localStorage.setItem(QS_KEY, collapsed ? '1' : '0'); } catch (e) {}
+        });
+    })();
+
+    $.getJSON(chipsUrl, function (chips) {
+        var loading = document.getElementById('dashQsLoading');
+        if (loading) loading.remove();
+
+        var filledCount = chips ? chips.length : 0;
+
+        if (filledCount > 0) {
+            $.each(chips, function (i, chip) {
+                var outOfStock = chip.stockQuantity <= 0;
+                var stockClass = chip.stockQuantity >= 10 ? 'ok' : chip.stockQuantity > 0 ? 'low' : 'out';
+                var stockLabel = outOfStock ? 'Stok Yok' : chip.stockQuantity + ' adet';
+
+                var card = $('<div>')
+                    .addClass('dash-qs-card' + (outOfStock ? ' dash-qs-card--out' : ''))
+                    .attr('title', esc(chip.name) + (outOfStock ? ' \u2014 Stok Yok' : ' \u2014 Stok: ' + chip.stockQuantity));
+
+                card.html(
+                    '<div class="dash-qs-card__cat">' + esc(chip.categoryName || '-') + '</div>' +
+                    '<div class="dash-qs-card__name">' + esc(chip.name) + '</div>' +
+                    '<div class="dash-qs-card__middle">' +
+                        '<span class="dash-qs-card__stock dash-qs-card__stock--' + stockClass + '">' + esc(stockLabel) + '</span>' +
+                        '<span class="dash-qs-card__price">\u20ba' + chip.salePrice.toFixed(0) + '</span>' +
+                    '</div>' +
+                    '<button class="dash-qs-card__btn' + (outOfStock ? ' dash-qs-card__btn--out' : '') + '"' + (outOfStock ? ' disabled' : '') + '>' +
+                        (outOfStock ? 'Stok Yok' : '+ Sat\u0131\u015fa Ba\u015fla') +
+                    '</button>'
+                );
+
+                if (!outOfStock) {
+                    card.on('click', function () {
+                        window.location.href = salesUrl + '?addAcc=' + chip.accessoryId;
+                    });
+                }
+
+                grid.appendChild(card[0]);
+            });
+        }
+
+        // Always fill remaining slots up to 10 with placeholder cards
+        for (var s = filledCount; s < 10; s++) {
+            var emptyCard = $('<div class="dash-qs-card--empty" title="\u00dcr\u00fcn Ata">');
+            emptyCard.html(
+                '<span class="dash-qs-card--empty__icon"><i class="fa-solid fa-plus"></i></span>' +
+                '<span class="dash-qs-card--empty__label">\u00dcr\u00fcn Ata</span>'
+            );
+            emptyCard.on('click', function () {
+                window.location.href = salesUrl;
+            });
+            grid.appendChild(emptyCard[0]);
+        }
+    }).fail(function () {
+        var loading = document.getElementById('dashQsLoading');
+        if (loading) loading.remove();
+        $('#dashQsEmpty').removeClass('d-none');
+    });
+})();
+</script>
+@if (ViewBag.PlayAlert == true)
+{
+<audio autoplay id="dashboardAlertSound">
+    <source src="~/sounds/alert.mp3" type="audio/mpeg" />
+</audio>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var audio = document.getElementById('dashboardAlertSound');
+        if (audio) {
+            setTimeout(function() {
+                try {
+                    audio.pause();
+                    audio.currentTime = 0;
+                } catch (e) {
+                    console.error("Audio pause error:", e);
+                }
+            }, 2000);
+        }
+    });
+</script>
+}
+}
+

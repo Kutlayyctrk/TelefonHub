@@ -1,0 +1,96 @@
+@model ProfileViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Profil Ayarları";
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-user-gear me-2" style="color:#6366f1;"></i>Profil ve Güvenlik
+</h4>
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="admin-settings-card">
+            <h5 class="mb-4"><i class="fa-solid fa-id-card me-2" style="color:#3b82f6;"></i>Hesap Bilgileri</h5>
+            
+            <form asp-action="Profile" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="mb-4">
+                    <label asp-for="Email" class="form-label fw-semibold" style="color:#94a3b8;">E-posta Adresi</label>
+                    <div class="input-group">
+                        <span class="input-group-text border-0" style="background:#12141d;color:#6366f1;"><i class="fa-solid fa-envelope"></i></span>
+                        <input asp-for="Email" class="form-control" style="background:#12141d;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;" placeholder="admin@example.com" />
+                    </div>
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <hr style="border-top: 1px solid rgba(255,255,255,0.05);" class="my-4">
+
+                <h5 class="mb-4"><i class="fa-solid fa-shield-halved me-2" style="color:#f59e0b;"></i>Şifre Değiştir</h5>
+
+                <div class="mb-3">
+                    <label asp-for="CurrentPassword" class="form-label fw-semibold" style="color:#94a3b8;">Mevcut Şifre</label>
+                    <div class="input-group">
+                        <span class="input-group-text border-0" style="background:#12141d;color:#6366f1;"><i class="fa-solid fa-lock-open"></i></span>
+                        <input asp-for="CurrentPassword" type="password" class="form-control" style="background:#12141d;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;" placeholder="••••••••" />
+                    </div>
+                    <span asp-validation-for="CurrentPassword" class="text-danger small"></span>
+                    <div class="form-text small" style="color:#64748b;">Şifrenizi değiştirmek için mevcut şifrenizi girmelisiniz.</div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label asp-for="NewPassword" class="form-label fw-semibold" style="color:#94a3b8;">Yeni Şifre</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-0" style="background:#12141d;color:#6366f1;"><i class="fa-solid fa-key"></i></span>
+                            <input asp-for="NewPassword" type="password" class="form-control" style="background:#12141d;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;" placeholder="••••••••" />
+                        </div>
+                        <span asp-validation-for="NewPassword" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ConfirmNewPassword" class="form-label fw-semibold" style="color:#94a3b8;">Şifre Tekrar</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-0" style="background:#12141d;color:#6366f1;"><i class="fa-solid fa-check-double"></i></span>
+                            <input asp-for="ConfirmNewPassword" type="password" class="form-control" style="background:#12141d;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;" placeholder="••••••••" />
+                        </div>
+                        <span asp-validation-for="ConfirmNewPassword" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary fw-bold py-2">
+                        <i class="fa-solid fa-floppy-disk me-2"></i>Değişiklikleri Kaydet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="admin-settings-card h-100">
+            <h5><i class="fa-solid fa-circle-info me-2" style="color:#6366f1;"></i>Güvenlik Notları</h5>
+            <ul class="mt-3 ps-3" style="color:#94a3b8; line-height:1.8;">
+                <li>Şifreniz en az 6 karakter olmalı ve büyük/küçük harf, rakam ve özel karakter içermelidir.</li>
+                <li>E-posta adresinizi değiştirdiğinizde bir sonraki girişte yeni adresinizi kullanmanız gerekecektir.</li>
+                <li>Hassas bilgilerinizi kimseyle paylaşmayınız.</li>
+                <li>Güvenlik nedeniyle şifrenizi düzenli aralıklarla değiştirmeniz önerilir.</li>
+            </ul>
+            
+            <div class="mt-4 p-3 rounded" style="background:rgba(245,158,11,0.1); border-left:4px solid #f59e0b;">
+                <div class="d-flex">
+                    <i class="fa-solid fa-triangle-exclamation text-warning me-3 mt-1 fs-5"></i>
+                    <div>
+                        <div class="fw-bold" style="color:#f59e0b;">Dikkat</div>
+                        <div class="small" style="color:#d97706;">Şifrenizi unutursanız `.env` dosyasındaki şifre ile veritabanı şifresi uyuşmayabilir. Bu durumda şifrenizi uygulama üzerinden sıfırlamanız gerekebilir.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

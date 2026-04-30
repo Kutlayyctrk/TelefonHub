@@ -1,0 +1,213 @@
+@model TT.Application.DTOs.Feedback.FeedbackDashboardDto
+@using TT.Domain.Enums
+@{
+    ViewData["Title"] = "Şikayet ve Öneriler";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["ActiveMenu"] = "Complaints";
+    ViewData["Breadcrumb"] = "Şikayet ve Öneriler";
+
+    var typeFilter = ViewBag.TypeFilter as FeedbackType?;
+    var statusFilter = ViewBag.StatusFilter as FeedbackStatus?;
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-comments me-2" style="color:#6366f1;"></i>Şikayet ve Öneriler
+</h4>
+
+<!-- Metric Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Toplam</div>
+                    <div class="card-value">@Model.TotalCount</div>
+                </div>
+                <div class="card-icon card-icon-purple">
+                    <i class="fa-solid fa-comments"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Yeni (Okunmamış)</div>
+                    <div class="card-value">@Model.NewCount</div>
+                </div>
+                <div class="card-icon card-icon-orange">
+                    <i class="fa-solid fa-envelope"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Şikayetler</div>
+                    <div class="card-value">@Model.ComplaintCount</div>
+                </div>
+                <div class="card-icon card-icon-red">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Öneriler</div>
+                    <div class="card-value">@Model.SuggestionCount</div>
+                </div>
+                <div class="card-icon card-icon-green">
+                    <i class="fa-solid fa-lightbulb"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="admin-chart-card mb-4">
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        <span style="color:#94a3b8;font-size:.8rem;font-weight:600;"><i class="fa-solid fa-filter me-1"></i>Filtrele:</span>
+        <a href="/Admin/Complaints" class="btn btn-sm @(typeFilter == null && statusFilter == null ? "btn-admin-primary" : "btn-admin-outline")">Tümü</a>
+        <a href="/Admin/Complaints?type=0" class="btn btn-sm @(typeFilter == FeedbackType.Complaint ? "btn-admin-danger" : "btn-admin-outline")">Şikayetler</a>
+        <a href="/Admin/Complaints?type=1" class="btn btn-sm @(typeFilter == FeedbackType.Suggestion ? "btn-admin-success" : "btn-admin-outline")">Öneriler</a>
+        <span style="color:rgba(99,102,241,.3);">|</span>
+        <a href="/Admin/Complaints?status=0" class="btn btn-sm @(statusFilter == FeedbackStatus.New ? "btn-admin-primary" : "btn-admin-outline")">Yeni</a>
+        <a href="/Admin/Complaints?status=1" class="btn btn-sm @(statusFilter == FeedbackStatus.Read ? "btn-admin-primary" : "btn-admin-outline")">Okundu</a>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="admin-chart-card">
+    <h6><i class="fa-solid fa-list me-2"></i>Geri Bildirimler</h6>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>Abone</th>
+                    <th>E-posta</th>
+                    <th>Tür</th>
+                    <th>Mesaj</th>
+                    <th>Tarih</th>
+                    <th>Durum</th>
+                    <th>İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var f in Model.Feedbacks)
+                {
+                    <tr style="cursor:pointer;" data-bs-toggle="modal" data-bs-target="#feedbackModal-@f.Id">
+                        <td>@f.TenantCompanyName</td>
+                        <td>@f.TenantEmail</td>
+                        <td>
+                            @if (f.Type == FeedbackType.Complaint)
+                            {
+                                <span class="badge badge-expired">Şikayet</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-active">Öneri</span>
+                            }
+                        </td>
+                        <td>
+                            <span title="@f.Message">
+                                @(f.Message.Length > 50 ? f.Message[..50] + "..." : f.Message)
+                            </span>
+                        </td>
+                        <td>@f.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            @if (f.FeedbackStatus == FeedbackStatus.New)
+                            {
+                                <span class="badge badge-suspended">Yeni</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-active">Okundu</span>
+                            }
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-admin-outline" data-bs-toggle="modal" data-bs-target="#feedbackModal-@f.Id" onclick="event.stopPropagation();">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Feedbacks.Any())
+                {
+                    <tr><td colspan="7" class="text-center" style="color:#64748b;">Henüz geri bildirim yok</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Detail Modals -->
+@foreach (var f in Model.Feedbacks)
+{
+    <div class="modal fade" id="feedbackModal-@f.Id" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content" style="background:#1a1d29;border:1px solid rgba(99,102,241,.2);">
+                <div class="modal-header" style="border-bottom-color:rgba(99,102,241,.12);">
+                    <h5 class="modal-title" style="color:#e2e8f0;">
+                        @if (f.Type == FeedbackType.Complaint)
+                        {
+                            <i class="fa-solid fa-circle-exclamation me-2" style="color:#ef4444;"></i><span>Şikayet</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-lightbulb me-2" style="color:#22c55e;"></i><span>Öneri</span>
+                        }
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <div style="color:#64748b;font-size:.75rem;font-weight:600;">İŞLETME</div>
+                            <div style="color:#e2e8f0;">@f.TenantCompanyName</div>
+                        </div>
+                        <div class="col-6">
+                            <div style="color:#64748b;font-size:.75rem;font-weight:600;">E-POSTA</div>
+                            <div style="color:#e2e8f0;">@f.TenantEmail</div>
+                        </div>
+                        <div class="col-6">
+                            <div style="color:#64748b;font-size:.75rem;font-weight:600;">GÖNDEREN</div>
+                            <div style="color:#e2e8f0;">@(f.SubmittedByUserName ?? "-")</div>
+                        </div>
+                        <div class="col-6">
+                            <div style="color:#64748b;font-size:.75rem;font-weight:600;">TARİH</div>
+                            <div style="color:#e2e8f0;">@f.CreatedDate.ToString("dd.MM.yyyy HH:mm")</div>
+                        </div>
+                    </div>
+                    <div style="color:#64748b;font-size:.75rem;font-weight:600;margin-bottom:.35rem;">MESAJ</div>
+                    <div style="background:#12141d;border:1px solid rgba(99,102,241,.15);border-radius:8px;padding:1rem;color:#e2e8f0;white-space:pre-wrap;font-size:.85rem;line-height:1.6;">@f.Message</div>
+                </div>
+                <div class="modal-footer" style="border-top-color:rgba(99,102,241,.12);">
+                    @if (f.FeedbackStatus == FeedbackStatus.New)
+                    {
+                        <form action="/Admin/Complaints/MarkAsRead" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="feedbackId" value="@f.Id" />
+                            <button type="submit" class="btn btn-admin-success">
+                                <i class="fa-solid fa-check me-1"></i>Okundu İşaretle
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="badge badge-active" style="font-size:.8rem;padding:.4em .8em;">
+                            <i class="fa-solid fa-check-circle me-1"></i>Okundu
+                        </span>
+                    }
+                    <button type="button" class="btn btn-admin-outline" data-bs-dismiss="modal">Kapat</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

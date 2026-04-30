@@ -1,0 +1,50 @@
+@model IyzicoCheckoutViewModel
+@{
+    ViewData["Title"] = "G&#252;venli &#214;deme";
+    ViewData["Breadcrumb"] = "G&#252;venli &#214;deme";
+}
+
+<div class="text-center mb-4" style="padding-top:8px;">
+    <h1 style="font-size:1.5rem;font-weight:800;color:var(--text-primary);margin-bottom:8px;">
+        <i class="fa-solid fa-lock me-2" style="color:var(--success);"></i>G&#252;venli &#214;deme
+    </h1>
+    <p style="color:var(--text-secondary);max-width:500px;margin:0 auto;font-size:.9rem;">
+        <strong>@Model.PlanName</strong> plan&#305; i&#231;in &#246;deme bilgilerinizi girin.
+        Ayl&#305;k <strong>&#8378;@Model.PlanPrice.ToString("N0")</strong> +KDV tutar&#305;nda otomatik &#246;deme al&#305;nacakt&#305;r.
+    </p>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-7 col-md-9">
+        <div style="background:var(--surface);border:1px solid var(--border-light);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1rem;">
+            <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:1rem;">
+                <div style="width:36px;height:36px;border-radius:50%;background:rgba(16,185,129,.1);display:flex;align-items:center;justify-content:center;">
+                    <i class="fa-solid fa-shield-halved" style="color:#059669;font-size:.9rem;"></i>
+                </div>
+                <div>
+                    <div style="font-weight:700;font-size:.85rem;color:var(--text-primary);">iyzico G&#252;venli &#214;deme</div>
+                    <div style="font-size:.75rem;color:var(--text-muted);">256-bit SSL ile &#351;ifrelenmi&#351; &#246;deme altyap&#305;s&#305;</div>
+                </div>
+            </div>
+
+            <div id="iyzipay-checkout-form" class="responsive">
+                @Html.Raw(Model.CheckoutFormContent)
+            </div>
+        </div>
+
+        <div style="text-align:center;margin-top:.75rem;">
+            <a href="@Url.Action("Renew", "Subscription")" class="btn btn-sm btn-outline-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i> Planlara Geri D&#246;n
+            </a>
+        </div>
+
+        <div style="text-align:center;margin-top:1.5rem;padding:1rem;background:rgba(59,130,246,.04);border-radius:var(--radius);border:1px solid rgba(59,130,246,.1);">
+            <p style="font-size:.8rem;color:var(--text-secondary);margin:0;">
+                <i class="fa-solid fa-info-circle me-1" style="color:var(--primary);"></i>
+                &#214;demeniz <strong>iyzico</strong> taraf&#305;ndan g&#252;venle i&#351;lenmektedir.
+                Kart bilgileriniz sunucular&#305;m&#305;zda saklanmaz. Aboneli&#287;iniz her ay otomatik olarak yenilenir.
+                &#304;stedi&#287;iniz zaman iptal edebilirsiniz.
+            </p>
+        </div>
+    </div>
+</div>

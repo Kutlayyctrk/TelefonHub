@@ -1,0 +1,323 @@
+
+@model RepairCreateDto
+
+<div class="page-header"><h1>Yeni Tamir Kaydı</h1></div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="form-card">
+            <form asp-action="Create" method="post" enctype="multipart/form-data" id="repairCreateForm">
+                <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+                <div class="mb-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <label class="form-label fw-semibold mb-0">Müşteri</label>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="customerToggle" />
+                            <label class="form-check-label small" for="customerToggle">Yeni Müşteri</label>
+                        </div>
+                    </div>
+
+                    <div id="existingCustomerSection">
+                        <select asp-for="CustomerId" asp-items="@ViewBag.Customers" class="form-select" required>
+                            <option value="">Seçiniz</option>
+                        </select>
+                        <span asp-validation-for="CustomerId" class="text-danger small"></span>
+                    </div>
+
+                    <div id="newCustomerSection" style="display:none;">
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <input type="text" id="NewCustomerName" class="form-control" placeholder="Ad Soyad" />
+                            </div>
+                            <div class="col-md-4">
+                                <input type="text" id="NewCustomerPhone" class="form-control" placeholder="Telefon" maxlength="11" />
+                            </div>
+                            <div class="col-md-4">
+                                <input type="email" id="NewCustomerEmail" class="form-control" placeholder="E-posta (isteğe bağlı)" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="RepairType" class="form-label fw-semibold">Tamir Türü</label>
+                        <select asp-for="RepairType" asp-items="EnumDisplayExtensions.ToSelectList<RepairType>()" class="form-select" required>
+                            <option value="">Seçiniz</option>
+                        </select>
+                        <span asp-validation-for="RepairType" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="DeviceBrandId" class="form-label fw-semibold">Marka</label>
+                        <div class="input-group">
+                            <select asp-for="DeviceBrandId" asp-items="@ViewBag.Brands" class="form-select" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="addQuickBrand()" title="Yeni Marka Ekle"><i class="fa-solid fa-plus"></i></button>
+                        </div>
+                        <span asp-validation-for="DeviceBrandId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="DeviceModelId" class="form-label fw-semibold">Model</label>
+                        <div class="input-group">
+                            <select asp-for="DeviceModelId" class="form-select" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="addQuickModel()" title="Yeni Model Ekle"><i class="fa-solid fa-plus"></i></button>
+                        </div>
+                        <span asp-validation-for="DeviceModelId" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="IMEI" class="form-label fw-semibold">IMEI (Opsiyonel)</label>
+                        <input asp-for="IMEI" class="form-control" />
+                        <span asp-validation-for="IMEI" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="DeviceColor" class="form-label fw-semibold">Renk</label>
+                        <select id="repairColorSelect" class="form-select mb-2">
+                            <option value="">Renk seçiniz</option>
+                            <option value="Siyah">Siyah</option>
+                            <option value="Beyaz">Beyaz</option>
+                            <option value="Kırmızı">Kırmızı</option>
+                            <option value="Lacivert">Lacivert</option>
+                            <option value="Pembe">Pembe</option>
+                            <option value="Turuncu">Turuncu</option>
+                            <option value="Gri">Gri</option>
+                            <option value="Mor">Mor</option>
+                            <option value="DIĞER">Diğer...</option>
+                        </select>
+                        <input asp-for="DeviceColor" class="form-control d-none" id="repairColorOther" placeholder="Özel renk giriniz..." />
+                        <span asp-validation-for="DeviceColor" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="DevicePassword" class="form-label fw-semibold">Cihaz Şifresi</label>
+                        <input asp-for="DevicePassword" class="form-control" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="FaultDescription" class="form-label fw-semibold">Arıza Açıklaması</label>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input fault-checkbox" type="checkbox" id="fault_screen" value="Ekran Değişimi">
+                            <label class="form-check-label" for="fault_screen">Ekran Değişimi</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input fault-checkbox" type="checkbox" id="fault_battery" value="Batarya Değişimi">
+                            <label class="form-check-label" for="fault_battery">Batarya Değişimi</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input fault-checkbox" type="checkbox" id="fault_socket" value="Soket Değişimi">
+                            <label class="form-check-label" for="fault_socket">Soket Değişimi</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input fault-checkbox" type="checkbox" id="fault_software" value="Yazılım İşlemi">
+                            <label class="form-check-label" for="fault_software">Yazılım İşlemi</label>
+                        </div>
+                    </div>
+                    <textarea asp-for="FaultDescription" class="form-control" rows="3" placeholder="Arıza detaylarını yazınız..."></textarea>
+                    <span asp-validation-for="FaultDescription" class="text-danger small"></span>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="RepairPrice" class="form-label fw-semibold">Tamir Ücreti <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">₺</span>
+                            <input asp-for="RepairPrice" type="number" class="form-control" min="0" step="0.01" placeholder="0.00" required />
+                        </div>
+                        <span asp-validation-for="RepairPrice" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="DeliveryDeadline" class="form-label fw-semibold">Teslim Süresi</label>
+                        <input asp-for="DeliveryDeadline" type="datetime-local" class="form-control" required />
+                        <span asp-validation-for="DeliveryDeadline" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-semibold">Ön Fotoğraf</label>
+                        <div class="input-group">
+                            <input type="file" name="frontPhoto" id="frontPhotoFile" accept="image/*" class="form-control" />
+                            <label class="btn btn-outline-secondary mb-0" for="frontPhotoCam" title="Kameradan Çek">
+                                <i class="fa-solid fa-camera"></i>
+                            </label>
+                            <input type="file" id="frontPhotoCam" accept="image/*" capture="environment" class="d-none" onchange="syncCameraFile(this, 'frontPhotoFile')" />
+                        </div>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.70rem;">(Kamera butonu sadece mobil/tablet içindir)</small>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-semibold">Arka Fotoğraf</label>
+                        <div class="input-group">
+                            <input type="file" name="backPhoto" id="backPhotoFile" accept="image/*" class="form-control" />
+                            <label class="btn btn-outline-secondary mb-0" for="backPhotoCam" title="Kameradan Çek">
+                                <i class="fa-solid fa-camera"></i>
+                            </label>
+                            <input type="file" id="backPhotoCam" accept="image/*" capture="environment" class="d-none" onchange="syncCameraFile(this, 'backPhotoFile')" />
+                        </div>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.70rem;">(Kamera butonu sadece mobil/tablet içindir)</small>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Kaydet</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/brand-model-cascade.js" asp-append-version="true"></script>
+    <script>initBrandModelCascade('DeviceBrandId', 'DeviceModelId', null);</script>
+    <script src="~/js/repair-customer.js" asp-append-version="true"></script>
+    <script>initRepairCustomer();</script>
+    <script>
+    $(function () {
+        var s2opts = { theme: 'bootstrap-5', language: 'tr', width: '100%', placeholder: 'Seçiniz', allowClear: true };
+        $('#CustomerId').select2(s2opts);
+        $('#DeviceBrandId').select2(s2opts);
+        $('#DeviceModelId').select2(s2opts);
+
+        var deliveryInput = document.getElementById('DeliveryDeadline');
+        if (deliveryInput && !deliveryInput.value) {
+            var now = new Date();
+            now.setHours(now.getHours() + 2);
+            var year = now.getFullYear();
+            var month = ('0' + (now.getMonth() + 1)).slice(-2);
+            var day = ('0' + now.getDate()).slice(-2);
+            var hours = ('0' + now.getHours()).slice(-2);
+            var minutes = ('0' + now.getMinutes()).slice(-2);
+            deliveryInput.value = year + '-' + month + '-' + day + 'T' + hours + ':' + minutes;
+        }
+
+        // Renk Seçimi Mantığı
+        $('#repairColorSelect').on('change', function () {
+            var val = $(this).val();
+            if (val === 'DIĞER') {
+                $('#repairColorOther').removeClass('d-none').val('').prop('required', true).focus();
+            } else {
+                $('#repairColorOther').addClass('d-none').val(val).prop('required', false);
+            }
+        });
+
+        // Hızlı Arıza Seçimi Mantığı
+        function initFaultCheckboxes() {
+            var currentText = $('#FaultDescription').val() || '';
+            $('.fault-checkbox').each(function () {
+                var val = $(this).val();
+                if (currentText.includes(val)) {
+                    $(this).prop('checked', true);
+                }
+            });
+        }
+        initFaultCheckboxes();
+
+        $('.fault-checkbox').on('change', function () {
+            var val = $(this).val();
+            var currentText = $('#FaultDescription').val() || '';
+            
+            if ($(this).is(':checked')) {
+                if (currentText.length > 0) {
+                    if (!currentText.includes(val)) {
+                        $('#FaultDescription').val(currentText + (currentText.endsWith(' ') ? '' : ' ') + val);
+                    }
+                } else {
+                    $('#FaultDescription').val(val);
+                }
+            } else {
+                var newText = currentText.replace(val, '').replace(/\s{2,}/g, ' ').trim();
+                $('#FaultDescription').val(newText);
+            }
+        });
+    });
+
+    function addQuickBrand() {
+        Swal.fire({
+            title: 'Yeni Marka Ekle',
+            input: 'text',
+            inputLabel: 'Marka Adı',
+            inputPlaceholder: 'Marka adını giriniz...',
+            showCancelButton: true,
+            confirmButtonText: 'Kaydet',
+            cancelButtonText: 'İptal',
+            inputValidator: (value) => {
+                if (!value) {
+                    return 'Marka adı boş bırakılamaz!'
+                }
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '@Url.Action("CreateQuickBrand", "Repair")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                    data: JSON.stringify({ name: result.value }),
+                    success: function (res) {
+                        if (res.success) {
+                            var newOption = new Option(res.name, res.id, true, true);
+                            $('#DeviceBrandId').append(newOption).trigger('change');
+                            Swal.fire('Başarılı', 'Marka eklendi', 'success');
+                        } else {
+                            Swal.fire('Hata', res.message, 'error');
+                        }
+                    },
+                    error: function () {
+                        Swal.fire('Hata', 'Sunucu ile iletişim kurulamadı.', 'error');
+                    }
+                });
+            }
+        });
+    }
+
+    function addQuickModel() {
+        var brandId = $('#DeviceBrandId').val();
+        if (!brandId) {
+            Swal.fire('Uyarı', 'Lütfen önce marka seçiniz!', 'warning');
+            return;
+        }
+
+        Swal.fire({
+            title: 'Yeni Model Ekle',
+            input: 'text',
+            inputLabel: 'Model Adı',
+            inputPlaceholder: 'Model adını giriniz...',
+            showCancelButton: true,
+            confirmButtonText: 'Kaydet',
+            cancelButtonText: 'İptal',
+            inputValidator: (value) => {
+                if (!value) {
+                    return 'Model adı boş bırakılamaz!'
+                }
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '@Url.Action("CreateQuickModel", "Repair")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                    data: JSON.stringify({ brandId: brandId, name: result.value }),
+                    success: function (res) {
+                        if (res.success) {
+                            var newOption = new Option(res.name, res.id, true, true);
+                            $('#DeviceModelId').append(newOption).trigger('change');
+                            Swal.fire('Başarılı', 'Model eklendi', 'success');
+                        } else {
+                            Swal.fire('Hata', res.message, 'error');
+                        }
+                    },
+                    error: function () {
+                        Swal.fire('Hata', 'Sunucu ile iletişim kurulamadı.', 'error');
+                    }
+                });
+            }
+        });
+    }
+    </script>
+}

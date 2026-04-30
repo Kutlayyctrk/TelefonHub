@@ -1,0 +1,197 @@
+﻿@model MarketListingDetailDto
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-mobile-screen-button me-2" style="color:var(--primary);"></i>İlan Detayı</h1>
+    <a href="@Url.Action("Index", "Market")" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i>Markete Dön
+    </a>
+</div>
+
+@if (Model.IsSold)
+{
+    <div class="alert alert-danger d-flex align-items-center gap-2 mb-3" style="font-size:.875rem;">
+        <i class="fa-solid fa-tag fs-5"></i>
+        <div>
+            <strong>Bu cihaz satılmıştır.</strong>
+            <span class="ms-1">İlan kısa süre içinde kaldırılacaktır.</span>
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <!-- Sol: Fotoğraflar -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-body p-0">
+                @if (!string.IsNullOrEmpty(Model.Photo1Url))
+                {
+                    <img src="@Model.Photo1Url" class="w-100 rounded-top" alt="Cihaz Fotoğrafı"
+                         style="max-height:400px;object-fit:cover;" />
+                }
+                else
+                {
+                    <div class="d-flex align-items-center justify-content-center rounded-top" style="height:300px;background:var(--bg-secondary);">
+                        <i class="fa-solid fa-mobile-screen-button fa-4x" style="color:var(--text-muted);opacity:.3;"></i>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(Model.Photo2Url))
+                {
+                    <img src="@Model.Photo2Url" class="w-100 border-top" alt="Cihaz Fotoğrafı 2"
+                         style="max-height:300px;object-fit:cover;" />
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Bilgiler -->
+    <div class="col-lg-7">
+        <!-- Başlık ve Fiyat -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h3 class="mb-1" style="font-weight:700;">@Model.BrandName @Model.ModelName</h3>
+                        <span class="badge @(Model.IsSecondHand ? "bg-info" : "bg-success") me-1">
+                            @(Model.IsSecondHand ? "2. El" : "Sıfır")
+                        </span>
+                        @if (!string.IsNullOrEmpty(Model.Condition))
+                        {
+                            <span class="badge bg-secondary">Durum: @Model.Condition</span>
+                        }
+                        @if (Model.IsSold)
+                        {
+                            <span class="badge bg-danger">Satıldı</span>
+                        }
+                    </div>
+                    <div class="text-end">
+                        <div style="font-size:1.5rem;font-weight:800;color:var(--primary);">&#8378;@Model.DealerPrice.ToString("N0")</div>
+                        <small style="color:var(--text-secondary);">Bayi Fiyatı</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teknik Bilgiler -->
+        <div class="card mb-3">
+            <div class="card-header" style="font-weight:600;font-size:.875rem;">
+                <i class="fa-solid fa-microchip me-1"></i>Teknik Bilgiler
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        @if (!string.IsNullOrEmpty(Model.Storage))
+                        {
+                            <tr><td style="width:40%;color:var(--text-secondary);">Depolama</td><td style="font-weight:600;">@Model.Storage</td></tr>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Color))
+                        {
+                            <tr><td style="color:var(--text-secondary);">Renk</td><td style="font-weight:600;">@Model.Color</td></tr>
+                        }
+                        @if (Model.BatteryPercentage.HasValue)
+                        {
+                            <tr>
+                                <td style="color:var(--text-secondary);">Pil Sağlığı</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-fill" style="height:8px;">
+                                            <div class="progress-bar @(Model.BatteryPercentage >= 80 ? "bg-success" : Model.BatteryPercentage >= 60 ? "bg-warning" : "bg-danger")"
+                                                 style="width:@(Model.BatteryPercentage)%"></div>
+                                        </div>
+                                        <span style="font-weight:600;font-size:.85rem;">%@Model.BatteryPercentage</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Category))
+                        {
+                            <tr><td style="color:var(--text-secondary);">Kategori</td><td style="font-weight:600;">@Model.Category</td></tr>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Origin))
+                        {
+                            <tr><td style="color:var(--text-secondary);">Menşei</td><td style="font-weight:600;">@Model.Origin</td></tr>
+                        }
+                        <tr>
+                            <td style="color:var(--text-secondary);">Garanti</td>
+                            <td style="font-weight:600;">
+                                @if (Model.HasWarranty && Model.WarrantyEndDate.HasValue)
+                                {
+                                    <span class="text-success"><i class="fa-solid fa-shield-check me-1"></i>@Model.WarrantyEndDate.Value.ToString("dd.MM.yyyy") tarihine kadar</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Garanti yok</span>
+                                }
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Açıklama -->
+        @if (!string.IsNullOrEmpty(Model.Description))
+        {
+            <div class="card mb-3">
+                <div class="card-header" style="font-weight:600;font-size:.875rem;">
+                    <i class="fa-solid fa-align-left me-1"></i>Açıklama
+                </div>
+                <div class="card-body">
+                    <p class="mb-0" style="white-space:pre-line;">@Model.Description</p>
+                </div>
+            </div>
+        }
+
+        <!-- Konum -->
+        <div class="card mb-3">
+            <div class="card-header" style="font-weight:600;font-size:.875rem;">
+                <i class="fa-solid fa-location-dot me-1"></i>Konum
+            </div>
+            <div class="card-body">
+                <span style="font-weight:600;">@Model.City</span>
+                @if (!string.IsNullOrEmpty(Model.District))
+                {
+                    <span>, @Model.District</span>
+                }
+                <div class="mt-1"><small style="color:var(--text-secondary);">Mağaza: @Model.CompanyName</small></div>
+            </div>
+        </div>
+
+        <!-- İletişim -->
+        <div class="card border-primary">
+            <div class="card-header bg-primary text-white" style="font-weight:600;font-size:.875rem;">
+                <i class="fa-solid fa-phone me-1"></i>İletişime Geç
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-user" style="width:20px;color:var(--primary);"></i>
+                        <span style="font-weight:600;">@Model.ContactName</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-phone" style="width:20px;color:var(--primary);"></i>
+                        <a href="tel:@Model.ContactPhone" style="font-weight:600;text-decoration:none;">@Model.ContactPhone</a>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.ContactEmail))
+                    {
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-envelope" style="width:20px;color:var(--primary);"></i>
+                            <a href="mailto:@Model.ContactEmail" style="font-weight:600;text-decoration:none;">@Model.ContactEmail</a>
+                        </div>
+                    }
+                </div>
+                <div class="mt-3 pt-2 border-top">
+                    <small style="color:var(--text-secondary);">
+                        <i class="fa-solid fa-circle-info me-1"></i>&#304;leti&#351;im numaras&#305; &#252;zerinden &#351;ube ile irtibata ge&#231;ebilirsiniz.
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-2 d-flex justify-content-between align-items-center">
+            <small style="color:var(--text-muted);" title="Görüntülenme">
+                <i class="fa-solid fa-eye me-1"></i>@Model.ViewCount görüntülenme
+            </small>
+            <small style="color:var(--text-muted);">İlan tarihi: @Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")</small>
+        </div>
+    </div>
+</div>

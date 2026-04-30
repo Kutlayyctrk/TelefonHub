@@ -1,0 +1,170 @@
+@{
+    ViewData["Title"] = "SMS Paketi \u00d6deme";
+    ViewData["Breadcrumb"] = "SMS Paketi \u00d6deme";
+
+    var totalPrice = 400m;
+}
+
+<!-- Payment Instructions -->
+<div class="page-header mb-4">
+    <h1><i class="fa-solid fa-credit-card me-2" style="color:var(--primary);"></i>&#214;deme Bilgileri</h1>
+    <p style="color:var(--text-secondary);">
+        <strong>SMS Paketi</strong> (Ayl&#305;k) i&#231;in &#246;deme bilgileri a&#351;a&#287;&#305;dad&#305;r.
+    </p>
+</div>
+
+<div class="row g-4 justify-content-center">
+    <!-- Order Summary -->
+    <div class="col-lg-6">
+        <div class="payment-info-card">
+            <h5><i class="fa-solid fa-receipt me-2" style="color:var(--primary);"></i>Sipari&#351; &#214;zeti</h5>
+            <div class="payment-info-row">
+                <span class="info-label">Paket</span>
+                <span class="info-value" style="font-weight:600;">SMS Paketi (Ayl&#305;k)</span>
+            </div>
+            <div class="payment-info-row">
+                <span class="info-label">S&#252;re</span>
+                <span class="info-value">1 ay</span>
+            </div>
+            <div class="payment-info-row">
+                <span class="info-label">Tutar</span>
+                <span class="info-value" style="font-weight:600;">&#8378;@totalPrice.ToString("N0")</span>
+            </div>
+            <div class="payment-info-row">
+                <span class="info-label" style="font-size:.8rem;color:var(--text-muted);">KDV</span>
+                <span class="info-value" style="font-size:.8rem;color:var(--text-muted);">Dahil</span>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--border-light);margin:.5rem 0;">
+            <div class="payment-info-row">
+                <span class="info-label" style="font-weight:700;">Toplam</span>
+                <span class="info-value" style="color:var(--primary);font-size:1.1rem;font-weight:700;">
+                    &#8378;@totalPrice.ToString("N0")
+                </span>
+            </div>
+        </div>
+
+        <div class="mt-3 p-3" style="background:rgba(59,130,246,.04);border-radius:var(--radius-lg);border:1px solid rgba(59,130,246,.1);">
+            <h6 style="font-size:.85rem;font-weight:700;"><i class="fa-solid fa-comment-sms me-1" style="color:var(--primary);"></i>SMS Paketi</h6>
+            <ul style="font-size:.8rem;color:var(--text-secondary);margin:0;padding-left:1.25rem;">
+                <li>Tamiri tamamlanan cihazlar i&#231;in otomatik SMS bildirimi</li>
+                <li>M&#252;&#351;teri memnuniyetini art&#305;ran anl&#305;k bilgilendirme</li>
+                <li>Ayl&#305;k otomatik yenileme</li>
+            </ul>
+            <p style="font-size:.8rem;color:var(--text-muted);margin:.75rem 0 0;">
+                S&#252;re: <strong>1 ay</strong>
+            </p>
+        </div>
+    </div>
+
+    <!-- Payment with iyzico -->
+    <div class="col-lg-6">
+        <div class="form-card">
+            <h5 class="mb-3" style="font-weight:700;">
+                <i class="fa-solid fa-lock me-2" style="color:var(--success);"></i>G&#252;venli &#214;deme
+            </h5>
+            <form asp-action="SubmitSmsPackageRequest" method="post">
+                @Html.AntiForgeryToken()
+
+                <div class="text-center mb-4" style="padding:1.5rem;background:var(--surface-hover);border-radius:var(--radius-lg);border:1px dashed var(--border-light);">
+                    <img src="/images/payment/iyzico.svg" alt="iyzico ile g&#252;venli &#246;deme" style="height:40px;margin-bottom:1rem;" />
+                    <p style="font-size:.85rem;color:var(--text-secondary);margin-bottom:.5rem;">&#214;demeniz <strong>iyzico</strong> altyap&#305;s&#305; ile g&#252;venle i&#351;lenir.</p>
+                    <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
+                        <img src="/images/payment/mastercard.svg" alt="Mastercard" style="height:24px;" />
+                        <img src="/images/payment/visa.svg" alt="Visa" style="height:24px;" />
+                        <img src="/images/payment/amex.svg" alt="American Express" style="height:24px;" />
+                        <img src="/images/payment/troy.svg" alt="Troy" style="height:24px;" />
+                    </div>
+                </div>
+
+                <div style="background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.15);border-radius:var(--radius);padding:.75rem 1rem;margin-bottom:1.25rem;">
+                    <div style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:#059669;font-weight:600;">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>256-bit SSL ile &#351;ifrelenmi&#351; g&#252;venli &#246;deme</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="ownerSurname" class="form-label" style="font-size:.85rem;font-weight:600;">Ad Soyad <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="ownerSurname" name="ownerSurname" placeholder="Fatura sahibinin ad&#305; soyad&#305;" required maxlength="100" />
+                    <span id="ownerSurnameError" class="text-danger small d-none">Ad Soyad alan&#305; zorunludur.</span>
+                </div>
+                <div class="mb-3">
+                    <label for="identityNumber" class="form-label" style="font-size:.85rem;font-weight:600;">TC Kimlik No <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="identityNumber" name="identityNumber" placeholder="11 haneli TC Kimlik Numaras&#305;" required maxlength="11" minlength="11" pattern="[0-9]{11}" inputmode="numeric" />
+                    <span id="identityNumberError" class="text-danger small d-none">Ge&#231;erli bir TC Kimlik Numaras&#305; giriniz (11 haneli).</span>
+                </div>
+
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="acceptSalesAgreement" name="acceptSalesAgreement" value="true" />
+                        <label class="form-check-label" for="acceptSalesAgreement" style="font-size:.85rem;">
+                            <a href="@Url.Action("SalesAgreement", "Legal", new { type = "sms" })" target="_blank" style="text-decoration:underline;">Mesafeli Sat&#305;&#351; S&#246;zle&#351;mesini</a> okudum, onayl&#305;yorum.
+                        </label>
+                    </div>
+                    <span id="salesAgreementError" class="text-danger small d-none">Mesafeli Sat&#305;&#351; S&#246;zle&#351;mesini onaylaman&#305;z gerekmektedir.</span>
+                    <div class="form-check mt-2">
+                        <input type="checkbox" class="form-check-input" id="acceptCancellationPolicy" name="acceptCancellationPolicy" value="true" />
+                        <label class="form-check-label" for="acceptCancellationPolicy" style="font-size:.85rem;">
+                            <a href="@Url.Action("CancellationPolicy", "Legal")" target="_blank" style="text-decoration:underline;">&#304;ptal ve &#304;ade Ko&#351;ullar&#305;n&#305;</a> okudum, onayl&#305;yorum.
+                        </label>
+                    </div>
+                    <span id="cancellationPolicyError" class="text-danger small d-none">&#304;ptal ve &#304;ade Ko&#351;ullar&#305;n&#305; onaylaman&#305;z gerekmektedir.</span>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100" id="smsPaySubmitBtn" style="padding:.75rem;font-weight:700;font-size:1rem;">
+                    <i class="fa-solid fa-lock me-2"></i>&#214;demeye Ge&#231;
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="text-center mt-3">
+    <a href="@Url.Action("SmsPackage", "Subscription")" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-arrow-left me-1"></i> SMS Paketine Geri D&#246;n
+    </a>
+</div>
+
+@section Scripts {
+<script>
+    var smsPayBtn = document.getElementById('smsPaySubmitBtn');
+    if (smsPayBtn) {
+        smsPayBtn.closest('form').addEventListener('submit', function (e) {
+            var valid = true;
+
+            var surnameInput = document.getElementById('ownerSurname');
+            var surnameErr = document.getElementById('ownerSurnameError');
+            if (surnameInput && !surnameInput.value.trim()) { e.preventDefault(); surnameErr.classList.remove('d-none'); valid = false; }
+            else if (surnameErr) { surnameErr.classList.add('d-none'); }
+
+            var idInput = document.getElementById('identityNumber');
+            var idErr = document.getElementById('identityNumberError');
+            if (idInput && !/^[0-9]{11}$/.test(idInput.value.trim())) { e.preventDefault(); idErr.classList.remove('d-none'); valid = false; }
+            else if (idErr) { idErr.classList.add('d-none'); }
+
+            var cb1 = document.getElementById('acceptSalesAgreement');
+            var err1 = document.getElementById('salesAgreementError');
+            if (cb1 && !cb1.checked) { e.preventDefault(); err1.classList.remove('d-none'); valid = false; }
+            else if (err1) { err1.classList.add('d-none'); }
+            var cb2 = document.getElementById('acceptCancellationPolicy');
+            var err2 = document.getElementById('cancellationPolicyError');
+            if (cb2 && !cb2.checked) { e.preventDefault(); err2.classList.remove('d-none'); valid = false; }
+            else if (err2) { err2.classList.add('d-none'); }
+        });
+        var cb = document.getElementById('acceptSalesAgreement');
+        if (cb) {
+            cb.addEventListener('change', function () {
+                var errSpan = document.getElementById('salesAgreementError');
+                if (this.checked) errSpan.classList.add('d-none');
+            });
+        }
+        var cb2 = document.getElementById('acceptCancellationPolicy');
+        if (cb2) {
+            cb2.addEventListener('change', function () {
+                var errSpan = document.getElementById('cancellationPolicyError');
+                if (this.checked) errSpan.classList.add('d-none');
+            });
+        }
+    }
+</script>
+}

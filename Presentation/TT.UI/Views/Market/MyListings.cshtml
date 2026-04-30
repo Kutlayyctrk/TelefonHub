@@ -1,0 +1,81 @@
+﻿@model List<MyMarketListingDto>
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-rectangle-list me-2" style="color:var(--primary);"></i>İlanlarım</h1>
+    <a href="@Url.Action("Index", "Market")" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-store me-1"></i>Markete Git
+    </a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="text-center py-5" style="color:var(--text-secondary);">
+        <i class="fa-solid fa-store-slash fa-3x mb-3" style="opacity:.4;"></i>
+        <p class="mb-1">Henüz markete eklediğiniz bir ilan yok.</p>
+        <p><small>Cihazlarınızdan birini markete eklemek için cihaz sayfasındaki "Markete Ekle" butonunu kullanabilirsiniz.</small></p>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Cihaz</th>
+                    <th>Depolama</th>
+                    <th>Renk</th>
+                    <th>Durum</th>
+                    <th>Bayi Fiyatı</th>
+                    <th>İlan Durumu</th>
+                    <th>Görüntülenme</th> 
+                    <th>Tarih</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td style="font-weight:600;">@item.BrandName @item.ModelName</td>
+                        <td>@(item.Storage ?? "-")</td>
+                        <td>@(item.Color ?? "-")</td>
+                        <td>@(item.Condition ?? "-")</td>
+                        <td style="font-weight:700;color:var(--primary);">₺@item.DealerPrice.ToString("N0")</td>
+                        <td>
+                            @if (item.IsSold)
+                            {
+                                <span class="badge bg-danger">Satıldı</span>
+                            }
+                            else if (item.IsActive)
+                            {
+                                <span class="badge bg-success">Aktif</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Kaldırıldı</span>
+                            }
+                        </td>
+                        <td>
+                            <small style="color:var(--text-muted);" title="Görüntülenme">
+                                <i class="fa-solid fa-eye me-1"></i>@item.ViewCount
+                            </small>
+                        </td>
+                        <td><small>@item.CreatedDate.ToString("dd.MM.yyyy")</small></td>
+                        <td>
+                            @if (item.IsActive && !item.IsSold)
+                            {
+                                <form method="post" asp-action="Remove" asp-controller="Market" style="display:inline;">
+                                    <input type="hidden" name="listingId" value="@item.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"
+                                            onclick="return confirm('Bu ilanı marketten kaldırmak istediğinize emin misiniz?');">
+                                        <i class="fa-solid fa-xmark me-1"></i>Kaldır
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

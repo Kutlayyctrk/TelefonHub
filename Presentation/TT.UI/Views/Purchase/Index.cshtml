@@ -1,0 +1,498 @@
+@using TT.Domain.Utilities
+@using TT.Domain.Utilities
+@model TT.Application.DTOs.Purchase.PurchaseIndexModel
+@{
+    var supplierNames = Model.SupplierNames;
+    var today = TTDateTime.Today;
+    var unpaidPurchases = Model.UnpaidDeferredPurchases;
+    var filterDays = Model.DaysFilter;
+    var recentPurchases = Model.Purchases;
+    var cancelledPurchases = Model.CancelledPurchases;
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <h1>
+        <i class="fa-solid fa-clipboard-list me-2" style="color:var(--primary);"></i> Alım Geçmişi
+    </h1>
+    <div class="d-flex gap-2">
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="fa-solid fa-cart-plus me-1"></i>Yeni Alım
+        </a>
+    </div>
+</div>
+
+@* 1. ÖDENMEMİŞ VADELİ ALIMLAR BÖLÜMÜ *@
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="m-0 text-danger" style="font-size: 1.25rem;">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i> Ödenmemiş Vadeli Alımlar (@unpaidPurchases.Count)
+    </h3>
+</div>
+
+@if (!unpaidPurchases.Any())
+{
+    <div class="table-card mb-5">
+        <div class="text-center text-muted py-4">
+            <i class="fa-solid fa-check-double fa-2x mb-2 d-block" style="opacity:.3; color: var(--success);"></i>
+            Tebrikler! Açıkta bekleyen vadeli ödemeniz bulunmuyor.
+        </div>
+    </div>
+}
+else
+{
+    var approachingCount = unpaidPurchases.Count(p => p.DueDate.HasValue && (p.DueDate.Value.Date - today).Days <= 7);
+    if (approachingCount > 0)
+    {
+        <div class="alert alert-warning border-0 shadow-sm mb-3 d-flex align-items-center gap-2" style="font-size:.85rem;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>7 gün içinde vadesi dolacak veya vadesi geçmiş <strong>@approachingCount</strong> ödeme listeleniyor.</span>
+        </div>
+    }
+
+    <div class="table-card mb-5 border-danger" style="border-width: 2px;">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Tarih</th>
+                        <th>Tür</th>
+                        <th>Tedarikçi</th>
+                        <th class="text-center">Ürün</th>
+                        <th class="text-center">Adet</th>
+                        <th class="text-end">Toplam</th>
+                        <th class="text-center">Vade</th>
+                        <th class="text-center">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in unpaidPurchases)
+                    {
+                        var daysRemaining = p.DueDate.HasValue ? (p.DueDate.Value.Date - today).Days : (int?)null;
+                        var rowClass = "";
+                        if (daysRemaining.HasValue)
+                        {
+                            if (daysRemaining <= 0) rowClass = "part-row--danger";
+                            else if (daysRemaining <= 3) rowClass = "part-row--danger";
+                            else if (daysRemaining <= 7) rowClass = "part-row--warning";
+                        }
+                        
+                        <tr class="@rowClass">
+                            <td class="fw-semibold">#@p.Id</td>
+                            <td>@p.CreatedDate.ToString("dd.MM.yyyy")</td>
+                            <td>@GetPurchaseTypeBadge(p.PurchaseType)</td>
+                            <td>@(p.SupplierId.HasValue && supplierNames.ContainsKey(p.SupplierId.Value) ? supplierNames[p.SupplierId.Value] : Html.Raw("<span class='text-muted'>&#8212;</span>"))</td>
+                            <td class="text-center">@p.ItemCount</td>
+                            <td class="text-center">@p.TotalQuantity</td>
+                            <td class="text-end fw-semibold">
+                                @if (p.Currency == "USD")
+                                {
+                                    var displayUsdTotal = p.TotalAmount > 0 ? p.TotalAmount : (p.PurchaseItems != null && p.PurchaseItems.Any() ? p.PurchaseItems.Sum(pi => pi.Quantity * pi.UnitPrice) : 0);
+                                    <span>$@displayUsdTotal.ToString("N2")</span>
+                                    <span class="badge bg-info ms-1" style="font-size:.65rem;padding:.2rem .4rem;">USD</span>
+                                }
+                                else
+                                {
+                                    <span>₺@p.TotalAmount.ToString("N2")</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (p.DueDate.HasValue)
+                                {
+                                    <div>
+                                        <span class="repair-badge" style="background:rgba(139,92,246,.1);color:#8b5cf6;">
+                                            <i class="fa-solid fa-calendar-clock"></i> Vadeli
+                                        </span>
+                                        <div style="font-size:.7rem;margin-top:2px;">
+                                            @p.DueDate.Value.ToString("dd.MM.yyyy")
+                                        </div>
+                                        @if (daysRemaining.HasValue)
+                                        {
+                                            var badgeColor = daysRemaining <= 3 ? "color:var(--danger);font-weight:700;" : (daysRemaining <= 7 ? "color:var(--warning);font-weight:700;" : "color:var(--text-secondary);");
+                                            <div style="font-size:.7rem;@badgeColor">
+                                                @if (daysRemaining < 0) { <i class="fa-solid fa-triangle-exclamation"></i> @(-daysRemaining.Value) <text>gün geçti</text> }
+                                                else if (daysRemaining == 0) { <i class="fa-solid fa-triangle-exclamation"></i> <text>Bugün!</text> }
+                                                else { @daysRemaining <text>gün kaldı</text> }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Detail" asp-route-id="@p.Id" class="btn btn-sm btn-outline-info" title="Detay">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                @if (p.Currency == "USD")
+                                {
+                                    var usdTotal = p.PurchaseItems != null && p.PurchaseItems.Any() ? p.PurchaseItems.Sum(pi => pi.Quantity * pi.UnitPrice) : p.TotalAmount;
+                                    <button type="button" class="btn btn-sm btn-info text-white btn-mark-paid-usd" 
+                                            data-id="@p.Id" data-total="@usdTotal.ToString(System.Globalization.CultureInfo.InvariantCulture)" title="Kur Gir ve Öde">
+                                        <i class="fa-solid fa-money-bill-transfer"></i>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <form asp-action="MarkAsPaidWithRate" asp-route-id="@p.Id" method="post" class="d-inline">
+                                        <input type="hidden" name="rate" value="1" />
+                                        <button type="submit" class="btn btn-sm btn-success" title="Ödendi olarak işaretle">
+                                            <i class="fa-solid fa-check"></i>
+                                        </button>
+                                    </form>
+                                }
+                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Bu alımı silmek istediğinize emin misiniz?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+
+@* 2. NORMAL / GEÇMİŞ ALIMLAR BÖLÜMÜ *@
+<div class="d-flex justify-content-between align-items-center mb-3 mt-4">
+    <h3 class="m-0" style="font-size: 1.25rem;">
+        <i class="fa-solid fa-list-check me-1"></i> Alım Geçmişi (Peşin ve Ödenenler)
+    </h3>
+    
+    <form method="get" class="d-flex align-items-center gap-2">
+        <label class="text-muted" style="font-size: 0.9rem;">Filtre:</label>
+        <select name="filterDays" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 130px;">
+            <option value="3" selected="@(filterDays == 3 ? "selected" : null)">Son 3 Gün</option>
+            <option value="7" selected="@(filterDays == 7 ? "selected" : null)">Son 7 Gün</option>
+            <option value="30" selected="@(filterDays == 30 ? "selected" : null)">Son 30 Gün</option>
+            <option value="3650" selected="@(filterDays >= 3650 ? "selected" : null)">Tümü</option>
+        </select>
+    </form>
+</div>
+
+@if (!recentPurchases.Any())
+{
+    <div class="table-card">
+        <div class="text-center text-muted py-5">
+            <i class="fa-solid fa-inbox fa-2x mb-2 d-block" style="opacity:.3;"></i>
+            Belirtilen tarih aralığında alım kaydı bulunamadı.
+        </div>
+    </div>
+}
+else
+{
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Tarih</th>
+                        <th>Tür</th>
+                        <th>Tedarikçi</th>
+                        <th class="text-center">Ürün</th>
+                        <th class="text-center">Adet</th>
+                        <th class="text-end">Toplam</th>
+                        <th class="text-center">Ödeme</th>
+                        <th class="text-center">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in recentPurchases)
+                    {
+                        <tr>
+                            <td class="fw-semibold">#@p.Id</td>
+                            <td>@p.CreatedDate.ToString("dd.MM.yyyy")</td>
+                            <td>@GetPurchaseTypeBadge(p.PurchaseType)</td>
+                            <td>@(p.SupplierId.HasValue && supplierNames.ContainsKey(p.SupplierId.Value) ? supplierNames[p.SupplierId.Value] : Html.Raw("<span class='text-muted'>&#8212;</span>"))</td>
+                            <td class="text-center">@p.ItemCount</td>
+                            <td class="text-center">@p.TotalQuantity</td>
+                            <td class="text-end fw-semibold">
+                                @if (p.Currency == "USD" && p.ExchangeRate.HasValue && p.IsPaid)
+                                {
+                                    <span>₺@p.TotalAmount.ToString("N2")</span>
+                                    <span class="badge bg-info ms-1" style="font-size:.6rem;padding:.15rem .35rem;">Kur: @p.ExchangeRate.Value.ToString("N4")</span>
+                                }
+                                else if (p.Currency == "USD")
+                                {
+                                    <span>$@p.TotalAmount.ToString("N2")</span>
+                                    <span class="badge bg-info ms-1" style="font-size:.65rem;padding:.2rem .4rem;">USD</span>
+                                }
+                                else
+                                {
+                                    <span>₺@p.TotalAmount.ToString("N2")</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (p.IsDeferred && p.IsPaid)
+                                {
+                                    <span class="repair-badge repair-badge--paid">
+                                        <i class="fa-solid fa-check"></i> Vadeli (Ödendi)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted" style="font-size:.75rem;">Peşin</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Detail" asp-route-id="@p.Id" class="btn btn-sm btn-outline-info" title="Detay">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-cancel-purchase" 
+                                        data-id="@p.Id" title="İptal Et">
+                                    <i class="fa-solid fa-ban"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@* 3. İPTAL EDİLEN ALIMLAR BÖLÜMÜ *@
+<div class="d-flex justify-content-between align-items-center mb-3 mt-4">
+    <h3 class="m-0 text-secondary" style="font-size: 1.25rem;">
+        <i class="fa-solid fa-ban me-1"></i> İptal Edilen Alımlar (@cancelledPurchases.Count)
+    </h3>
+</div>
+
+@if (!cancelledPurchases.Any())
+{
+    <div class="table-card">
+        <div class="text-center text-muted py-4">
+            <i class="fa-solid fa-check-double fa-2x mb-2 d-block" style="opacity:.3; color: var(--text-secondary);"></i>
+            Belirtilen tarih aralığında iptal edilen alım bulunmuyor.
+        </div>
+    </div>
+}
+else
+{
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Tarih</th>
+                        <th>İptal Tarihi</th>
+                        <th>Tür</th>
+                        <th>Tedarikçi</th>
+                        <th class="text-center">Ürün</th>
+                        <th class="text-center">Adet</th>
+                        <th class="text-end">Toplam</th>
+                        <th>İptal Sebebi</th>
+                        <th class="text-center">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in cancelledPurchases)
+                    {
+                        <tr class="table-light" style="opacity:.75;">
+                            <td class="fw-semibold">#@p.Id</td>
+                            <td>@p.CreatedDate.ToString("dd.MM.yyyy")</td>
+                            <td>@(p.CancelledAt.HasValue ? p.CancelledAt.Value.ToString("dd.MM.yyyy HH:mm") : "-")</td>
+                            <td>@GetPurchaseTypeBadge(p.PurchaseType)</td>
+                            <td>@(p.SupplierId.HasValue && supplierNames.ContainsKey(p.SupplierId.Value) ? supplierNames[p.SupplierId.Value] : Html.Raw("<span class='text-muted'>&#8212;</span>"))</td>
+                            <td class="text-center">@p.ItemCount</td>
+                            <td class="text-center">@p.TotalQuantity</td>
+                            <td class="text-end fw-semibold">
+                                @if (p.Currency == "USD" && p.ExchangeRate.HasValue)
+                                {
+                                    <span>₺@p.TotalAmount.ToString("N2")</span>
+                                    <span class="badge bg-info ms-1" style="font-size:.6rem;padding:.15rem .35rem;">USD</span>
+                                }
+                                else
+                                {
+                                    <span>₺@p.TotalAmount.ToString("N2")</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="text-danger" style="font-size:.8rem;">
+                                    @(string.IsNullOrWhiteSpace(p.CancellationReason) ? "-" : p.CancellationReason)
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Detail" asp-route-id="@p.Id" class="btn btn-sm btn-outline-secondary" title="Detay">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-revert-purchase" 
+                                        data-id="@p.Id" title="İptali Geri Çek">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@functions {
+    public Microsoft.AspNetCore.Html.IHtmlContent GetPurchaseTypeBadge(string purchaseType)
+    {
+        switch (purchaseType)
+        {
+            case "Cihaz": return Html.Raw("<span class='repair-badge' style='background:rgba(139,92,246,.1);color:#8b5cf6;'><i class='fa-solid fa-mobile-screen-button'></i> 2. El Cihaz</span>");
+            case "SıfırCihaz": return Html.Raw("<span class='repair-badge' style='background:rgba(52,211,153,.1);color:#059669;'><i class='fa-solid fa-box-open'></i> Sıfır Cihaz</span>");
+            case "Aksesuar": return Html.Raw("<span class='repair-badge' style='background:rgba(245,158,11,.1);color:#f59e0b;'><i class='fa-solid fa-headphones'></i> Aksesuar</span>");
+            case "YedekParca": return Html.Raw("<span class='repair-badge' style='background:rgba(59,130,246,.1);color:#3b82f6;'><i class='fa-solid fa-microchip'></i> Yedek Parça</span>");
+            case "Karma": return Html.Raw("<span class='repair-badge' style='background:rgba(16,185,129,.1);color:#10b981;'><i class='fa-solid fa-layer-group'></i> Karma</span>");
+            default: return Html.Raw($"<span class='repair-badge' style='background:rgba(107,114,128,.1);color:#6b7280;'><i class='fa-solid fa-boxes-stacked'></i> {purchaseType}</span>");
+        }
+    }
+}
+
+<!-- Mark As Paid (USD) Modal -->
+<div class="modal fade" id="markPaidUsdModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:400px;">
+        <div class="modal-content border-0 shadow-lg">
+            <form asp-action="MarkAsPaidWithRate" method="post">
+                <input type="hidden" name="id" id="paidUsdId" />
+                <div class="modal-header bg-info text-white py-3">
+                    <h5 class="modal-title fw-bold" style="font-size:1.1rem;">
+                        <i class="fa-solid fa-money-bill-transfer me-2"></i>USD Ödeme ve Kur Girişi
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="text-center mb-4">
+                        <div class="mb-2 text-muted" style="font-size:.85rem;">USD Toplam Tutar</div>
+                        <div class="fw-bold text-info" style="font-size:2rem;" id="paidUsdTotalDisplay">$0.00</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Güncel USD Kuru (₺) <span class="text-danger">*</span></label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-light">₺</span>
+                            <input type="number" name="rate" id="usdExchangeRate" class="form-control" step="0.0001" min="0.0001" required placeholder="Örn: 32.4500" />
+                        </div>
+                        <div class="form-text mt-2" style="font-size:.75rem;">
+                            <i class="fa-solid fa-circle-info me-1"></i>Girilen kur üzerinden TL maliyeti hesaplanacak ve stoklara yansıtılacaktır.
+                        </div>
+                    </div>
+
+                    <div id="tlCalcDisplay" class="p-3 rounded mb-2 d-none" style="background:rgba(16,185,129,.05); border:1px dashed var(--success);">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="text-muted" style="font-size:.8rem;">Hesaplanan TL Toplam:</span>
+                            <span class="fw-bold text-success" style="font-size:1.1rem;" id="tlTotalCalc">₺0.00</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-info text-white flex-fill fw-bold">
+                        <i class="fa-solid fa-check me-1"></i>Ödemeyi Onayla
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Purchase Modal -->
+<div class="modal fade" id="cancelPurchaseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:450px;">
+        <div class="modal-content border-0 shadow-lg">
+            <form asp-action="CancelPurchase" method="post">
+                <input type="hidden" name="id" id="cancelPurchaseId" />
+                <div class="modal-header bg-danger text-white py-3">
+                    <h5 class="modal-title fw-bold" style="font-size:1.1rem;">
+                        <i class="fa-solid fa-ban me-2"></i>Alım İptali
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-warning py-2 px-3 mb-3" style="font-size:.85rem;">
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                        Bu alım iptal edildiğinde ilgili stoklar geri çekilecektir. Bu işlem geri alınamaz.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">İptal Sebebi</label>
+                        <textarea name="cancellationReason" class="form-control" rows="3" placeholder="İptal sebebini giriniz..." maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-danger flex-fill fw-bold">
+                        <i class="fa-solid fa-ban me-1"></i>İptal Et
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Revert Purchase Cancellation Modal -->
+<div class="modal fade" id="revertPurchaseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:450px;">
+        <div class="modal-content border-0 shadow-lg">
+            <form asp-action="RevertCancelPurchase" method="post">
+                <input type="hidden" name="id" id="revertPurchaseId" />
+                <div class="modal-header bg-success text-white py-3">
+                    <h5 class="modal-title fw-bold" style="font-size:1.1rem;">
+                        <i class="fa-solid fa-rotate-left me-2"></i>İptali Geri Çek
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-info py-2 px-3 mb-0" style="font-size:.85rem;">
+                        <i class="fa-solid fa-circle-info me-1"></i>
+                        Bu alımın iptali geri çekilecek ve ilgili stoklar tekrar eklenecektir. Devam etmek istiyor musunuz?
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-success flex-fill fw-bold">
+                        <i class="fa-solid fa-rotate-left me-1"></i>Geri Çek
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('.btn-mark-paid-usd').on('click', function () {
+                var id = $(this).data('id');
+                var total = $(this).data('total');
+                $('#paidUsdId').val(id);
+                $('#paidUsdTotalDisplay').text('$' + total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                $('#usdExchangeRate').val('').focus();
+                $('#tlCalcDisplay').addClass('d-none');
+                $('#markPaidUsdModal').modal('show');
+                
+                window.currentUsdTotal = total;
+            });
+
+            $('#usdExchangeRate').on('input', function() {
+                var rateText = $(this).val().replace(',', '.');
+                var rate = parseFloat(rateText) || 0;
+                var usdTotal = parseFloat(window.currentUsdTotal) || 0;
+                
+                if (rate > 0) {
+                    var tlTotal = usdTotal * rate;
+                    $('#tlTotalCalc').text('₺' + tlTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                    $('#tlCalcDisplay').removeClass('d-none');
+                } else {
+                    $('#tlCalcDisplay').addClass('d-none');
+                }
+            });
+
+            $('.btn-cancel-purchase').on('click', function () {
+                var id = $(this).data('id');
+                $('#cancelPurchaseId').val(id);
+                $('#cancelPurchaseModal').modal('show');
+            });
+
+            $('.btn-revert-purchase').on('click', function () {
+                var id = $(this).data('id');
+                $('#revertPurchaseId').val(id);
+                $('#revertPurchaseModal').modal('show');
+            });
+        });
+    </script>
+}

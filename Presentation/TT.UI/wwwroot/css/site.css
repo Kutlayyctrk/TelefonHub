@@ -1,0 +1,80 @@
+/* site.css - Reset only, all styling in app.css */
+
+/* =====================================================
+   Mobile Responsive Fix: Horizontal Scroll for
+   filter rows, tab buttons, and button groups
+   ===================================================== */
+@media (max-width: 767.98px) {
+
+    /* Filter dropdown rows */
+    .row.filter-row,
+    .filter-row {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        gap: 0.5rem;
+        padding-bottom: 4px;
+    }
+
+    /* Tab button bars */
+    .nav-tabs,
+    .nav-pills,
+    [role="tablist"] {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+    }
+
+    /* Horizontal button groups */
+    .btn-group,
+    .btn-toolbar {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+    }
+
+    /* Prevent child elements from shrinking below their natural size */
+    .filter-row > *,
+    .nav-tabs > *,
+    .nav-pills > *,
+    [role="tablist"] > *,
+    .btn-group > *,
+    .btn-toolbar > * {
+        flex: 0 0 auto;
+    }
+
+    /* Hide scrollbar visually — Webkit (Chrome, Safari, Edge) */
+    .filter-row::-webkit-scrollbar,
+    .nav-tabs::-webkit-scrollbar,
+    .nav-pills::-webkit-scrollbar,
+    [role="tablist"]::-webkit-scrollbar,
+    .btn-group::-webkit-scrollbar,
+    .btn-toolbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* Hide scrollbar visually — Firefox */
+    .filter-row,
+    .nav-tabs,
+    .nav-pills,
+    [role="tablist"],
+    .btn-group,
+    .btn-toolbar {
+        scrollbar-width: none;
+    }
+
+    /* Hide scrollbar visually — IE / legacy Edge */
+    .filter-row,
+    .nav-tabs,
+    .nav-pills,
+    [role="tablist"],
+    .btn-group,
+    .btn-toolbar {
+        -ms-overflow-style: none;
+    }
+}

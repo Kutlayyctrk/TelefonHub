@@ -1,0 +1,478 @@
+@model List<SubscriptionPlanViewModel>
+@{
+    ViewData["Title"] = "Abonelik Yükselt";
+    ViewData["Breadcrumb"] = "Abonelik Yükselt";
+    var selectedPlan = ViewBag.SelectedPlan as string;
+    var tenantId = ViewBag.TenantId as string;
+    var plan = !string.IsNullOrEmpty(selectedPlan)
+        ? Model?.FirstOrDefault(p => string.Equals(p.Name, selectedPlan, StringComparison.OrdinalIgnoreCase))
+        : null;
+    var hasPendingRequest = (bool)(ViewBag.HasPendingRequest ?? false);
+    var currentPlan = (SubscriptionPlan)(ViewBag.CurrentPlan ?? SubscriptionPlan.Trial);
+    var hasActiveSubscription = (bool)(ViewBag.HasActiveSubscription ?? false);
+    var subscriptionEndDate = ViewBag.SubscriptionEndDate as DateTime?;
+    var isSubscriptionCancelled = (bool)(ViewBag.IsSubscriptionCancelled ?? false);
+    var upgradePlans = Model?.Where(p => (int)((SubscriptionPlan)p.PlanType) > (int)currentPlan).ToList();
+
+    string PlanIcon(string name) => name switch
+    {
+        "Solo"   => "fa-solid fa-user",
+        "Ekip"   => "fa-solid fa-users",
+        "Zincir" => "fa-solid fa-building",
+        _        => "fa-solid fa-box"
+    };
+}
+
+@if (hasPendingRequest)
+{
+    <div style="text-align:center;padding:64px 24px;">
+        <div style="width:80px;height:80px;border-radius:50%;background:rgba(251,191,36,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+            <i class="fa-solid fa-clock" style="font-size:2rem;color:#f59e0b;"></i>
+        </div>
+        <h2 style="font-weight:800;color:var(--text-primary);margin-bottom:8px;">Bekleyen Talebiniz Var</h2>
+        <p style="color:var(--text-secondary);max-width:480px;margin:0 auto 16px;font-size:.9rem;line-height:1.7;">
+            Zaten onay bekleyen bir abonelik talebiniz bulunmaktadır.
+            Yeni bir talep oluşturabilmek için mevcut talebinizin onaylanmasını veya reddedilmesini beklemeniz gerekmektedir.
+        </p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            <a href="@Url.Action("MyRequests", "Subscription")" class="btn btn-primary">
+                <i class="fa-solid fa-file-invoice me-1"></i>Taleplerime Git
+            </a>
+            <a href="@Url.Action("Index", "Home")" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i>Ana Sayfaya Dön
+            </a>
+        </div>
+    </div>
+}
+else if (hasActiveSubscription)
+{
+    var currentPlanModel = Model?.FirstOrDefault(pp => (SubscriptionPlan)pp.PlanType == currentPlan);
+    var currentPlanPrice = currentPlanModel?.Price ?? 0;
+
+    <div style="max-width:680px;margin:0 auto;padding-top:12px;">
+
+        <!-- Auto-Renewal Banner -->
+        <div style="background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(59,130,246,.06));border:1px solid rgba(16,185,129,.2);border-radius:var(--radius-lg);padding:1.25rem 1.5rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:1rem;">
+            <div style="width:44px;height:44px;border-radius:50%;background:rgba(16,185,129,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="fa-solid fa-rotate" style="color:#059669;font-size:1.1rem;"></i>
+            </div>
+            <div>
+                @if (isSubscriptionCancelled)
+                {
+                    <div style="font-weight:700;font-size:.9rem;color:#dc2626;">Aboneliğiniz İptal Edildi</div>
+                    <div style="font-size:.8rem;color:var(--text-secondary);">
+                        @(subscriptionEndDate.HasValue ? subscriptionEndDate.Value.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")) : "") tarihine kadar kullanmaya devam edebilirsiniz.
+                    </div>
+                }
+                else
+                {
+                    <div style="font-weight:700;font-size:.9rem;color:#059669;">Aboneliğiniz Her Ay Otomatik Yenileniyor</div>
+                    <div style="font-size:.8rem;color:var(--text-secondary);">Her ay ₺@currentPlanPrice.ToString("N0") +KDV otomatik olarak kartınızdan tahsil edilir. Bol kazançlar!</div>
+                }
+            </div>
+        </div>
+
+        <!-- Current Plan Card -->
+        <div style="background:var(--surface);border:2px solid @(isSubscriptionCancelled ? "#dc2626" : "#059669");border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.5rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+                <div style="display:flex;align-items:center;gap:.75rem;">
+                    <div style="width:42px;height:42px;border-radius:12px;background:rgba(16,185,129,.1);display:flex;align-items:center;justify-content:center;">
+                        <i class="@PlanIcon(currentPlan.ToString())" style="color:#059669;font-size:1rem;"></i>
+                    </div>
+                    <div>
+                        <div style="font-weight:800;font-size:1.1rem;color:var(--text-primary);">@(currentPlanModel?.DisplayName ?? currentPlan.ToString()) Planı</div>
+                        <div style="font-size:.8rem;color:var(--text-secondary);">Aylık abonelik</div>
+                    </div>
+                </div>
+                <div style="display:inline-flex;align-items:center;gap:4px;background:@(isSubscriptionCancelled ? "rgba(220,38,38,.1)" : "rgba(16,185,129,.1)");color:@(isSubscriptionCancelled ? "#dc2626" : "#059669");font-size:.7rem;font-weight:700;padding:.3rem .75rem;border-radius:2rem;">
+                    <i class="fa-solid @(isSubscriptionCancelled ? "fa-times-circle" : "fa-check-circle")" style="font-size:.55rem;"></i>
+                    @(isSubscriptionCancelled ? "İptal Edildi" : "Aktif")
+                </div>
+            </div>
+
+            <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
+                @if (subscriptionEndDate.HasValue)
+                {
+                    <div style="flex:1;min-width:140px;background:var(--surface-hover);border-radius:var(--radius);padding:.75rem 1rem;">
+                        <div style="font-size:.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;margin-bottom:2px;">@(isSubscriptionCancelled ? "Kullanım Bitişi" : "Sonraki Yenileme")</div>
+                        <div style="font-weight:700;font-size:.9rem;color:var(--text-primary);">@subscriptionEndDate.Value.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR"))</div>
+                    </div>
+                }
+                <div style="flex:1;min-width:140px;background:var(--surface-hover);border-radius:var(--radius);padding:.75rem 1rem;">
+                    <div style="font-size:.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;margin-bottom:2px;">Aylık Tutar</div>
+                    <div style="font-weight:700;font-size:.9rem;color:var(--text-primary);">₺@currentPlanPrice.ToString("N0") <span style="font-size:.75rem;font-weight:400;color:var(--text-muted);">+KDV</span></div>
+                </div>
+            </div>
+
+            @if (!isSubscriptionCancelled)
+            {
+                <div style="border-top:1px solid var(--border-light);padding-top:.75rem;">
+                    <form asp-action="CancelSubscription" method="post" style="display:inline;"
+                          onsubmit="return confirm('Aboneliğinizi iptal etmek istediğinize emin misiniz?\n\nMevcut dönemin sonuna kadar kullanmaya devam edebilirsiniz. Bir sonraki aydan itibaren ödeme alınmayacaktır.');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm" style="color:#dc2626;font-size:.8rem;font-weight:600;padding:.25rem .5rem;">
+                            <i class="fa-solid fa-times-circle me-1"></i>Aboneliği İptal Et
+                        </button>
+                    </form>
+                </div>
+            }
+        </div>
+
+        <!-- Upgrade / Resubscribe Section -->
+        @if (isSubscriptionCancelled && Model != null && Model.Any())
+        {
+            <div style="background:var(--surface);border:1px solid var(--border-light);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:1rem;">
+                    <i class="fa-solid fa-rotate" style="color:var(--primary);font-size:1rem;"></i>
+                    <span style="font-weight:700;font-size:.95rem;color:var(--text-primary);">Yeniden Abone Ol</span>
+                </div>
+                <p style="font-size:.8rem;color:var(--text-secondary);margin-bottom:1rem;">İptal ettiğiniz aboneliği yeniden başlatabilir veya farklı bir plan seçebilirsiniz.</p>
+
+                @foreach (var rp in Model)
+                {
+                    var isSamePlan = (SubscriptionPlan)rp.PlanType == currentPlan;
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem;background:var(--surface-hover);border-radius:var(--radius);margin-bottom:.5rem;">
+                        <div style="display:flex;align-items:center;gap:.75rem;">
+                            <div style="width:36px;height:36px;border-radius:10px;background:@(isSamePlan ? "rgba(16,185,129,.1)" : "rgba(59,130,246,.1)");display:flex;align-items:center;justify-content:center;">
+                                <i class="@PlanIcon(rp.Name)" style="color:@(isSamePlan ? "#059669" : "var(--primary)");font-size:.85rem;"></i>
+                            </div>
+                            <div>
+                                <div style="font-weight:700;font-size:.85rem;">@rp.DisplayName @(isSamePlan ? "(Mevcut)" : "")</div>
+                                <div style="font-size:.75rem;color:var(--text-muted);">₺@rp.Price.ToString("N0")/ay +KDV</div>
+                            </div>
+                        </div>
+                        <a href="@Url.Action("Renew", "Subscription", new { plan = rp.Name })" class="btn btn-sm @(isSamePlan ? "btn-success" : "btn-primary")" style="font-size:.75rem;font-weight:600;">
+                            @if (isSamePlan)
+                            {
+                                <i class="fa-solid fa-rotate me-1"></i><text>Yeniden Başlat</text>
+                            }
+                            else
+                            {
+                                <i class="fa-solid fa-arrow-right me-1"></i><text>Seç</text>
+                            }
+                        </a>
+                    </div>
+                }
+            </div>
+        }
+        else if (upgradePlans != null && upgradePlans.Any())
+        {
+            <div style="background:var(--surface);border:1px solid var(--border-light);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:1rem;">
+                    <i class="fa-solid fa-arrow-up-right-dots" style="color:var(--primary);font-size:1rem;"></i>
+                    <span style="font-weight:700;font-size:.95rem;color:var(--text-primary);">Planınızı Yükseltin</span>
+                </div>
+
+                @foreach (var up in upgradePlans)
+                {
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem;background:var(--surface-hover);border-radius:var(--radius);margin-bottom:.5rem;">
+                        <div style="display:flex;align-items:center;gap:.75rem;">
+                            <div style="width:36px;height:36px;border-radius:10px;background:rgba(59,130,246,.1);display:flex;align-items:center;justify-content:center;">
+                                <i class="@PlanIcon(up.Name)" style="color:var(--primary);font-size:.85rem;"></i>
+                            </div>
+                            <div>
+                                <div style="font-weight:700;font-size:.85rem;">@up.DisplayName</div>
+                                <div style="font-size:.75rem;color:var(--text-muted);">₺@up.Price.ToString("N0")/ay +KDV</div>
+                            </div>
+                        </div>
+                        <a href="@Url.Action("Renew", "Subscription", new { plan = up.Name })" class="btn btn-sm btn-primary" style="font-size:.75rem;font-weight:600;">
+                            <i class="fa-solid fa-arrow-up me-1"></i>Yükselt
+                        </a>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+else if (Model == null || Model.Count == 0)
+{
+    <div style="text-align:center;padding:64px 24px;">
+        <div style="width:80px;height:80px;border-radius:50%;background:rgba(16,185,129,.1);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+            <i class="fa-solid fa-crown" style="font-size:2rem;color:#059669;"></i>
+        </div>
+        <h2 style="font-weight:800;color:var(--text-primary);margin-bottom:8px;">En Yüksek Paketteydiniz</h2>
+        <p style="color:var(--text-secondary);max-width:420px;margin:0 auto 24px;font-size:.9rem;">
+            Zaten en yüksek paketi kullanıyorsunuz. İşletmeniz için tüm özellikler aktif.
+        </p>
+        <a href="@Url.Action("Index", "Home")" class="btn btn-outline-primary">
+            <i class="fa-solid fa-arrow-left me-1"></i>Ana Sayfaya Dön
+        </a>
+    </div>
+}
+else if (string.IsNullOrEmpty(selectedPlan))
+{
+    <!-- Page Header -->
+    <div class="text-center mb-4" style="padding-top:8px;">
+        <h1 style="font-size:1.75rem;font-weight:800;color:var(--text-primary);margin-bottom:8px;">
+            <i class="fa-solid fa-crown me-2" style="color:var(--warning);"></i>Paketinizi Yenileyin veya Yükseltin
+        </h1>
+        <p style="color:var(--text-secondary);max-width:500px;margin:0 auto;font-size:.9rem;">
+            Mevcut paketinizi yenileyebilir veya daha üst bir pakete geçebilirsiniz.
+        </p>
+    </div>
+
+    <!-- Plan Cards -->
+    <div class="row justify-content-center g-4">
+        @foreach (var p in Model)
+        {
+            var colSize = Model.Count == 1 ? "col-lg-5 col-md-7 col-sm-10"
+                        : Model.Count == 2 ? "col-lg-5 col-md-6 col-sm-10"
+                        : "col-lg-4 col-md-6 col-sm-10";
+            <div class="@colSize">
+                @{ var isCurrentPlan = (SubscriptionPlan)p.PlanType == currentPlan; }
+                <div class="plan-card @(p.IsPopular ? "plan-card--popular" : "")" style="padding-top:2.25rem;">
+                    @if (isCurrentPlan)
+                    {
+                        <div class="plan-card__badge" style="background:linear-gradient(135deg,#059669,#10b981);">
+                            <i class="fa-solid fa-check-circle me-1" style="font-size:.6rem;"></i>Mevcut Paketiniz
+                        </div>
+                    }
+                    else if (p.IsPopular)
+                    {
+                        <div class="plan-card__badge">
+                            <i class="fa-solid fa-star me-1" style="font-size:.6rem;"></i>Önerilen
+                        </div>
+                    }
+
+                    <!-- Plan icon + name -->
+                    <div style="margin-bottom:.75rem;">
+                        <div style="width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:1.25rem;
+                            background:@(p.IsPopular ? "rgba(59,130,246,.1)" : "rgba(100,116,139,.08)");
+                            color:@(p.IsPopular ? "var(--primary)" : "var(--text-secondary)");">
+                            <i class="@PlanIcon(p.Name)"></i>
+                        </div>
+                        <div class="plan-card__name">@p.DisplayName</div>
+                    </div>
+
+                    <!-- Monthly Price -->
+                    <div>
+                        <div class="plan-card__price">&#8378;@p.Price.ToString("N0")<span>/ay</span></div>
+                        <div class="plan-card__duration">Aylık faturalandırma <span style="color:var(--text-muted);font-weight:600;">+KDV</span></div>
+                    </div>
+
+                    <!-- Divider -->
+                    <hr style="border:none;border-top:1px solid var(--border-light);margin:.25rem 0 1rem;">
+
+                    <!-- Features -->
+                    <ul class="plan-card__features">
+                        @if (p.Name == "Solo")
+                        {
+                            <li style="color:var(--text-muted);font-style:italic;list-style:none;margin-left:-1.25rem;">Başlangıç seviyesi işletmeler için</li>
+                        }
+                        @foreach (var feature in p.Features)
+                        {
+                            <li><i class="fa-solid fa-check"></i> @feature</li>
+                        }
+                    </ul>
+
+                    <!-- CTA Button -->
+                    @if (isCurrentPlan)
+                    {
+                        <div class="btn btn-outline-success w-100 disabled" style="font-weight:600;padding:.7rem;cursor:default;">
+                            <i class="fa-solid fa-check-circle me-1"></i> Mevcut Paketiniz
+                        </div>
+                    }
+                    else
+                    {
+                        <a class="btn @(p.IsPopular ? "btn-primary" : "btn-outline-primary") w-100"
+                           href="@Url.Action("Renew", "Subscription", new { plan = p.Name })"
+                           style="font-weight:600;padding:.7rem;">
+                            <i class="fa-solid fa-arrow-right me-1"></i> <text>Bu Planı Seç</text>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    if (plan == null)
+    {
+        <div class="alert alert-danger">Geçersiz plan seçimi.</div>
+    }
+    else
+    {
+        var basePrice = plan.Price;
+        var kdvRate = 0.20m;
+        var kdvAmount = Math.Round(basePrice * kdvRate, 0);
+        var totalPrice = basePrice + kdvAmount;
+        var periodLabel = "Aylık";
+        var durationText = $"{plan.DurationMonths} ay";
+
+        <!-- Payment Instructions -->
+        <div class="page-header mb-4">
+            <h1><i class="fa-solid fa-credit-card me-2" style="color:var(--primary);"></i>Ödeme Bilgileri</h1>
+            <p style="color:var(--text-secondary);">
+                <strong>@plan.DisplayName</strong> planı (@periodLabel) için ödeme bilgileri aşağıdadır.
+            </p>
+        </div>
+
+        <div class="row g-4 justify-content-center">
+            <!-- Order Summary -->
+            <div class="col-lg-6">
+                <div class="payment-info-card">
+                    <h5><i class="fa-solid fa-receipt me-2" style="color:var(--primary);"></i>Sipariş Özeti</h5>
+                    <div class="payment-info-row">
+                        <span class="info-label">Plan</span>
+                        <span class="info-value" style="font-weight:600;">@plan.DisplayName (@periodLabel)</span>
+                    </div>
+                    <div class="payment-info-row">
+                        <span class="info-label">Süre</span>
+                        <span class="info-value">@durationText</span>
+                    </div>
+                    <div class="payment-info-row">
+                        <span class="info-label">Tutar</span>
+                        <span class="info-value" style="font-weight:600;">
+                            &#8378;@basePrice.ToString("N0")
+                        </span>
+                    </div>
+                    <div class="payment-info-row">
+                        <span class="info-label">KDV (%20)</span>
+                        <span class="info-value" style="font-weight:600;">
+                            &#8378;@kdvAmount.ToString("N0")
+                        </span>
+                    </div>
+                    <hr style="border:none;border-top:1px solid var(--border-light);margin:.5rem 0;">
+                    <div class="payment-info-row">
+                        <span class="info-label" style="font-weight:700;">Toplam</span>
+                        <span class="info-value" style="color:var(--primary);font-size:1.1rem;font-weight:700;">
+                            &#8378;@totalPrice.ToString("N0")
+                        </span>
+                    </div>
+                </div>
+
+                <div class="mt-3 p-3" style="background:rgba(59,130,246,.04);border-radius:var(--radius-lg);border:1px solid rgba(59,130,246,.1);">
+                    <h6 style="font-size:.85rem;font-weight:700;"><i class="fa-solid fa-info-circle me-1" style="color:var(--primary);"></i>Seçilen Plan: @plan.DisplayName (@periodLabel)</h6>
+                    <ul style="font-size:.8rem;color:var(--text-secondary);margin:0;padding-left:1.25rem;">
+                        @if (plan.Name == "Solo")
+                        {
+                            <li style="color:var(--text-muted);font-style:italic;list-style:none;margin-left:-1.25rem;">Başlangıç seviyesi işletmeler için</li>
+                        }
+                        @foreach (var f in plan.Features)
+                        {
+                            <li>@f</li>
+                        }
+                    </ul>
+                    <p style="font-size:.8rem;color:var(--text-muted);margin:.75rem 0 0;">
+                        Süre: <strong>@durationText</strong>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Payment with iyzico -->
+            <div class="col-lg-6">
+                <div class="form-card">
+                    <h5 class="mb-3" style="font-weight:700;">
+                        <i class="fa-solid fa-lock me-2" style="color:var(--success);"></i>Güvenli Ödeme
+                    </h5>
+                    <form asp-action="SubmitRenewal" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="selectedPlan" value="@plan.Name" />
+                        <input type="hidden" name="billingPeriod" value="Monthly" />
+
+                        <div class="text-center mb-4" style="padding:1.5rem;background:var(--surface-hover);border-radius:var(--radius-lg);border:1px dashed var(--border-light);">
+                            <img src="/images/payment/iyzico.svg" alt="iyzico ile güvenli ödeme" style="height:40px;margin-bottom:1rem;" />
+                            <p style="font-size:.85rem;color:var(--text-secondary);margin-bottom:.5rem;">Ödemeniz <strong>iyzico</strong> altyapısı ile güvenle işlenir.</p>
+                            <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
+                                <img src="/images/payment/mastercard.svg" alt="Mastercard" style="height:24px;" />
+                                <img src="/images/payment/visa.svg" alt="Visa" style="height:24px;" />
+                                <img src="/images/payment/amex.svg" alt="American Express" style="height:24px;" />
+                                <img src="/images/payment/troy.svg" alt="Troy" style="height:24px;" />
+                            </div>
+                        </div>
+
+                        <div style="background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.15);border-radius:var(--radius);padding:.75rem 1rem;margin-bottom:1.25rem;">
+                            <div style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:#059669;font-weight:600;">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <span>256-bit SSL ile şifrelenmiş güvenli ödeme</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="ownerSurname" class="form-label" style="font-size:.85rem;font-weight:600;">Ad Soyad <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="ownerSurname" name="ownerSurname" placeholder="Fatura sahibinin adı soyadı" required maxlength="100" />
+                            <span id="ownerSurnameError" class="text-danger small d-none">Ad Soyad alanı zorunludur.</span>
+                        </div>
+                        <div class="mb-3">
+                            <label for="identityNumber" class="form-label" style="font-size:.85rem;font-weight:600;">TC Kimlik No <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="identityNumber" name="identityNumber" placeholder="11 haneli TC Kimlik Numarası" required maxlength="11" minlength="11" pattern="[0-9]{11}" inputmode="numeric" />
+                            <span id="identityNumberError" class="text-danger small d-none">Geçerli bir TC Kimlik Numarası giriniz (11 haneli).</span>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="acceptSalesAgreement" name="acceptSalesAgreement" value="true" />
+                                <label class="form-check-label" for="acceptSalesAgreement" style="font-size:.85rem;">
+                                    <a href="@Url.Action("SalesAgreement", "Legal", new { type = "subscription", plan = plan.Name })" target="_blank" style="text-decoration:underline;">Mesafeli Satış Sözleşmesini</a> okudum, onaylıyorum.
+                                </label>
+                            </div>
+                            <span id="salesAgreementError" class="text-danger small d-none">Mesafeli Satış Sözleşmesini onaylamanız gerekmektedir.</span>
+                            <div class="form-check mt-2">
+                                <input type="checkbox" class="form-check-input" id="acceptCancellationPolicy" name="acceptCancellationPolicy" value="true" />
+                                <label class="form-check-label" for="acceptCancellationPolicy" style="font-size:.85rem;">
+                                    <a href="@Url.Action("CancellationPolicy", "Legal")" target="_blank" style="text-decoration:underline;">İptal ve İade Koşullarını</a> okudum, onaylıyorum.
+                                </label>
+                            </div>
+                            <span id="cancellationPolicyError" class="text-danger small d-none">İptal ve İade Koşullarını onaylamanız gerekmektedir.</span>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100" id="renewSubmitBtn" style="padding:.75rem;font-weight:700;font-size:1rem;">
+                            <i class="fa-solid fa-lock me-2"></i>Ödemeye Geç
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-3">
+            <a href="@Url.Action("Renew", "Subscription")" class="btn btn-sm btn-outline-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i> Planlara Geri Dön
+            </a>
+        </div>
+    }
+}
+
+@section Scripts {
+<script>
+    var renewBtn = document.getElementById('renewSubmitBtn');
+    if (renewBtn) {
+        renewBtn.closest('form').addEventListener('submit', function (e) {
+            var valid = true;
+
+            var surnameInput = document.getElementById('ownerSurname');
+            var surnameErr = document.getElementById('ownerSurnameError');
+            if (surnameInput && !surnameInput.value.trim()) { e.preventDefault(); surnameErr.classList.remove('d-none'); valid = false; }
+            else if (surnameErr) { surnameErr.classList.add('d-none'); }
+
+            var idInput = document.getElementById('identityNumber');
+            var idErr = document.getElementById('identityNumberError');
+            if (idInput && !/^[0-9]{11}$/.test(idInput.value.trim())) { e.preventDefault(); idErr.classList.remove('d-none'); valid = false; }
+            else if (idErr) { idErr.classList.add('d-none'); }
+
+            var cb1 = document.getElementById('acceptSalesAgreement');
+            var err1 = document.getElementById('salesAgreementError');
+            if (cb1 && !cb1.checked) { e.preventDefault(); err1.classList.remove('d-none'); valid = false; }
+            else if (err1) { err1.classList.add('d-none'); }
+            var cb2 = document.getElementById('acceptCancellationPolicy');
+            var err2 = document.getElementById('cancellationPolicyError');
+            if (cb2 && !cb2.checked) { e.preventDefault(); err2.classList.remove('d-none'); valid = false; }
+            else if (err2) { err2.classList.add('d-none'); }
+        });
+        var cb = document.getElementById('acceptSalesAgreement');
+        if (cb) {
+            cb.addEventListener('change', function () {
+                var errSpan = document.getElementById('salesAgreementError');
+                if (this.checked) errSpan.classList.add('d-none');
+            });
+        }
+        var cb2 = document.getElementById('acceptCancellationPolicy');
+        if (cb2) {
+            cb2.addEventListener('change', function () {
+                var errSpan = document.getElementById('cancellationPolicyError');
+                if (this.checked) errSpan.classList.add('d-none');
+            });
+        }
+    }
+</script>
+}

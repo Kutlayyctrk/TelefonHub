@@ -1,0 +1,739 @@
+@model IEnumerable<DeviceReadDto>
+@using TT.Application.Services
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+int tenantRoleInt = 0;
+int.TryParse(tenantRoleClaim, out tenantRoleInt);
+var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+var tenantName = User.FindFirst(ClaimConstants.CompanyName)?.Value ?? "";
+
+    var items = Model.OrderByDescending(x => x.CreatedDate).ToList();
+    var soldThisMonthCount = items.Count(d => d.IsSold && d.SoldDate.HasValue && d.SoldDate.Value.Month == DateTime.Today.Month && d.SoldDate.Value.Year == DateTime.Today.Year);
+    var forSaleCount = items.Count(d => !d.IsSold);
+    var noPriceCount = items.Count(d => !d.IsSold && d.SalePrice == 0);
+    var totalCost = items.Where(d => !d.IsSold).Sum(d => d.TotalCost);
+    var totalValue = items.Where(d => !d.IsSold).Sum(d => d.SalePrice);
+    var marketListingMap = ViewBag.MarketListingMap as Dictionary<int, int> ?? new Dictionary<int, int>();
+
+}
+
+<!-- Print Header (visible only when printing) -->
+<div id="printHeader" style="display:none;">
+    <div style="text-align:center;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:700;">@tenantName</div>
+        <div style="font-size:13px;font-weight:600;margin-top:4px;">2. El Cihazlar Listesi — @DateTime.Today.ToString("dd.MM.yyyy")</div>
+    </div>
+</div>
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-mobile-screen-button me-2" style="color:var(--info);"></i>2. El Cihazlar</h1>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" id="btnPrintList" class="btn btn-outline-secondary btn-sm" title="Listeyi yazdır">
+            <i class="fa-solid fa-print me-1"></i>Yazdır
+        </button>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-tags"></i>
+            </div>
+            <div>
+                <div class="stat-label">Satışta</div>
+                <div class="stat-value">@forSaleCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <div>
+                <div class="stat-label">Bu Ay Satılan</div>
+                <div class="stat-value">@soldThisMonthCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3" id="shNoPriceCard" style="cursor:pointer;transition:all .15s ease;">
+            <div class="stat-icon" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <div class="stat-label">Fiyat Tanımsız</div>
+                <div class="stat-value">@noPriceCount</div>
+            </div>
+        </div>
+    </div>
+    @if (canViewProfit)
+    {
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(139,92,246,.1);color:#8b5cf6;">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Maliyet</div>
+                <div class="stat-value" style="font-size:1.1rem;">@totalCost.ToString("C")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-coins"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Değer</div>
+                <div class="stat-value" style="font-size:1.1rem;">@totalValue.ToString("C")</div>
+            </div>
+        </div>
+    </div>
+    }
+</div>
+
+<!-- Filters -->
+<div class="part-filters mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-lg-3 col-md-4">
+            <div class="category-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="shSearch" class="form-control" placeholder="IMEI, Marka, Model...">
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+            <select id="shStatusFilter" class="form-select">
+                <option value="forsale">Satılmamış</option>
+                <option value="">Tümü</option>
+                <option value="sold">Satıldı</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6" id="shDateStartWrap" style="display:none;">
+            <input type="date" id="shDateStart" class="form-control" title="Başlangıç Tarihi" />
+        </div>
+        <div class="col-lg-2 col-md-3 col-6" id="shDateEndWrap" style="display:none;">
+            <input type="date" id="shDateEnd" class="form-control" title="Bitiş Tarihi" />
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+            <select id="shBrandFilter" class="form-select">
+                <option value="">Tüm Markalar</option>
+                @if (ViewBag.Brands != null)
+                {
+                    @foreach (SelectListItem item in (SelectList)ViewBag.Brands)
+                    {
+                        <option value="@item.Text">@item.Text</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+            <select id="shPriceFilter" class="form-select">
+                <option value="">Fiyat Durumu</option>
+                <option value="priced">Fiyat Tanımlı</option>
+                <option value="noPrice">Fiyat Tanımsız</option>
+            </select>
+        </div>
+        <div class="col-lg-1 col-md-2 col-6 text-end">
+            <span class="text-muted" style="font-size:.75rem;" id="shResultCount"></span>
+        </div>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table part-table" id="shTable">
+            <thead>
+                <tr>
+                    <th>IMEI</th>
+                    <th>Marka / Model</th>
+                    <th class="text-center">Hafıza</th>
+                    <th class="text-center">Durum</th>
+                    <th class="text-center">Menşei</th>
+                    <th class="text-center">Fatura</th>
+                    <th class="text-center">Pil</th>
+                    <th class="text-center">Kutu</th>
+                    <th class="text-center">Garanti</th>
+                    <th class="sortable text-center" data-col="9">Alım Tarihi <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable text-end" data-col="10">Alış (&#8378;) <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable text-end" data-col="11">Satış (&#8378;) <i class="fa-solid fa-sort"></i></th>
+                    <th class="text-center">Foto</th>
+                    <th class="text-center">Satış</th>
+                    <th style="width:140px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in items)
+                {
+                    var brandModel = $"{d.BrandName ?? "-"} {d.ModelName ?? ""}".Trim();
+                    var soldStatus = d.IsSold ? "sold" : "forsale";
+                    var rowClass = d.IsSold ? "sh-row--sold" : "";
+                    <tr class="sh-row @rowClass"
+                        data-search="@($"{d.IMEI} {brandModel}")"
+                        data-status="@soldStatus"
+                        data-brand="@(d.BrandName ?? "")"
+                        data-solddate="@(d.SoldDate.HasValue ? d.SoldDate.Value.ToString("yyyy-MM-dd") : "")"
+                        data-saleprice="@d.SalePrice">
+                        <td class="fw-semibold" style="font-family:monospace;font-size:.8rem;">@d.IMEI</td>
+                        <td>@brandModel</td>
+                        <td class="text-center">
+                            <span class="fw-semibold" style="font-size:.8rem;">@(d.Storage ?? "-")</span>
+                        </td>
+                        <td class="text-center">
+                            @switch (d.Condition)
+                            {
+                                case "A+":
+                                    <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-circle"></i> A+</span>
+                                    break;
+                                case "A":
+                                    <span class="repair-badge repair-badge--delivered"><i class="fa-solid fa-circle"></i> A</span>
+                                    break;
+                                case "B":
+                                    <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-circle"></i> B</span>
+                                    break;
+                                default:
+                                    <span class="repair-badge repair-badge--pending"><i class="fa-solid fa-circle"></i> @d.Condition</span>
+                                    break;
+                            }
+                        </td>
+                        <td class="text-center">
+                            <span style="font-size:.8rem;">@(d.Origin ?? "-")</span>
+                        </td>
+                        <td class="text-center">
+                            @if (d.HasInvoice)
+                            {
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-check"></i> Var</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--pending"><i class="fa-solid fa-xmark"></i> Yok</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            @if (d.BatteryPercentage.HasValue)
+                            {
+                                var batColor = d.BatteryPercentage.Value >= 80 ? "color:#059669;" : d.BatteryPercentage.Value >= 50 ? "color:#d97706;" : "color:#dc2626;";
+                                <span class="fw-semibold" style="font-size:.8rem;@batColor">%@d.BatteryPercentage</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted" style="font-size:.75rem;">-</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            @if (d.HasBox)
+                            {
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-check"></i> Var</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--pending"><i class="fa-solid fa-xmark"></i> Yok</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            @if (d.HasWarranty && d.WarrantyEndDate.HasValue)
+                            {
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-shield-halved"></i> @d.WarrantyEndDate.Value.ToString("dd.MM.yyyy")</span>
+                            }
+                            else if (d.HasWarranty)
+                            {
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-shield-halved"></i> Var</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--pending"><i class="fa-solid fa-xmark"></i> Yok</span>
+                            }
+                        </td>
+                        <td class="text-center" data-sort-val="@d.CreatedDate.ToString("yyyyMMddHHmmss")">
+                            <span class="fw-semibold text-muted" style="font-size:.75rem;">@d.CreatedDate.ToString("dd.MM.yyyy")</span>
+                        </td>
+                        <td class="text-end">@d.PurchasePrice.ToString("N2")</td>
+                        <td class="text-end">@d.SalePrice.ToString("N2")</td>
+                        <td class="text-center">
+                            @if (!string.IsNullOrEmpty(d.DevicePhoto1Url) || !string.IsNullOrEmpty(d.DevicePhoto2Url))
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-info btn-device-photo"
+                                        data-photo1="@(d.DevicePhoto1Url ?? "")"
+                                        data-photo2="@(d.DevicePhoto2Url ?? "")"
+                                        data-device="@brandModel"
+                                        title="Fotoğrafları Gör">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="text-muted" style="font-size:.75rem;"><i class="fa-solid fa-camera-slash" style="opacity:.4;"></i></span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            @if (d.IsSold)
+                            {
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-circle"></i> Satıldı</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-circle"></i> Satışta</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@d.Id" class="btn btn-sm btn-outline-primary" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                                @if (!d.IsSold)
+                                {
+                                    @if (marketListingMap.ContainsKey(d.Id))
+                                    {
+                                        <a asp-action="MyListings" asp-controller="Market" class="btn btn-sm btn-outline-success" title="Markette"><i class="fa-solid fa-store"></i></a>
+                                    }
+                                    else
+                                    {
+                                        <a asp-action="Add" asp-controller="Market" asp-route-deviceId="@d.Id" class="btn btn-sm btn-outline-secondary" title="Markete Ekle"><i class="fa-solid fa-store"></i></a>
+                                    }
+                                }
+                                <form asp-action="Delete" asp-route-id="@d.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Pasife Al"><i class="fa-solid fa-eye-slash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!items.Any())
+                {
+                    <tr id="emptyRow"><td colspan="15" class="text-center text-muted py-4">Henüz 2. el cihaz eklenmemiş.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Print Section (hidden on screen, visible only when printing) -->
+<div id="printSection" style="display:none;">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <div class="ps-header">
+        <div class="ps-header__left">
+            <div class="ps-brand">TelefonHub</div>
+        </div>
+        <div class="ps-header__right">
+            <div class="ps-doctitle">2. El Cihazlar Listesi</div>
+            <div class="ps-docmeta">@DateTime.Today.ToString("dd.MM.yyyy") &middot; @forSaleCount cihaz</div>
+        </div>
+    </div>
+    <div class="ps-section-label">Mevcut Stok</div>
+    <table class="ps-table">
+        <thead>
+            <tr>
+                <th class="ps-th-num">#</th>
+                <th>Marka / Model</th>
+                <th>Barkod</th>
+                <th class="ps-th-center">Renk</th>
+                <th class="ps-th-center">Hafıza</th>
+                <th class="ps-th-center">Durum</th>
+                <th class="ps-th-center">Menşei</th>
+                <th class="ps-th-center">Fatura</th>
+                <th class="ps-th-center">Kutu</th>
+                <th class="ps-th-center">Pil</th>
+                <th class="ps-th-center">Garanti</th>
+                <th class="ps-th-right">Fiyat (&#8378;)</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{ var printIdx = 0; }
+            @foreach (var d in items.Where(d => !d.IsSold))
+            {
+                printIdx++;
+                var psBrandModel = $"{d.BrandName ?? "-"} {d.ModelName ?? ""}".Trim();
+                <tr class="@(printIdx % 2 == 0 ? "ps-row-even" : "")">
+                    <td class="ps-td-num">@printIdx</td>
+                    <td class="ps-td-brand">@psBrandModel</td>
+                    <td class="ps-td-imei">@(d.BarcodeNumber ?? "")</td>
+                    <td class="ps-td-center">@(d.Color ?? "-")</td>
+                    <td class="ps-td-center">@(d.Storage ?? "-")</td>
+                    <td class="ps-td-center">
+                        @switch (d.Condition)
+                        {
+                            case "A+":
+                                <span class="ps-badge ps-badge--green">A+</span>
+                                break;
+                            case "A":
+                                <span class="ps-badge ps-badge--blue">A</span>
+                                break;
+                            case "B":
+                                <span class="ps-badge ps-badge--orange">B</span>
+                                break;
+                            default:
+                                <span class="ps-badge ps-badge--gray">@d.Condition</span>
+                                break;
+                        }
+                    </td>
+                    <td class="ps-td-center">@(d.Origin ?? "-")</td>
+                    <td class="ps-td-center">
+                        @if (d.HasInvoice)
+                        {
+                            <span class="ps-badge ps-badge--green">Var</span>
+                        }
+                        else
+                        {
+                            <span class="ps-badge ps-badge--red">Yok</span>
+                        }
+                    </td>
+                    <td class="ps-td-center">
+                        @if (d.HasBox)
+                        {
+                            <span class="ps-badge ps-badge--green">Var</span>
+                        }
+                        else
+                        {
+                            <span class="ps-badge ps-badge--red">Yok</span>
+                        }
+                    </td>
+                    <td class="ps-td-center">
+                        @if (d.BatteryPercentage.HasValue)
+                        {
+                            var psBC = d.BatteryPercentage.Value >= 80 ? "ps-badge--green" : d.BatteryPercentage.Value >= 50 ? "ps-badge--orange" : "ps-badge--red";
+                            <span class="ps-badge @psBC">%@d.BatteryPercentage</span>
+                        }
+                        else
+                        {
+                            <span>-</span>
+                        }
+                    </td>
+                    <td class="ps-td-center">
+                        @if (d.HasWarranty && d.WarrantyEndDate.HasValue)
+                        {
+                            <span class="ps-badge ps-badge--blue">@d.WarrantyEndDate.Value.ToString("dd.MM.yy")</span>
+                        }
+                        else if (d.HasWarranty)
+                        {
+                            <span class="ps-badge ps-badge--green">Var</span>
+                        }
+                        else
+                        {
+                            <span class="ps-badge ps-badge--red">Yok</span>
+                        }
+                    </td>
+                    <td class="ps-td-price">@d.SalePrice.ToString("N2")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="ps-footer">
+        <div class="ps-footer__left">@tenantName &middot; TelefonHub</div>
+        <div class="ps-footer__right">Sayfa 1</div>
+    </div>
+</div>
+
+<!-- No Results -->
+<div class="detail-card d-none mt-3" id="noResults">
+    <div class="detail-card__body text-center py-4">
+        <i class="fa-solid fa-magnifying-glass d-block mb-2" style="font-size:1.5rem;opacity:.25;"></i>
+        <span class="text-muted">Aramanızla eşleşen cihaz bulunamadı.</span>
+    </div>
+</div>
+
+<!-- Device Photo Modal -->
+<div class="modal fade" id="devicePhotoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);overflow:hidden;">
+            <div class="modal-header" style="background:var(--surface-hover);border-bottom:1px solid var(--border-color);">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;">
+                    <i class="fa-solid fa-camera me-2" style="color:var(--primary);"></i>
+                    Cihaz Fotoğrafları — <span id="devicePhotoModalTitle"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3" id="devicePhotoModalBody"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @@media print {
+        /* Hide everything except #printSection */
+        body * { visibility: hidden !important; }
+        #printSection, #printSection * { visibility: visible !important; }
+        #printSection { display: block !important; position: absolute; top: 0; left: 0; width: 100%; }
+
+        /* Hide all screen-only elements */
+        .page-header, .part-filters, .stat-card, .row.g-3.mb-4,
+        .table-card, #printHeader, #noResults, #devicePhotoModal,
+        nav, .sidebar, .navbar, footer, .breadcrumb { display: none !important; }
+
+        /* Page setup */
+        @@page { size: A4 portrait; margin: 10mm 12mm; }
+
+        /* Print section layout */
+        #printSection { font-family: 'DM Sans', sans-serif; color: #1e293b; }
+
+        /* Header */
+        .ps-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #7c3aed; padding-bottom: 10px; margin-bottom: 14px; }
+        .ps-brand { font-size: 22px; font-weight: 700; color: #7c3aed; letter-spacing: -0.5px; }
+        .ps-header__right { text-align: right; }
+        .ps-doctitle { font-size: 13px; font-weight: 600; color: #334155; }
+        .ps-docmeta { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+        /* Section label */
+        .ps-section-label {
+            display: inline-block; background: #7c3aed; color: #fff;
+            font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+            padding: 4px 14px; border-radius: 4px; margin-bottom: 8px;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+
+        /* Table */
+        .ps-table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+        .ps-table thead tr {
+            background: #1e293b !important; color: #fff;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .ps-table th {
+            padding: 6px 8px; font-weight: 600; font-size: 8.5px;
+            text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+        }
+        .ps-table td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; }
+        .ps-row-even td {
+            background: #f8fafc !important;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .ps-th-num { width: 28px; text-align: center; }
+        .ps-th-center { text-align: center; }
+        .ps-th-right { text-align: right; }
+        .ps-td-num { text-align: center; color: #94a3b8; font-weight: 500; }
+        .ps-td-brand { font-weight: 600; }
+        .ps-td-imei { font-family: 'DM Mono', monospace; font-size: 8.5px; color: #475569; }
+        .ps-td-center { text-align: center; }
+        .ps-td-price { text-align: right; font-weight: 400; font-family: 'DM Mono', monospace; font-size: 9px; }
+
+        /* Badges */
+        .ps-badge {
+            display: inline-block; padding: 1px 7px; border-radius: 3px;
+            font-size: 8px; font-weight: 600;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .ps-badge--green { background: #dcfce7 !important; color: #166534; }
+        .ps-badge--blue { background: #dbeafe !important; color: #1e40af; }
+        .ps-badge--orange { background: #fef3c7 !important; color: #92400e; }
+        .ps-badge--red { background: #fee2e2 !important; color: #991b1b; }
+        .ps-badge--gray { background: #f1f5f9 !important; color: #475569; }
+
+        /* Footer */
+        .ps-footer {
+            display: flex; justify-content: space-between; margin-top: 12px;
+            padding-top: 8px; border-top: 1px solid #cbd5e1;
+            font-size: 8.5px; color: #94a3b8;
+        }
+    }
+</style>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('shSearch');
+    var statusFilter = document.getElementById('shStatusFilter');
+    var brandFilter = document.getElementById('shBrandFilter');
+    var priceFilter = document.getElementById('shPriceFilter');
+    var dateStartEl = document.getElementById('shDateStart');
+    var dateEndEl = document.getElementById('shDateEnd');
+    var rows = document.querySelectorAll('.sh-row');
+    var noResults = document.getElementById('noResults');
+    var countEl = document.getElementById('shResultCount');
+    var noPriceCard = document.getElementById('shNoPriceCard');
+
+    function getUrlParams() {
+        var params = new URLSearchParams(window.location.search);
+        return {
+            status: params.get('status'),
+            q: params.get('q') || '',
+            brand: params.get('brand') || '',
+            start: params.get('start') || '',
+            end: params.get('end') || ''
+        };
+    }
+
+    function updateUrl() {
+        var params = new URLSearchParams();
+        var status = statusFilter.value;
+        var q = search.value.trim();
+        var brand = brandFilter.value;
+        var price = priceFilter.value;
+        var start = dateStartEl.value;
+        var end = dateEndEl.value;
+        if (status) params.set('status', status);
+        if (q) params.set('q', q);
+        if (brand) params.set('brand', brand);
+        if (price) params.set('price', price);
+        if (start) params.set('start', start);
+        if (end) params.set('end', end);
+        var qs = params.toString();
+        var newUrl = window.location.pathname + (qs ? '?' + qs : '');
+        window.history.replaceState(null, '', newUrl);
+        try { sessionStorage.setItem('shDeviceFilterStatus', status); } catch (e) {}
+    }
+
+    function toggleDateRange() {
+        var show = statusFilter.value === 'sold';
+        document.getElementById('shDateStartWrap').style.display = show ? '' : 'none';
+        document.getElementById('shDateEndWrap').style.display = show ? '' : 'none';
+        if (!show) {
+            dateStartEl.value = '';
+            dateEndEl.value = '';
+        } else if (!dateStartEl.value) {
+            var now = new Date();
+            var monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            dateStartEl.value = monthStart.toISOString().split('T')[0];
+            dateEndEl.value = now.toISOString().split('T')[0];
+        }
+    }
+
+    function restoreState() {
+        var p = getUrlParams();
+        if (p.status !== null) {
+            statusFilter.value = p.status;
+        } else {
+            var saved = '';
+            try { saved = sessionStorage.getItem('shDeviceFilterStatus'); } catch (e) {}
+            statusFilter.value = (saved !== null && saved !== '') ? saved : 'forsale';
+        }
+        if (p.q) search.value = p.q;
+        if (p.brand) brandFilter.value = p.brand;
+        var urlPrice = new URLSearchParams(window.location.search).get('price');
+        if (urlPrice) priceFilter.value = urlPrice;
+        toggleDateRange();
+        if (p.start) dateStartEl.value = p.start;
+        if (p.end) dateEndEl.value = p.end;
+    }
+
+    function applyFilters() {
+        var q = search.value.toLowerCase().trim();
+        var status = statusFilter.value;
+        var brand = brandFilter.value;
+        var price = priceFilter.value;
+        var startVal = dateStartEl.value;
+        var endVal = dateEndEl.value;
+        var startDate = startVal ? new Date(startVal + 'T00:00:00') : null;
+        var endDate = endVal ? new Date(endVal + 'T23:59:59') : null;
+        var visible = 0;
+
+        rows.forEach(function (row) {
+            var matchSearch = TT.matches(row.dataset.search, q);
+            var matchStatus = !status || row.dataset.status === status;
+            var matchBrand = !brand || row.dataset.brand === brand;
+            var sp = parseFloat(row.dataset.saleprice) || 0;
+            var matchPrice = !price || (price === 'priced' && sp > 0) || (price === 'noPrice' && sp === 0);
+            var matchDate = true;
+            if ((startDate || endDate) && row.dataset.solddate) {
+                var sd = new Date(row.dataset.solddate + 'T00:00:00');
+                if (startDate && sd < startDate) matchDate = false;
+                if (endDate && sd > endDate) matchDate = false;
+            } else if ((startDate || endDate) && !row.dataset.solddate) {
+                matchDate = false;
+            }
+            var show = matchSearch && matchStatus && matchBrand && matchPrice && matchDate;
+            row.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+
+
+        if (noResults) noResults.classList.toggle('d-none', visible > 0 || rows.length === 0);
+        if (countEl) countEl.textContent = visible + ' cihaz gösteriliyor';
+        updateUrl();
+    }
+
+    restoreState();
+
+    if (search) search.addEventListener('input', applyFilters);
+    if (statusFilter) statusFilter.addEventListener('change', function () {
+        toggleDateRange();
+        applyFilters();
+    });
+    if (brandFilter) brandFilter.addEventListener('change', applyFilters);
+    if (priceFilter) priceFilter.addEventListener('change', applyFilters);
+    if (dateStartEl) dateStartEl.addEventListener('change', applyFilters);
+    if (dateEndEl) dateEndEl.addEventListener('change', applyFilters);
+
+    if (noPriceCard) {
+        noPriceCard.addEventListener('click', function () {
+            statusFilter.value = 'forsale';
+            toggleDateRange();
+            priceFilter.value = 'noPrice';
+            applyFilters();
+        });
+    }
+
+    applyFilters();
+
+    // Sorting
+    document.querySelectorAll('.sortable').forEach(function (th) {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', function () {
+            var col = parseInt(th.dataset.col);
+            var tbody = document.querySelector('#shTable tbody');
+            var arr = Array.from(rows);
+            var asc = th.dataset.asc !== 'true';
+            th.dataset.asc = asc;
+
+            arr.sort(function (a, b) {
+                var aTd = a.children[col];
+                var bTd = b.children[col];
+                var aVal = aTd.dataset.sortVal || aTd.textContent.trim();
+                var bVal = bTd.dataset.sortVal || bTd.textContent.trim();
+                var aNum = parseFloat(aVal.replace(/[^\d.,-]/g, '').replace(',', '.'));
+                var bNum = parseFloat(bVal.replace(/[^\d.,-]/g, '').replace(',', '.'));
+                if (!isNaN(aNum) && !isNaN(bNum)) return asc ? aNum - bNum : bNum - aNum;
+                return asc ? aVal.localeCompare(bVal, 'tr') : bVal.localeCompare(aVal, 'tr');
+            });
+
+            arr.forEach(function (r) { tbody.appendChild(r); });
+        });
+    });
+
+    // Print button
+    var printBtn = document.getElementById('btnPrintList');
+    if (printBtn) {
+        printBtn.addEventListener('click', function () {
+            var ps = document.getElementById('printSection');
+            if (ps) ps.style.display = 'block';
+            window.print();
+            if (ps) ps.style.display = 'none';
+        });
+    }
+
+    // Device photo modal
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.btn-device-photo');
+        if (!btn) return;
+        var photo1 = btn.dataset.photo1 || '';
+        var photo2 = btn.dataset.photo2 || '';
+        var deviceName = btn.dataset.device || '';
+        document.getElementById('devicePhotoModalTitle').textContent = deviceName;
+        var body = document.getElementById('devicePhotoModalBody');
+        var html = '';
+        if (photo1) {
+            html += '<div class="' + (photo2 ? 'col-6' : 'col-12') + '">';
+            html += '<p class="text-muted fw-semibold mb-2" style="font-size:.8rem;"><i class="fa-solid fa-mobile-screen me-1"></i>Fotoğraf 1</p>';
+            html += '<a href="' + photo1 + '" target="_blank"><img src="' + photo1 + '" class="img-fluid rounded" style="max-height:400px;width:100%;object-fit:contain;background:#f8fafc;border:1px solid var(--border-light);" /></a>';
+            html += '</div>';
+        }
+        if (photo2) {
+            html += '<div class="' + (photo1 ? 'col-6' : 'col-12') + '">';
+            html += '<p class="text-muted fw-semibold mb-2" style="font-size:.8rem;"><i class="fa-solid fa-mobile-screen me-1"></i>Fotoğraf 2</p>';
+            html += '<a href="' + photo2 + '" target="_blank"><img src="' + photo2 + '" class="img-fluid rounded" style="max-height:400px;width:100%;object-fit:contain;background:#f8fafc;border:1px solid var(--border-light);" /></a>';
+            html += '</div>';
+        }
+        if (!photo1 && !photo2) {
+            html = '<div class="col-12 text-center text-muted py-4"><i class="fa-solid fa-image fa-2x mb-2 d-block" style="opacity:.3;"></i>Fotoğraf bulunamadı.</div>';
+        }
+        body.innerHTML = html;
+        new bootstrap.Modal(document.getElementById('devicePhotoModal')).show();
+    });
+})();
+</script>
+}

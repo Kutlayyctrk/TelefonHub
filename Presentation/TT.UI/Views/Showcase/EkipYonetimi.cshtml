@@ -1,0 +1,126 @@
+﻿@{
+    Layout = "_ShowcaseLayout";
+    ViewData["Title"] = "Ekip Yönetimi & Yetkilendirme";
+}
+
+<div class="showcase-hero">
+    <div class="container">
+        <span class="badge bg-primary mb-3 px-3 py-2" style="border-radius: 20px; font-weight: 600;">EKİP RUHU</span>
+        <h1 class="showcase-hero-title">Ekibinizi Güvenli ve<br>Verimli Bir Şekilde Yönetin</h1>
+        <p class="showcase-hero-subtitle">
+            Yönetici, Teknisyen ve Kasiyer rollerine özel yetkilendirme ile işletmenizin her departmanını TelefonHub üzerinden kontrol altında tutun.
+        </p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="showcase-visual">
+    <div class="mockup-container d-flex">
+        <!-- Sidebar Sidebar -->
+        <div class="mockup-sidebar d-none d-md-flex">
+            <div class="mockup-sidebar-brand"><i class="fa-solid fa-mobile-screen"></i> TelefonHub</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-gauge"></i> Dashboard</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-barcode"></i> Satış</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-boxes-stacked"></i> Stok</div>
+            <div class="mockup-sidebar-item active"><i class="fa-solid fa-users-gear"></i> Ekip</div>
+        </div>
+        <!-- Main Content -->
+        <div class="mockup-main">
+            <div class="mockup-topbar">
+                <div class="text-muted small">TelefonHub / Ekip Yönetimi</div>
+                <div class="mockup-badge bg-soft-blue text-white">Yönetici Paneli</div>
+            </div>
+            <div class="mockup-content p-2">
+                <div class="mockup-card-title text-dark mb-2"><i class="fa-solid fa-user-plus text-primary"></i> Personel Yönetimi</div>
+                
+                <!-- New Personnel Form -->
+                <div class="mockup-card p-2 mb-2">
+                    <div style="font-size: 10px; font-weight: 700;" class="mb-1 text-muted">YENİ PERSONEL EKLE</div>
+                    <div class="row g-1 mb-2">
+                        <div class="col-4"><div class="p-1 border rounded bg-white small text-muted">Ad Soyad...</div></div>
+                        <div class="col-4"><div class="p-1 border rounded bg-white small text-muted">E-posta...</div></div>
+                        <div class="col-4"><div class="p-1 border rounded bg-white small text-muted">Şifre...</div></div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <div class="small"><i class="fa-regular fa-square-check text-primary"></i> Teknisyen</div>
+                        <div class="small"><i class="fa-regular fa-square text-muted"></i> Kasiyer</div>
+                        <div class="small"><i class="fa-regular fa-square text-muted"></i> Satış</div>
+                        <div class="ms-auto"><span class="btn btn-primary py-0" style="font-size: 10px;">+ Kaydet</span></div>
+                    </div>
+                </div>
+
+                <!-- Personnel List -->
+                <div class="mockup-card p-2">
+                    <div style="font-size: 10px; font-weight: 700;" class="mb-2 text-muted">PERSONEL LİSTESİ</div>
+                    <table class="mockup-table">
+                        <thead>
+                            <tr>
+                                <th>Ad Soyad</th>
+                                <th>Rol</th>
+                                <th>Son Giriş</th>
+                                <th class="text-end">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="small fw-bold">[Sahibi] Yüctürk</td>
+                                <td><span class="mockup-badge bg-soft-blue text-white">Yönetici</span></td>
+                                <td class="small text-muted">21.02.2026 20:19</td>
+                                <td class="text-end"><i class="fa-solid fa-ellipsis-vertical text-muted"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="small fw-bold">Ahmet Demir</td>
+                                <td><span class="mockup-badge bg-soft-green text-white">Teknisyen</span></td>
+                                <td class="small text-muted">21.02.2026 14:13</td>
+                                <td class="text-end"><i class="fa-solid fa-ellipsis-vertical text-muted"></i></td>
+                            </tr>
+                            <tr>
+                                <td class="small fw-bold">Nazlı Gezer</td>
+                                <td>
+                                    <span class="mockup-badge bg-soft-green text-white">Teknisyen</span>
+                                    <span class="mockup-badge bg-soft-orange text-white">Kasiyer</span>
+                                </td>
+                                <td class="small text-muted">-</td>
+                                <td class="text-end"><i class="fa-solid fa-ellipsis-vertical text-muted"></i></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div class="showcase-features-grid">
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(99, 102, 241, 0.1); color: #818cf8;">
+                <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <h4 class="fw-bold">Gelişmiş Rol Atama</h4>
+            <p class="text-muted mb-0">Personelinize "Yönetici", "Teknisyen", "Kasiyer" veya "Satış Personeli" rollerini atayın. Herkes sadece yetkisi dahilindeki ekranlara erişsin.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(16, 185, 129, 0.1); color: #34d399;">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+            </div>
+            <h4 class="fw-bold">Personel Takibi</h4>
+            <p class="text-muted mb-0">Ekibinizin sisteme eklenme tarihlerini ve son giriş zamanlarını anlık izleyin. Personel listesi üzerinden yetki ve şifre işlemlerini kolayca yönetin.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(245, 158, 11, 0.1); color: #fbbf24;">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <h4 class="fw-bold">Güvenli Yönetim</h4>
+            <p class="text-muted mb-0">Personel girişlerini, yetki seviyelerini ve işlem yetkilerini tek bir panelden kontrol edin. Şifre işlemlerini anında güncelleyin.</p>
+        </div>
+    </div>
+</div>
+
+<div class="showcase-cta">
+    <div class="container">
+        <h2 class="fw-bold mb-4">Güçlü Bir Ekip, Güçlü Bir İşletme Demektir</h2>
+        <a href="/Account/Register" class="showcase-btn">
+            Ekibini Kurmaya Başla <i class="fa-solid fa-arrow-right"></i>
+        </a>
+    </div>
+</div>

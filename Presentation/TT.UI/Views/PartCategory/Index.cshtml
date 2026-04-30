@@ -1,0 +1,128 @@
+@model IEnumerable<PartCategoryReadDto>
+
+@{
+    var partCounts = ViewBag.PartCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
+    var categories = Model.ToList();
+    var colors = new[] { "blue", "purple", "orange", "green" };
+    var icons = new[] { "fa-microchip", "fa-memory", "fa-display", "fa-battery-full", "fa-wifi", "fa-camera", "fa-volume-high", "fa-gear" };
+}
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-folder-open me-2" style="color:var(--primary);"></i>Parça Kategorileri</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Yeni Kategori</a>
+</div>
+
+<!-- ??? Summary + Search ??? -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Kategori</div>
+                <div class="stat-value">@categories.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(139,92,246,.1);color:#8b5cf6;">
+                <i class="fa-solid fa-microchip"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Parça</div>
+                <div class="stat-value">@partCounts.Values.Sum()</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-12 col-xl-6">
+        <div class="stat-card d-flex align-items-center" style="height:100%;">
+            <div class="category-search-wrap w-100">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="categorySearch" class="form-control" placeholder="Kategori ara...">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Category Grid ??? -->
+@if (categories.Any())
+{
+    <div class="row g-3" id="categoryGrid">
+        @for (var i = 0; i < categories.Count; i++)
+        {
+            var c = categories[i];
+            var color = colors[i % colors.Length];
+            var icon = icons[i % icons.Length];
+            partCounts.TryGetValue(c.Id, out var count);
+
+            <div class="col-sm-6 col-md-4 col-xl-3 category-item" data-name="@c.Name.ToLower()">
+                <div class="category-card category-card--@color">
+                    <div class="category-card__icon">
+                        <i class="fa-solid @icon"></i>
+                    </div>
+                    <div class="category-card__body">
+                        <h6 class="category-card__name">@c.Name</h6>
+                        <span class="category-card__count">@count Parça</span>
+                        <span class="category-card__date">@c.CreatedDate.ToString("dd.MM.yyyy")</span>
+                    </div>
+                    <div class="category-card__actions">
+                        <a asp-controller="Part" asp-action="Index" asp-route-categoryId="@c.Id" class="btn btn-sm btn-outline-success" title="Detay">
+                            <i class="fa-solid fa-eye"></i>
+                        </a>
+                        <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-sm btn-outline-primary" title="Düzenle">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </a>
+                        <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Pasife Al">
+                                <i class="fa-solid fa-eye-slash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="detail-card">
+        <div class="detail-card__body text-center py-5">
+            <i class="fa-solid fa-inbox d-block mb-2" style="font-size:2rem;opacity:.25;"></i>
+            <span class="text-muted">Henüz kategori eklenmemiş.</span>
+        </div>
+    </div>
+}
+
+<!-- ??? No Results (hidden by default) ??? -->
+<div class="detail-card d-none" id="noResults">
+    <div class="detail-card__body text-center py-4">
+        <i class="fa-solid fa-magnifying-glass d-block mb-2" style="font-size:1.5rem;opacity:.25;"></i>
+        <span class="text-muted">Aramanızla eşleşen kategori bulunamadı.</span>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('categorySearch');
+    if (!search) return;
+    search.addEventListener('input', function () {
+        var q = this.value;
+        var items = document.querySelectorAll('.category-item');
+        var visible = 0;
+        items.forEach(function (item) {
+            var match = TT.matches(item.dataset.name, q);
+            item.style.display = match ? '' : 'none';
+            if (match) visible++;
+        });
+        var noResults = document.getElementById('noResults');
+        if (noResults) {
+            noResults.classList.toggle('d-none', visible > 0);
+        }
+    });
+})();
+</script>
+}

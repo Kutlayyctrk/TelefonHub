@@ -1,0 +1,177 @@
+﻿@using TT.Domain.Entities
+@model List<SubscriptionPlanDefinition>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Ayarlar";
+    ViewData["Breadcrumb"] = "Ayarlar";
+    ViewData["ActiveMenu"] = "Settings";
+    var trialPlan = Model.FirstOrDefault(p => p.PlanType == TT.Domain.Enums.SubscriptionPlan.Trial);
+    var proPlan = Model.FirstOrDefault(p => p.PlanType == TT.Domain.Enums.SubscriptionPlan.Ekip);
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-gear me-2" style="color:#6366f1;"></i>Sistem Ayarları
+</h4>
+
+<div class="row g-3">
+    @if (trialPlan != null)
+    {
+        <div class="col-lg-6">
+            <div class="admin-settings-card">
+                <h5><i class="fa-solid fa-hourglass-half me-2" style="color:#3b82f6;"></i>Deneme Süresi</h5>
+                <p>Yeni kayıt olan kiracılar için varsayılan deneme süresi.</p>
+                <form onsubmit="updatePlan(event, this)">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="planType" value="@trialPlan.PlanType" />
+                    <input type="hidden" name="monthlyPrice" value="0" />
+                    <input type="hidden" name="yearlyPrice" value="0" />
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="number" name="trialDays" value="@trialPlan.TrialDays" min="1" max="90" class="form-control"
+                               style="width:100px;background:#12141d;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;" />
+                        <span style="color:#94a3b8;">gün</span>
+                        <button type="submit" class="btn btn-sm btn-primary ms-auto">
+                            <i class="fa-solid fa-save me-1"></i> Kaydet
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    @if (proPlan != null)
+    {
+        <div class="col-lg-12">
+            <div class="admin-settings-card">
+                <h5><i class="fa-solid fa-tags me-2" style="color:#22c55e;"></i>Abonelik Planları</h5>
+                <p>Mevcut abonelik planları ve fiyatlandırma.</p>
+                <div class="table-responsive">
+                    <table class="table admin-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Plan</th>
+                                <th>Aylık Fiyat (₺)</th>
+                                <th>Yıllık Fiyat (₺)</th>
+                                <th>Deneme Gün</th>
+                                <th>İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var plan in Model.Where(p => p.PlanType != TT.Domain.Enums.SubscriptionPlan.Trial))
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@plan.DisplayName</div>
+                                        <small class="text-muted">@plan.Name</small>
+                                    </td>
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm plan-monthly" value="@((int)plan.MonthlyPrice)" style="width:100px;" />
+                                    </td>
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm plan-yearly" value="@((int)plan.YearlyPrice)" style="width:100px;" />
+                                    </td>
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm plan-trial" value="@plan.TrialDays" style="width:80px;" />
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-success" onclick="savePlanRow(this, '@plan.PlanType')">
+                                            <i class="fa-solid fa-save"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="col-lg-6">
+        <div class="admin-settings-card">
+            <h5><i class="fa-solid fa-user-shield me-2" style="color:#f59e0b;"></i>Super Admin Hesabı</h5>
+            <p>Platform yönetici bilgileri.</p>
+            <div class="stat-mini">
+                <i class="fa-solid fa-envelope" style="background:rgba(99,102,241,0.15);color:#a5b4fc;"></i>
+                <div>
+                    <div class="stat-mini-label">E-posta</div>
+                    <div class="stat-mini-value">admin@yourdomain.com</div>
+                </div>
+            </div>
+            <div class="stat-mini">
+                <i class="fa-solid fa-shield-halved" style="background:rgba(34,197,94,0.15);color:#86efac;"></i>
+                <div>
+                    <div class="stat-mini-label">Rol</div>
+                    <div class="stat-mini-value">SuperAdmin</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="admin-settings-card">
+            <h5><i class="fa-solid fa-server me-2" style="color:#ef4444;"></i>Sistem Bilgisi</h5>
+            <p>Platform teknik bilgileri.</p>
+            <div class="stat-mini">
+                <i class="fa-solid fa-code" style="background:rgba(99,102,241,0.15);color:#a5b4fc;"></i>
+                <div>
+                    <div class="stat-mini-label">Framework</div>
+                    <div class="stat-mini-value">.NET 8</div>
+                </div>
+            </div>
+            <div class="stat-mini">
+                <i class="fa-solid fa-database" style="background:rgba(34,197,94,0.15);color:#86efac;"></i>
+                <div>
+                    <div class="stat-mini-label">Veritabanı</div>
+                    <div class="stat-mini-value">SQL Server</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function updatePlan(e, form) {
+            e.preventDefault();
+            const formData = new FormData(form);
+            sendUpdate(formData);
+        }
+
+        function savePlanRow(btn, planType) {
+            const row = btn.closest('tr');
+            const monthly = row.querySelector('.plan-monthly').value;
+            const yearly = row.querySelector('.plan-yearly').value;
+            const trial = row.querySelector('.plan-trial').value;
+
+            const formData = new FormData();
+            formData.append('planType', planType);
+            formData.append('monthlyPrice', monthly);
+            formData.append('yearlyPrice', yearly);
+            formData.append('trialDays', trial);
+            
+            // Add AntiForgeryToken
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            if (token) formData.append('__RequestVerificationToken', token);
+
+            sendUpdate(formData);
+        }
+
+        function sendUpdate(formData) {
+            fetch('/Admin/Settings/UpdateSubscription', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    toastr.success(data.message);
+                } else {
+                    toastr.error(data.message);
+                }
+            })
+            .catch(err => {
+                toastr.error("Bir hata oluştu.");
+            });
+        }
+    </script>
+}

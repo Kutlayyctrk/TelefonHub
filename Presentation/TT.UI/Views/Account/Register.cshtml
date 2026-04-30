@@ -1,0 +1,111 @@
+@model RegisterViewModel
+@{
+    Layout = "_Layout"; ViewData["Title"] = "Kayıt Ol";
+    var trialDays = (int)(ViewBag.TrialDays ?? 3);
+}
+
+<div class="auth-page">
+<div class="auth-container">
+    <!-- Full-width Register Card -->
+    <div class="auth-card-panel auth-card-panel--full">
+            <div class="auth-glass-card">
+                <div class="auth-card-header">
+                    <h2>Kayıt Ol</h2>
+                </div>
+                <p>İşletmeni hemen oluştur ve yönetmeye başla.</p>
+
+                <form asp-action="Register" method="post">
+                    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+                    <div class="auth-field">
+                        <label class="auth-label">Firma Adı</label>
+                        <div class="auth-input-wrap">
+                            <i class="fa-solid fa-building"></i>
+                            <input asp-for="CompanyName" class="auth-input" placeholder="Firma adınız" />
+                        </div>
+                        <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="auth-field-grid">
+                        <div class="auth-field">
+                            <label class="auth-label">Ad Soyad</label>
+                            <div class="auth-input-wrap">
+                                <i class="fa-solid fa-user"></i>
+                                <input asp-for="FullName" class="auth-input" placeholder="Ad Soyad" />
+                            </div>
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                        </div>
+                        <div class="auth-field">
+                            <label class="auth-label">Telefon</label>
+                            <div class="auth-input-wrap">
+                                <i class="fa-solid fa-phone"></i>
+                                <input asp-for="Phone" class="auth-input" placeholder="05xxxxxxxxx" />
+                            </div>
+                            <span asp-validation-for="Phone" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="auth-field">
+                        <label class="auth-label">E-posta</label>
+                        <div class="auth-input-wrap">
+                            <i class="fa-solid fa-envelope"></i>
+                            <input asp-for="Email" class="auth-input" placeholder="ornek@mail.com" />
+                        </div>
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="auth-field">
+                        <label class="auth-label">Adres</label>
+                        <div class="auth-input-wrap">
+                            <i class="fa-solid fa-location-dot"></i>
+                            <input asp-for="Address" class="auth-input" placeholder="İşletme adresi" />
+                        </div>
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+
+                    <div class="auth-field-grid">
+                        <div class="auth-field">
+                            <label class="auth-label">Şifre</label>
+                            <div class="auth-input-wrap">
+                                <i class="fa-solid fa-lock"></i>
+                                <input asp-for="Password" class="auth-input" placeholder="••••••" />
+                            </div>
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                        <div class="auth-field">
+                            <label class="auth-label">Şifre Tekrar</label>
+                            <div class="auth-input-wrap">
+                                <i class="fa-solid fa-lock"></i>
+                                <input asp-for="ConfirmPassword" class="auth-input" placeholder="••••••" />
+                            </div>
+                            <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="auth-field">
+                        <div class="form-check custom-checkbox-wrap">
+                            <input asp-for="AcceptTerms" class="form-check-input" />
+                            <label class="form-check-label text-white" asp-for="AcceptTerms" style="font-size:.85rem; cursor:pointer;">
+                                <a href="@Url.Action("TermsOfService", "Legal")" target="_blank" class="text-white text-decoration-underline">Kullanım Koşullarını</a> ve
+                                <a href="@Url.Action("PrivacyPolicy", "Legal")" target="_blank" class="text-white text-decoration-underline">Gizlilik Politikasını</a> okudum, onaylıyorum.
+                            </label>
+                        </div>
+                        <span asp-validation-for="AcceptTerms" class="text-danger small d-block mt-1"></span>
+                    </div>
+
+                    <button type="submit" class="auth-btn-submit">
+                        <span>Ücretsiz Başla</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+
+                    <p class="auth-bottom-link">
+                        Zaten hesabın var mı?
+                        <a asp-action="Login">Giriş Yap <i class="fa-solid fa-arrow-right"></i></a>
+                    </p>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

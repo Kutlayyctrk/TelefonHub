@@ -1,0 +1,191 @@
+@model StockTurnoverReportViewModel
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-gauge-high me-2" style="color:#3b82f6;"></i>Stok Hızı Analizi Raporu</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+<!-- Tarih Filtre Barı -->
+<div class="report-filter-bar mb-4">
+    <form method="post" asp-action="StockTurnover" id="reportForm">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar me-1"></i>Başlangıç Tarihi</label>
+                <input type="date" asp-for="StartDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar-check me-1"></i>Bitiş Tarihi</label>
+                <input type="date" asp-for="EndDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-solid fa-bolt me-1"></i>Hızlı Seçim</label>
+                <div class="report-quick-filters">
+                    <button type="button" class="report-quick-btn" onclick="setRange('daily')">
+                        <i class="fa-solid fa-sun"></i> Bugün
+                    </button>
+                    <button type="button" class="report-quick-btn" onclick="setRange('weekly')">
+                        <i class="fa-solid fa-calendar-week"></i> Bu Hafta
+                    </button>
+                    <button type="button" class="report-quick-btn" onclick="setRange('monthly')">
+                        <i class="fa-solid fa-calendar-days"></i> Bu Ay
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100" style="background:#3b82f6;border-color:#3b82f6;">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>Rapor Oluştur
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@if (Model.HasData)
+{
+    <!-- Özet Kartları -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--blue">
+                <div class="dash-metric__icon"><i class="fa-solid fa-gauge-high"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Ort. Devir Hızı</span>
+                    <span class="dash-metric__value">@Model.AverageTurnoverRate.ToString("N2")x</span>
+                    <span class="dash-metric__subtext">ortalama stok devir</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-gauge-high"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--green">
+                <div class="dash-metric__icon"><i class="fa-solid fa-bolt"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Hızlı Hareket Eden</span>
+                    <span class="dash-metric__value">@Model.FastMovingCount</span>
+                    <span class="dash-metric__subtext">devir hızı &ge; 1x</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-bolt"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--orange">
+                <div class="dash-metric__icon"><i class="fa-solid fa-snail"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Yavaş Hareket Eden</span>
+                    <span class="dash-metric__value">@Model.SlowMovingCount</span>
+                    <span class="dash-metric__subtext">devir hızı &lt; 1x</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-snail"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--purple">
+                <div class="dash-metric__icon"><i class="fa-solid fa-chart-simple"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Takip Edilen</span>
+                    <span class="dash-metric__value">@Model.TotalTrackedProducts</span>
+                    <span class="dash-metric__subtext">ürün</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-chart-simple"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stok Hızı Analizi -->
+    @if (Model.StockTurnoverProducts.Count > 0)
+    {
+        <div class="table-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-gauge-high me-2" style="color:#3b82f6;"></i>Stok Hızı Analizi (Top 5)</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary">@Model.StockTurnoverProducts.Count ürün</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Sıra</th>
+                            <th>Ürün Adı</th>
+                            <th>Kategori</th>
+                            <th class="text-end">Satılan Adet</th>
+                            <th class="text-end">Ort. Stok</th>
+                            <th class="text-end">Devir Hızı</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.StockTurnoverProducts.Count; i++)
+                        {
+                            var item = Model.StockTurnoverProducts[i];
+                            <tr>
+                                <td class="fw-semibold">@(i + 1)</td>
+                                <td>@item.Name</td>
+                                <td>
+                                    @{
+                                        string catClass = item.Category switch
+                                        {
+                                            "Tamir" => "bg-primary bg-opacity-10 text-primary",
+                                            "Aksesuar" => "bg-success bg-opacity-10 text-success",
+                                            _ => "bg-purple bg-opacity-10 text-purple"
+                                        };
+                                    }
+                                    <span class="badge badge-status @catClass">@item.Category</span>
+                                </td>
+                                <td class="text-end">@item.QuantitySold</td>
+                                <td class="text-end">@item.AverageStock</td>
+                                <td class="text-end fw-semibold">
+                                    <span class="report-margin-badge @(item.TurnoverRate >= 1 ? "report-margin-badge--green" : "report-margin-badge--red")">
+                                        @item.TurnoverRate.ToString("N2")x
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Export & Yazdır -->
+    <div class="report-export-bar mb-4">
+        <div class="report-export-bar__info">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <span>@Model.StartDate.ToString("dd.MM.yyyy") &ndash; @Model.EndDate.ToString("dd.MM.yyyy") tarih aralığı</span>
+        </div>
+        <div class="report-export-bar__actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print me-1"></i>Yazdır
+            </button>
+        </div>
+    </div>
+}
+else if (ViewContext.HttpContext.Request.Method == "POST")
+{
+    <div class="alert alert-info mt-3">
+        <i class="fa-solid fa-info-circle me-2"></i>Seçilen tarih aralığında veri bulunamadı.
+    </div>
+}
+
+@section Scripts {
+    <script>
+        function setRange(type) {
+            const today = new Date();
+            const format = (d) => {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+
+            let start = new Date(today);
+
+            if (type === 'daily') {
+                start = new Date(today);
+            } else if (type === 'weekly') {
+                start.setDate(today.getDate() - 7);
+            } else if (type === 'monthly') {
+                start.setMonth(today.getMonth() - 1);
+            }
+
+            document.getElementById('StartDate').value = format(start);
+            document.getElementById('EndDate').value = format(today);
+        }
+    </script>
+}

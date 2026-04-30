@@ -1,0 +1,1093 @@
+@model RepairIndexViewModel
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool isKasiyer = userRoles.HasFlag(TenantRole.Kasiyer) && !isYonetici;
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+    
+    // TempData'yı EN BAŞTA AL ve SAKLA (consumed olmasın diye)
+    var newRepairTrackingNumber = TempData["NewRepairTrackingNumber"]?.ToString();
+    var newRepairId = TempData["NewRepairId"]?.ToString();
+}
+}
+
+<style>
+    /* ?? Metric Cards ?? */
+    .repair-metric { display:flex; align-items:center; gap:.875rem; padding:1.125rem 1.25rem; border-radius:var(--radius-lg); background:#fff; border:1px solid var(--border-light); transition:box-shadow .2s,border-color .2s; cursor:default; }
+    .repair-metric:hover { box-shadow:0 4px 16px rgba(0,0,0,.06); border-color:transparent; }
+    .repair-metric__icon { width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0; }
+    .repair-metric__label { font-size:.75rem; color:var(--text-muted); font-weight:500; text-transform:uppercase; letter-spacing:.3px; }
+    .repair-metric__value { font-size:1.65rem; font-weight:700; line-height:1.1; }
+
+    /* ?? Filter Tabs ?? */
+    .repair-filter-tabs { display:flex; gap:.5rem; flex-wrap:wrap; }
+    .repair-filter-tab { display:inline-flex; align-items:center; gap:.375rem; padding:.5rem 1rem; border-radius:var(--radius-md); font-size:.8125rem; font-weight:600; border:2px solid var(--border-light); background:#fff; color:var(--text-secondary); cursor:pointer; transition:all .2s; white-space:nowrap; }
+    .repair-filter-tab:hover { border-color:#cbd5e1; background:#f8fafc; }
+    .repair-filter-tab .tab-count { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; border-radius:999px; font-size:.7rem; font-weight:700; padding:0 6px; background:#f1f5f9; color:#64748b; transition:all .2s; }
+    .repair-filter-tab.active--waiting { border-color:#f59e0b; background:#fffbeb; color:#92400e; }
+    .repair-filter-tab.active--waiting .tab-count { background:#f59e0b; color:#fff; }
+    .repair-filter-tab.active--repaired { border-color:#10b981; background:#ecfdf5; color:#065f46; }
+    .repair-filter-tab.active--repaired .tab-count { background:#10b981; color:#fff; }
+    .repair-filter-tab.active--delivered { border-color:#3b82f6; background:#eff6ff; color:#1e40af; }
+    .repair-filter-tab.active--delivered .tab-count { background:#3b82f6; color:#fff; }
+    .repair-filter-tab.active--cancelled { border-color:#ef4444; background:#fef2f2; color:#991b1b; }
+    .repair-filter-tab.active--cancelled .tab-count { background:#ef4444; color:#fff; }
+
+    /* Date Range Filter */
+    .repair-date-filter { display:flex; align-items:center; gap:.375rem; }
+    .repair-date-filter input[type="date"] { width:130px; font-size:.75rem; padding:.3rem .5rem; border:1px solid var(--border-light); border-radius:var(--radius-md); background:#fff; color:var(--text-primary); }
+    .repair-date-filter input[type="date"]:focus { border-color:var(--primary); outline:none; box-shadow:0 0 0 2px rgba(99,102,241,.15); }
+    .repair-date-filter .date-sep { font-size:.7rem; color:var(--text-muted); }
+    .repair-date-clear { border:none; background:none; color:var(--text-muted); cursor:pointer; font-size:.75rem; padding:.25rem; }
+    .repair-date-clear:hover { color:var(--danger); }
+
+    /* ?? Photo Button ?? */
+    .btn-photo { width:32px; height:32px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--border-light); background:#fff; color:#64748b; cursor:pointer; transition:all .15s; font-size:.85rem; }
+    .btn-photo:hover { background:#f1f5f9; color:var(--primary); border-color:var(--primary); }
+    .btn-photo.has-photo { color:#3b82f6; border-color:rgba(59,130,246,.3); background:rgba(59,130,246,.05); }
+    .btn-photo.has-photo:hover { background:rgba(59,130,246,.1); }
+    .btn-photo.no-photo { color:#cbd5e1; cursor:default; opacity:.5; }
+    .photo-modal-img { border-radius:8px; border:1px solid var(--border-light); max-height:400px; object-fit:contain; width:100%; background:#f8fafc; }
+
+    /* Countdown */
+    .countdown-badge { display:inline-block; padding:2px 8px; border-radius:6px; font-size:.7rem; font-weight:600; white-space:nowrap; }
+    .countdown-badge--ok { background:#ecfdf5; color:#065f46; }
+    .countdown-badge--warn { background:#fffbeb; color:#92400e; }
+    .countdown-badge--danger { background:#fef2f2; color:#991b1b; }
+    .countdown-badge--expired { background:#fecaca; color:#7f1d1d; }
+</style>
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-screwdriver-wrench me-2" style="color:var(--primary);"></i>Tamirler</h1>
+    @if (isYonetici || isKasiyer)
+    {
+    <a asp-action="Create" class="btn btn-primary" style="padding:.625rem 1.5rem; font-size:.9375rem; font-weight:600; border-radius:var(--radius-md);">
+        <i class="fa-solid fa-plus me-2"></i>Yeni Tamir
+    </a>
+    }
+</div>
+
+<!-- ??? Metric Cards ??? -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl">
+        <div class="repair-metric">
+            <div class="repair-metric__icon" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fa-solid fa-clock"></i>
+            </div>
+            <div>
+                <div class="repair-metric__label">Beklemede</div>
+                <div class="repair-metric__value" style="color:#92400e;">@Model.PendingCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl">
+        <div class="repair-metric">
+            <div class="repair-metric__icon" style="background:rgba(139,92,246,.1);color:#8b5cf6;">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+            </div>
+            <div>
+                <div class="repair-metric__label">Tamiri Devam Eden</div>
+                <div class="repair-metric__value" style="color:#5b21b6;">@Model.BeingRepairedCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl">
+        <div class="repair-metric">
+            <div class="repair-metric__icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div>
+                <div class="repair-metric__label">Tamiri Tamamlananlar</div>
+                <div class="repair-metric__value" style="color:#065f46;">@Model.RepairedCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl">
+        <div class="repair-metric">
+            <div class="repair-metric__icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-truck"></i>
+            </div>
+            <div>
+                <div class="repair-metric__label">Teslim Edilenler</div>
+                <div class="repair-metric__value" style="color:#1e40af;">@Model.DeliveredCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl">
+        <div class="repair-metric">
+            <div class="repair-metric__icon" style="background:rgba(239,68,68,.1);color:#ef4444;">
+                <i class="fa-solid fa-ban"></i>
+            </div>
+            <div>
+                <div class="repair-metric__label">&#304;ptal Edilenler</div>
+                <div class="repair-metric__value" style="color:#991b1b;">@Model.CancelledCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Filters ??? -->
+<div class="repair-filters mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-lg-3 col-md-4">
+            <div class="repair-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="repairSearch" class="form-control" placeholder="Ara: Takip No, M&#252;&#351;teri, Cihaz, Ar&#305;za..." value="@(Model.SearchQuery ?? "")">
+            </div>
+        </div>
+        <div class="col-lg-auto col-md-4">
+            <div class="repair-date-filter">
+                <input type="date" id="repairDateFrom" title="Ba&#351;lang&#305;&#231; Tarihi" />
+                <span class="date-sep">&ndash;</span>
+                <input type="date" id="repairDateTo" title="Biti&#351; Tarihi" />
+                <button type="button" class="repair-date-clear d-none" id="repairDateClear" title="Tarih Filtresini Temizle">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="repair-filter-tabs" id="filterTabs">
+                <button type="button" class="repair-filter-tab @(Model.ActiveStatus == "Waiting" ? "active--waiting" : "")" data-status="Waiting" data-active-class="active--waiting">
+                    <i class="fa-solid fa-clock"></i> Tamir Bekleyenler <span class="tab-count">@(Model.PendingCount + Model.BeingRepairedCount)</span>
+                </button>
+                <button type="button" class="repair-filter-tab @(Model.ActiveStatus == "Repaired" ? "active--repaired" : "")" data-status="Repaired" data-active-class="active--repaired">
+                    <i class="fa-solid fa-circle-check"></i> Tamamlananlar <span class="tab-count">@Model.RepairedCount</span>
+                </button>
+                <button type="button" class="repair-filter-tab @(Model.ActiveStatus == "Delivered" ? "active--delivered" : "")" data-status="Delivered" data-active-class="active--delivered">
+                    <i class="fa-solid fa-truck"></i> Teslim Edilenler <span class="tab-count">@Model.DeliveredCount</span>
+                </button>
+                <button type="button" class="repair-filter-tab @(Model.ActiveStatus == "Cancelled" ? "active--cancelled" : "")" data-status="Cancelled" data-active-class="active--cancelled">
+                    <i class="fa-solid fa-ban"></i> &#304;ptal Edilenler <span class="tab-count">@Model.CancelledCount</span>
+                </button>
+            </div>
+        </div>
+        <div class="col-lg-1 col-md-3 col-6">
+            <select id="pageSizeSelect" class="form-select">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+            </select>
+        </div>
+        <div class="col-lg-1 col-md-3 col-6 text-end">
+            <span id="resultCount" class="text-muted" style="font-size:.8rem;"></span>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Desktop Table ??? -->
+<div class="table-card d-none d-md-block">
+    <div class="table-responsive">
+        <table class="table repair-table" id="repairTable">
+            <thead>
+                <tr>
+                    <th data-sort="id" class="sortable">Takip No <i class="fa-solid fa-sort"></i></th>
+                    <th data-sort="customer" class="sortable">M&#252;&#351;teri <i class="fa-solid fa-sort"></i></th>
+                    <th data-sort="device" class="sortable">Cihaz <i class="fa-solid fa-sort"></i></th>
+                    <th>Ar&#305;za</th>
+                    <th data-sort="status" class="sortable">Durum <i class="fa-solid fa-sort"></i></th>
+                    @if (isYonetici || isKasiyer)
+                    {
+                        <th data-sort="payment" class="sortable">&#214;deme <i class="fa-solid fa-sort"></i></th>
+                    }
+                    <th data-sort="date" class="sortable">Tarih <i class="fa-solid fa-sort"></i></th>
+                    <th style="min-width:100px;">Teslim</th>
+                    <th style="width:50px;text-align:center;">Foto</th>
+                    <th style="width:140px;">&#304;&#351;lemler</th>
+                </tr>
+            </thead>
+            <tbody id="repairTableBody">
+                @foreach (var r in Model.Repairs)
+                {
+                    <tr class="repair-row"
+                        data-id="@r.Id"
+                        data-tracking="@(r.RepairTrackingNumber ?? "")"
+                        data-customer="@r.CustomerName"
+                        data-device="@((r.DeviceBrandName ?? "") + " " + (r.DeviceModelName ?? ""))"
+                        data-fault="@r.FaultDescription"
+                        data-status="@r.RepairStatus"
+                        data-payment="@r.PaymentStatus"
+                        data-date="@r.CreatedDate.ToString("yyyy-MM-dd")"
+                        data-date-display="@r.CreatedDate.ToString("dd.MM.yyyy")"
+                        data-delivery-deadline="@r.DeliveryDeadline.ToString("o")">
+                        <td class="fw-semibold">
+                            @if (!string.IsNullOrEmpty(r.RepairTrackingNumber))
+                            {
+                                <span class="text-primary" style="font-size:.7rem;font-family:monospace;">@r.RepairTrackingNumber</span>
+                            }
+                            else
+                            {
+                                <span>#@r.Id</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="repair-avatar">@r.CustomerName[0]</div>
+                                <div>
+                                    <div class="fw-semibold" style="font-size:.8125rem;">@r.CustomerName</div>
+                                    <div class="text-muted" style="font-size:.7rem;">@r.CustomerPhone</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>@(r.DeviceBrandName ?? "-") @(r.DeviceModelName ?? "")</td>
+                        <td>
+                            <span title="@r.FaultDescription">
+                                @(r.FaultDescription.Length > 30 ? r.FaultDescription[..30] + "..." : r.FaultDescription)
+                            </span>
+                        </td>
+                        <td>
+                            @switch (r.RepairStatus)
+                            {
+                                case RepairStatus.Pending:
+                                    <span class="repair-badge repair-badge--pending"><i class="fa-solid fa-clock"></i> Beklemede</span>
+                                    break;
+                                case RepairStatus.BeingRepaired:
+                                    <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-screwdriver-wrench"></i> Tamir Ediliyor</span>
+                                    break;
+                                case RepairStatus.Repaired:
+                                    <span class="repair-badge repair-badge--repaired"><i class="fa-solid fa-circle-check"></i> Tamamland&#305;</span>
+                                    break;
+                                case RepairStatus.Delivered:
+                                    <span class="repair-badge repair-badge--delivered"><i class="fa-solid fa-truck"></i> Teslim Edildi</span>
+                                    break;
+                                case RepairStatus.Cancelled:
+                                    <span class="repair-badge" style="background:#fecaca;color:#991b1b;"><i class="fa-solid fa-ban"></i> &#304;ptal Edildi</span>
+                                    break;
+                            }
+                        </td>
+                        @if (isYonetici || isKasiyer)
+                        {
+                        <td>
+                            @switch (r.PaymentStatus)
+                            {
+                                case PaymentStatus.Unpaid:
+                                    <span class="repair-badge repair-badge--unpaid"><i class="fa-solid fa-xmark"></i> &#214;denmedi</span>
+                                    break;
+                                case PaymentStatus.PaidCash:
+                                    <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-money-bill"></i> Nakit</span>
+                                    break;
+                                case PaymentStatus.PaidCard:
+                                    <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-credit-card"></i> Kart</span>
+                                    break;
+                                case PaymentStatus.PaidTransfer:
+                                    <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-building-columns"></i> Havale</span>
+                                    break;
+                            }
+                        </td>
+                        }
+                        <td>@r.CreatedDate.ToString("dd.MM.yyyy")</td>
+                        <td><span class="countdown-cell" data-deadline="@r.DeliveryDeadline.ToString("o")" data-type="delivery"></span></td>
+                        <td class="text-center">
+                            @if (!string.IsNullOrEmpty(r.FrontPhotoUrl) || !string.IsNullOrEmpty(r.BackPhotoUrl))
+                            {
+                                <button type="button" class="btn-photo has-photo" title="Foto&#287;raflar&#305; G&#246;r"
+                                        data-front="@r.FrontPhotoUrl" data-back="@r.BackPhotoUrl" data-repair-id="@r.Id">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="btn-photo no-photo" title="Foto&#287;raf yok">
+                                    <i class="fa-solid fa-camera-slash"></i>
+                                </span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-info" title="Detay">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary" title="D&#252;zenle">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                @if (isYonetici || isKasiyer)
+                                {
+                                <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger btn-delete-repair" title="Pasife Al">
+                                        <i class="fa-solid fa-eye-slash"></i>
+                                    </button>
+                                </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (!Model.Repairs.Any())
+    {
+        <div class="text-center text-muted py-5">
+            <i class="fa-solid fa-inbox fa-2x mb-2 d-block" style="opacity:.3;"></i>
+            Hen&#252;z tamir kayd&#305; yok.
+        </div>
+    }
+
+    <!-- Pagination -->
+    <div class="repair-pagination" id="paginationArea">
+        <div class="d-flex align-items-center justify-content-between px-3 py-2" style="border-top:1px solid var(--border-light);">
+            <span class="text-muted" style="font-size:.8rem;" id="pageInfo"></span>
+            <div class="d-flex gap-1" id="pageButtons"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Mobile Cards ??? -->
+<div class="d-md-none" id="mobileCards">
+    @foreach (var r in Model.Repairs)
+    {
+        <div class="repair-mobile-card repair-row"
+             data-id="@r.Id"
+             data-customer="@r.CustomerName"
+             data-device="@((r.DeviceBrandName ?? "") + " " + (r.DeviceModelName ?? ""))"
+             data-fault="@r.FaultDescription"
+             data-status="@r.RepairStatus"
+             data-payment="@r.PaymentStatus"
+             data-date="@r.CreatedDate.ToString("yyyy-MM-dd")"
+             data-date-display="@r.CreatedDate.ToString("dd.MM.yyyy")"
+             data-delivery-deadline="@r.DeliveryDeadline.ToString("o")">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="repair-avatar">@r.CustomerName[0]</div>
+                    <div>
+                        <div class="fw-bold" style="font-size:.875rem;">#@r.Id &#8212; @r.CustomerName</div>
+                        <div class="text-muted" style="font-size:.75rem;">@(r.DeviceBrandName ?? "-") @(r.DeviceModelName ?? "")</div>
+                    </div>
+                </div>
+                <span class="text-muted" style="font-size:.7rem;">@r.CreatedDate.ToString("dd.MM.yyyy")</span>
+            </div>
+            <p class="text-muted mb-2" style="font-size:.8rem;">
+                @(r.FaultDescription.Length > 60 ? r.FaultDescription[..60] + "..." : r.FaultDescription)
+            </p>
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex gap-1 flex-wrap">
+                    @switch (r.RepairStatus)
+                    {
+                        case RepairStatus.Pending:
+                            <span class="repair-badge repair-badge--pending"><i class="fa-solid fa-clock"></i> Beklemede</span>
+                            break;
+                        case RepairStatus.BeingRepaired:
+                            <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-screwdriver-wrench"></i> Tamir Ediliyor</span>
+                            break;
+                        case RepairStatus.Repaired:
+                            <span class="repair-badge repair-badge--repaired"><i class="fa-solid fa-circle-check"></i> Tamamland&#305;</span>
+                            break;
+                        case RepairStatus.Delivered:
+                            <span class="repair-badge repair-badge--delivered"><i class="fa-solid fa-truck"></i> Teslim Edildi</span>
+                            break;
+                        case RepairStatus.Cancelled:
+                            <span class="repair-badge" style="background:#fecaca;color:#991b1b;"><i class="fa-solid fa-ban"></i> &#304;ptal Edildi</span>
+                            break;
+                    }
+                    @if (isYonetici || isKasiyer)
+                    {
+                        @switch (r.PaymentStatus)
+                        {
+                            case PaymentStatus.Unpaid:
+                                <span class="repair-badge repair-badge--unpaid"><i class="fa-solid fa-xmark"></i> &#214;denmedi</span>
+                                break;
+                            case PaymentStatus.PaidCash:
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-money-bill"></i> Nakit</span>
+                                break;
+                            case PaymentStatus.PaidCard:
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-credit-card"></i> Kart</span>
+                                break;
+                            case PaymentStatus.PaidTransfer:
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-building-columns"></i> Havale</span>
+                                break;
+                        }
+                    }
+                </div>
+                <div class="d-flex gap-1">
+                    @if (!string.IsNullOrEmpty(r.FrontPhotoUrl) || !string.IsNullOrEmpty(r.BackPhotoUrl))
+                    {
+                        <button type="button" class="btn-photo has-photo" title="Foto&#287;raflar"
+                                data-front="@r.FrontPhotoUrl" data-back="@r.BackPhotoUrl" data-repair-id="@r.Id">
+                            <i class="fa-solid fa-camera"></i>
+                        </button>
+                    }
+                    <a asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-info" title="Detay"><i class="fa-solid fa-eye"></i></a>
+                    <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square"></i></a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Server-side Pagination -->
+@{
+    ViewData["PaginationAction"] = "Index";
+}
+<partial name="_Pagination" model="@Model" />
+
+<!-- ??? Photo Modal ??? -->
+<div class="modal fade" id="photoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);overflow:hidden;">
+            <div class="modal-header" style="background:var(--surface-hover);border-bottom:1px solid var(--border-color);">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;">
+                    <i class="fa-solid fa-camera me-2" style="color:var(--primary);"></i>
+                    Cihaz Foto&#287;raflar&#305; <span id="photoModalRepairId"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3" id="photoModalBody"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Detail Modal ??? -->
+<div class="modal fade" id="repairDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);overflow:hidden;">
+            <div class="modal-header" style="background:var(--surface-hover);border-bottom:1px solid var(--border-color);">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;">
+                    <i class="fa-solid fa-screwdriver-wrench me-2" style="color:var(--primary);"></i>
+                    Tamir Detay&#305; <span id="modalRepairId"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0" id="modalBody"></div>
+            <div class="modal-footer" style="border-top:1px solid var(--border-light);background:var(--surface-hover);">
+                <a id="modalEditLink" href="#" class="btn btn-primary btn-sm"><i class="fa-solid fa-pen-to-square me-1"></i>D&#252;zenle</a>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="modalPrint"><i class="fa-solid fa-print me-1"></i>Yazd&#305;r</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Kapat</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Repair data for JS -->
+<script type="application/json" id="repairJsonData">@System.Text.Json.JsonSerializer.Serialize(
+    Model.Repairs.Select(r => new {
+        r.Id,
+        r.CustomerName,
+        r.CustomerPhone,
+        DeviceBrandName = r.DeviceBrandName ?? "-",
+        DeviceModelName = r.DeviceModelName ?? "",
+        DeviceColor = r.DeviceColor ?? "",
+        r.FaultDescription,
+        TechnicianNotes = r.TechnicianNotes ?? "",
+        RepairStatus = r.RepairStatus.ToString(),
+        PaymentStatus = r.PaymentStatus.ToString(),
+        r.EstimatedPrice,
+        r.RepairPrice,
+        r.TotalCost,
+        r.TotalProfit,
+        CreatedDate = r.CreatedDate.ToString("dd.MM.yyyy HH:mm"),
+        CompletedDate = r.CompletedDate.HasValue ? r.CompletedDate.Value.ToString("dd.MM.yyyy HH:mm") : (string)null,
+        DeliveredDate = r.DeliveredDate.HasValue ? r.DeliveredDate.Value.ToString("dd.MM.yyyy HH:mm") : (string)null,
+        CancellationReason = r.CancellationReason,
+        FrontPhotoUrl = r.FrontPhotoUrl,
+        BackPhotoUrl = r.BackPhotoUrl,
+        DeliveryDeadline = r.DeliveryDeadline.ToString("o")
+    })
+)</script>
+<script type="application/json" id="repairItemsJsonData">@System.Text.Json.JsonSerializer.Serialize(
+    Model.RepairItemsMap.ToDictionary(
+        kv => kv.Key.ToString(),
+        kv => kv.Value.Select(i => new {
+            i.PartName,
+            i.Quantity
+        })
+    )
+)</script>
+<script>
+    var repairData = JSON.parse(document.getElementById('repairJsonData').textContent);
+    var repairItemsData = JSON.parse(document.getElementById('repairItemsJsonData').textContent);
+    var isYonetici = @(isYonetici ? "true" : "false");
+    var canViewProfit = @(canViewProfit ? "true" : "false");
+</script>
+
+@section Scripts {
+<script>
+(function () {
+    var allRows, filteredRows, currentPage = 1, pageSize = 10;
+    var sortCol = '', sortDir = 'asc';
+    var activeStatus = @Html.Raw(Model.ActiveStatus != null ? "'" + Model.ActiveStatus + "'" : "null");
+    var activeFilter = null; // 'inspection' or 'delivery' from dashboard Dikkat widget
+
+    var statusLabels = {
+        'Pending': 'Beklemede',
+        'BeingRepaired': 'Tamir Ediliyor', 'Repaired': 'Tamamland\u0131', 'Delivered': 'Teslim Edildi', 'Cancelled': '\u0130ptal Edildi'
+    };
+    var statusBadgeClass = {
+        'Pending': 'pending',
+        'BeingRepaired': 'repairing', 'Repaired': 'repaired', 'Delivered': 'delivered', 'Cancelled': 'cancelled'
+    };
+    var paymentLabels = {
+        'Unpaid': '\u00d6denmedi', 'PaidCash': 'Nakit', 'PaidCard': 'Kart', 'PaidTransfer': 'Havale'
+    };
+    var paymentBadgeClass = {
+        'Unpaid': 'unpaid', 'PaidCash': 'paid', 'PaidCard': 'paid', 'PaidTransfer': 'paid'
+    };
+
+    function updateUrl() {
+        var params = new URLSearchParams();
+        var q = document.getElementById('repairSearch').value.trim();
+        if (activeFilter) params.set('filter', activeFilter);
+        else if (activeStatus) params.set('status', activeStatus);
+        if (q) params.set('q', q);
+        var df = document.getElementById('repairDateFrom').value;
+        var dt = document.getElementById('repairDateTo').value;
+        if (df) params.set('from', df);
+        if (dt) params.set('to', dt);
+        if (pageSize !== 10) params.set('size', pageSize);
+        if (currentPage > 1) params.set('page', currentPage);
+        var qs = params.toString();
+        var newUrl = window.location.pathname + (qs ? '?' + qs : '');
+        window.history.replaceState(null, '', newUrl);
+        if (!activeFilter) { try { sessionStorage.setItem('repairFilterStatus', activeStatus || ''); } catch(e) {} }
+    }
+
+    function setActiveTab(status) {
+        activeStatus = status || null;
+        activeFilter = null;
+        document.querySelectorAll('.repair-filter-tab').forEach(function (btn) {
+            btn.classList.remove(btn.dataset.activeClass);
+            if (status && btn.dataset.status === status) {
+                btn.classList.add(btn.dataset.activeClass);
+            }
+        });
+    }
+
+    function setDeadlineFilter(filter) {
+        activeFilter = filter;
+        activeStatus = null;
+        document.querySelectorAll('.repair-filter-tab').forEach(function (btn) {
+            btn.classList.remove(btn.dataset.activeClass);
+        });
+    }
+
+    function getUrlParamsExt() {
+        var params = new URLSearchParams(window.location.search);
+        return {
+            status: params.get('status'),
+            filter: params.get('filter'),
+            q: params.get('q') || '',
+            from: params.get('from') || '',
+            to: params.get('to') || '',
+            page: parseInt(params.get('page')) || 1,
+            size: parseInt(params.get('size')) || 10
+        };
+    }
+
+    var validStatuses = ['Waiting','Repaired','Delivered','Cancelled'];
+
+    function restoreState() {
+        var p = getUrlParamsExt();
+        var searchEl = document.getElementById('repairSearch');
+        var pageSizeEl = document.getElementById('pageSizeSelect');
+
+        if (p.filter === 'delivery') {
+            setDeadlineFilter(p.filter);
+        } else if (activeStatus) {
+            setActiveTab(activeStatus);
+        } else {
+            setActiveTab(null);
+        }
+        if (p.q) searchEl.value = p.q;
+        if (p.from) document.getElementById('repairDateFrom').value = p.from;
+        if (p.to) document.getElementById('repairDateTo').value = p.to;
+        updateDateClearBtn();
+        if (p.size && [10,25,50].indexOf(p.size) !== -1) {
+            pageSize = p.size;
+            pageSizeEl.value = p.size;
+        }
+        if (p.page > 0) currentPage = p.page;
+    }
+
+    function init() {
+        allRows = Array.from(document.querySelectorAll('#repairTableBody .repair-row'));
+        filteredRows = allRows.slice();
+        restoreState();
+        bindFilters();
+        bindSort();
+        bindDetail();
+        bindPhotoButtons();
+        bindDeleteConfirm();
+        bindPageSize();
+        applyFilters();
+    }
+
+    function updateDateClearBtn() {
+        var df = document.getElementById('repairDateFrom').value;
+        var dt = document.getElementById('repairDateTo').value;
+        document.getElementById('repairDateClear').classList.toggle('d-none', !df && !dt);
+    }
+
+    var searchDebounceTimer = null;
+
+    function bindFilters() {
+        document.getElementById('repairSearch').addEventListener('input', function () {
+            clearTimeout(searchDebounceTimer);
+            var self = this;
+            searchDebounceTimer = setTimeout(function () {
+                var params = new URLSearchParams(window.location.search);
+                params.delete('page');
+                var q = self.value.trim();
+                if (q) {
+                    params.set('q', q);
+                } else {
+                    params.delete('q');
+                }
+                var qs = params.toString();
+                window.location.href = window.location.pathname + (qs ? '?' + qs : '');
+            }, 500);
+        });
+
+        document.querySelectorAll('.repair-filter-tab').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var clickedStatus = btn.dataset.status;
+                var params = new URLSearchParams(window.location.search);
+                params.delete('page');
+                if (activeStatus === clickedStatus) {
+                    params.delete('status');
+                } else {
+                    params.set('status', clickedStatus);
+                }
+                params.delete('filter');
+                var qs = params.toString();
+                window.location.href = window.location.pathname + (qs ? '?' + qs : '');
+            });
+        });
+
+        document.getElementById('repairDateFrom').addEventListener('change', function () {
+            currentPage = 1;
+            updateDateClearBtn();
+            applyFilters();
+        });
+        document.getElementById('repairDateTo').addEventListener('change', function () {
+            currentPage = 1;
+            updateDateClearBtn();
+            applyFilters();
+        });
+        document.getElementById('repairDateClear').addEventListener('click', function () {
+            document.getElementById('repairDateFrom').value = '';
+            document.getElementById('repairDateTo').value = '';
+            updateDateClearBtn();
+            currentPage = 1;
+            applyFilters();
+        });
+    }
+
+    function applyFilters() {
+        var q = document.getElementById('repairSearch').value.toLowerCase().trim();
+        var status = activeStatus;
+        var now = new Date();
+        var dateFrom = document.getElementById('repairDateFrom').value;
+        var dateTo = document.getElementById('repairDateTo').value;
+
+        filteredRows = allRows.filter(function (row) {
+            if (q) {
+                var searchData = (row.dataset.tracking || '') + ' ' + row.dataset.customer + ' ' + row.dataset.device + ' ' + row.dataset.fault + ' ' + row.dataset.id;
+                if (!TT.matches(searchData, q)) return false;
+            }
+
+            if (dateFrom && row.dataset.date < dateFrom) return false;
+            if (dateTo && row.dataset.date > dateTo) return false;
+
+            if (activeFilter === 'delivery') {
+                if (row.dataset.status === 'Delivered') return false;
+                var delDeadline = new Date(row.dataset.deliveryDeadline);
+                var cutoff2 = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+                if (delDeadline > cutoff2 || delDeadline <= now) return false;
+                return true;
+            }
+            return true;
+        });
+        currentPage = 1;
+        updateUrl();
+        render();
+
+        var mobileCards = document.querySelectorAll('#mobileCards .repair-mobile-card');
+        var visibleIds = new Set(filteredRows.map(function (r) { return r.dataset.id; }));
+        mobileCards.forEach(function (card) {
+            card.style.display = visibleIds.has(card.dataset.id) ? '' : 'none';
+        });
+    }
+
+    function bindSort() {
+        document.querySelectorAll('.sortable').forEach(function (th) {
+            th.style.cursor = 'pointer';
+            th.addEventListener('click', function () {
+                var col = th.dataset.sort;
+                if (sortCol === col) { sortDir = sortDir === 'asc' ? 'desc' : 'asc'; }
+                else { sortCol = col; sortDir = 'asc'; }
+
+                document.querySelectorAll('.sortable i').forEach(function (ic) {
+                    ic.className = 'fa-solid fa-sort';
+                });
+                th.querySelector('i').className = 'fa-solid ' + (sortDir === 'asc' ? 'fa-sort-up' : 'fa-sort-down');
+
+                filteredRows.sort(function (a, b) {
+                    var va, vb;
+                    if (col === 'id') { va = parseInt(a.dataset.id); vb = parseInt(b.dataset.id); }
+                    else if (col === 'customer') { va = a.dataset.customer.toLowerCase(); vb = b.dataset.customer.toLowerCase(); }
+                    else if (col === 'device') { va = a.dataset.device.toLowerCase(); vb = b.dataset.device.toLowerCase(); }
+                    else if (col === 'status') { va = a.dataset.status; vb = b.dataset.status; }
+                    else if (col === 'payment') { va = a.dataset.payment; vb = b.dataset.payment; }
+                    else if (col === 'date') { va = a.dataset.date; vb = b.dataset.date; }
+                    else { va = ''; vb = ''; }
+
+                    if (typeof va === 'number') return sortDir === 'asc' ? va - vb : vb - va;
+                    return sortDir === 'asc' ? ('' + va).localeCompare('' + vb, 'tr') : ('' + vb).localeCompare('' + va, 'tr');
+                });
+                currentPage = 1;
+                render();
+            });
+        });
+    }
+
+    function bindPageSize() {
+        document.getElementById('pageSizeSelect').addEventListener('change', function () {
+            pageSize = parseInt(this.value);
+            currentPage = 1;
+            render();
+        });
+    }
+
+    function render() {
+        var total = filteredRows.length;
+        var totalPages = Math.max(1, Math.ceil(total / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        var start = (currentPage - 1) * pageSize;
+        var end = Math.min(start + pageSize, total);
+
+        allRows.forEach(function (r) { r.style.display = 'none'; });
+        for (var i = start; i < end; i++) {
+            filteredRows[i].style.display = '';
+        }
+
+        var visibleIdx = 0;
+        for (var i = start; i < end; i++) {
+            filteredRows[i].classList.toggle('repair-row--striped', visibleIdx % 2 === 1);
+            visibleIdx++;
+        }
+
+        document.getElementById('pageInfo').textContent = total === 0
+            ? 'Sonu\u00e7 bulunamad\u0131'
+            : (start + 1) + '\u2013' + end + ' / ' + total + ' kay\u0131t';
+        document.getElementById('resultCount').textContent = total + ' tamir';
+
+        var btnArea = document.getElementById('pageButtons');
+        btnArea.innerHTML = '';
+        if (totalPages > 1) {
+            addPageBtn(btnArea, '\u00ab', currentPage > 1, function () { currentPage = 1; render(); });
+            addPageBtn(btnArea, '\u2039', currentPage > 1, function () { currentPage--; render(); });
+            var rangeStart = Math.max(1, currentPage - 2);
+            var rangeEnd = Math.min(totalPages, currentPage + 2);
+            for (var p = rangeStart; p <= rangeEnd; p++) {
+                (function (pg) {
+                    addPageBtn(btnArea, pg, true, function () { currentPage = pg; render(); }, pg === currentPage);
+                })(p);
+            }
+            addPageBtn(btnArea, '\u203a', currentPage < totalPages, function () { currentPage++; render(); });
+            addPageBtn(btnArea, '\u00bb', currentPage < totalPages, function () { currentPage = totalPages; render(); });
+        }
+    }
+
+    function addPageBtn(container, label, enabled, handler, active) {
+        var btn = document.createElement('button');
+        btn.className = 'btn btn-sm ' + (active ? 'btn-primary' : 'btn-outline-secondary');
+        btn.textContent = label;
+        btn.disabled = !enabled;
+        btn.style.minWidth = '32px';
+        if (enabled) btn.addEventListener('click', handler);
+        container.appendChild(btn);
+    }
+
+    function bindDetail() {
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.btn-detail');
+            if (!btn) return;
+            openDetail(parseInt(btn.dataset.id));
+        });
+        document.getElementById('modalPrint').addEventListener('click', function () { window.print(); });
+    }
+
+    function openDetail(id) {
+        var r = repairData.find(function (x) { return x.id === id; });
+        if (!r) return;
+        var items = repairItemsData[id.toString()] || [];
+
+        document.getElementById('modalRepairId').textContent = '#' + r.id;
+        document.getElementById('modalEditLink').href = '/Repair/Edit/' + r.id;
+
+        var statusCls = statusBadgeClass[r.repairStatus] || 'pending';
+        var statusTxt = statusLabels[r.repairStatus] || r.repairStatus;
+        var paymentCls = paymentBadgeClass[r.paymentStatus] || 'unpaid';
+        var paymentTxt = paymentLabels[r.paymentStatus] || r.paymentStatus;
+
+        var html = '<div class="p-3">';
+
+        html += '<div class="row g-3 mb-3">';
+        html += '<div class="col-md-8">';
+        html += '<div class="form-card mb-0"><h6 class="fw-bold mb-3" style="font-size:.8125rem;"><i class="fa-solid fa-user me-2" style="color:var(--primary);"></i>M\u00fc\u015fteri & Cihaz Bilgileri</h6>';
+        html += row('M\u00fc\u015fteri', esc(r.customerName));
+        html += row('Telefon', esc(r.customerPhone));
+        html += row('Cihaz', esc(r.deviceBrandName) + ' ' + esc(r.deviceModelName) + ' ' + esc(r.deviceColor));
+        html += row('Ar\u0131za', esc(r.faultDescription));
+        if (r.technicianNotes) html += row('Teknisyen Notu', esc(r.technicianNotes));
+        html += '</div></div>';
+
+        html += '<div class="col-md-4">';
+        html += '<div class="form-card mb-0"><h6 class="fw-bold mb-3" style="font-size:.8125rem;"><i class="fa-solid fa-tags me-2" style="color:var(--primary);"></i>Durum</h6>';
+        html += '<div class="mb-2"><span class="repair-badge repair-badge--' + statusCls + '">' + statusTxt + '</span></div>';
+        if (isYonetici) { html += '<div class="mb-3"><span class="repair-badge repair-badge--' + paymentCls + '">' + paymentTxt + '</span></div>'; }
+        html += '<div style="font-size:.75rem;color:var(--text-muted);">Kay\u0131t: ' + r.createdDate + '</div>';
+        if (r.completedDate) html += '<div style="font-size:.75rem;color:var(--text-muted);">Tamamlanma: ' + r.completedDate + '</div>';
+        if (r.deliveredDate) html += '<div style="font-size:.75rem;color:var(--text-muted);">Teslim: ' + r.deliveredDate + '</div>';
+        if (r.cancellationReason) html += '<div class="mt-2 p-2 rounded" style="background:#fef2f2;border:1px solid #fecaca;font-size:.8rem;"><i class="fa-solid fa-ban me-1" style="color:#ef4444;"></i><strong>\u0130ptal Nedeni:</strong> ' + esc(r.cancellationReason) + '</div>';
+        html += '</div></div>';
+        html += '</div>';
+
+        html += '<div class="form-card mb-3"><h6 class="fw-bold mb-3" style="font-size:.8125rem;"><i class="fa-solid fa-microchip me-2" style="color:var(--primary);"></i>Kullan\u0131lan Par\u00e7alar</h6>';
+        if (items.length > 0) {
+            html += '<div class="table-responsive"><table class="table table-sm" style="font-size:.8rem;margin:0;">';
+            html += '<thead><tr><th>Par\u00e7a</th><th class="text-center">Adet</th></tr></thead><tbody>';
+            items.forEach(function (it) {
+                html += '<tr><td>' + esc(it.partName) + '</td><td class="text-center">' + it.quantity + '</td></tr>';
+            });
+            html += '</tbody></table></div>';
+        } else {
+            html += '<div class="text-muted text-center py-2" style="font-size:.8rem;">Par\u00e7a kayd\u0131 yok.</div>';
+        }
+        html += '</div>';
+
+        if (canViewProfit) {
+        html += '<div class="form-card mb-0"><h6 class="fw-bold mb-3" style="font-size:.8125rem;"><i class="fa-solid fa-coins me-2" style="color:var(--primary);"></i>Fiyatland\u0131rma</h6>';
+        html += row('Tahmini Fiyat', r.estimatedPrice != null ? '\u20ba' + fmt(r.estimatedPrice) : '-');
+        html += row('Tamir \u00dccreti', '\u20ba' + fmt(r.repairPrice));
+        html += '<hr style="margin:.5rem 0;">';
+        html += '<div class="row fw-bold"><div class="col-7" style="font-size:.8rem;">Par\u00e7a Maliyeti</div><div class="col-5 text-end" style="font-size:.8rem;">\u20ba' + fmt(r.totalCost) + '</div></div>';
+        html += '<div class="row mt-1"><div class="col-7 text-success fw-semibold" style="font-size:.8rem;">Toplam K\u00e2r</div><div class="col-5 text-end text-success fw-bold" style="font-size:.8rem;">\u20ba' + fmt(r.totalProfit) + '</div></div>';
+        html += '</div>';
+        }
+
+        if (r.frontPhotoUrl || r.backPhotoUrl) {
+            html += '<div class="form-card mt-3"><h6 class="fw-bold mb-3" style="font-size:.8125rem;"><i class="fa-solid fa-camera me-2" style="color:var(--primary);"></i>Foto\u011fraflar</h6>';
+            html += '<div class="row">';
+            if (r.frontPhotoUrl) html += '<div class="col-6"><p class="text-muted small mb-1">\u00d6n</p><a href="' + esc(r.frontPhotoUrl) + '" target="_blank"><img src="' + esc(r.frontPhotoUrl) + '" class="img-thumbnail w-100" /></a></div>';
+            if (r.backPhotoUrl) html += '<div class="col-6"><p class="text-muted small mb-1">Arka</p><a href="' + esc(r.backPhotoUrl) + '" target="_blank"><img src="' + esc(r.backPhotoUrl) + '" class="img-thumbnail w-100" /></a></div>';
+            html += '</div></div>';
+        }
+
+        html += '</div>';
+
+        document.getElementById('modalBody').innerHTML = html;
+        new bootstrap.Modal(document.getElementById('repairDetailModal')).show();
+    }
+
+    function row(label, value) {
+        return '<div class="row mb-1"><div class="col-4 text-muted" style="font-size:.8rem;">' + label + '</div><div class="col-8" style="font-size:.8rem;">' + value + '</div></div>';
+    }
+
+    function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+    function fmt(n) { return (n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    function bindPhotoButtons() {
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.btn-photo.has-photo');
+            if (!btn) return;
+            var front = btn.dataset.front || '';
+            var back = btn.dataset.back || '';
+            var repairId = btn.dataset.repairId || '';
+            document.getElementById('photoModalRepairId').textContent = repairId ? ' #' + repairId : '';
+            var body = document.getElementById('photoModalBody');
+            var html = '';
+            if (front) {
+                html += '<div class="' + (back ? 'col-6' : 'col-12') + '">';
+                html += '<p class="text-muted fw-semibold mb-2" style="font-size:.8rem;"><i class="fa-solid fa-mobile-screen me-1"></i>\u00d6n Y\u00fcz</p>';
+                html += '<a href="' + esc(front) + '" target="_blank"><img src="' + esc(front) + '" class="photo-modal-img" /></a>';
+                html += '</div>';
+            }
+            if (back) {
+                html += '<div class="' + (front ? 'col-6' : 'col-12') + '">';
+                html += '<p class="text-muted fw-semibold mb-2" style="font-size:.8rem;"><i class="fa-solid fa-mobile-screen me-1"></i>Arka Y\u00fcz</p>';
+                html += '<a href="' + esc(back) + '" target="_blank"><img src="' + esc(back) + '" class="photo-modal-img" /></a>';
+                html += '</div>';
+            }
+            if (!front && !back) {
+                html = '<div class="col-12 text-center text-muted py-4"><i class="fa-solid fa-image fa-2x mb-2 d-block" style="opacity:.3;"></i>Foto\u011fraf bulunamad\u0131.</div>';
+            }
+            body.innerHTML = html;
+            new bootstrap.Modal(document.getElementById('photoModal')).show();
+        });
+    }
+
+    function bindDeleteConfirm() {
+        // Handled by global delete confirmation modal in app.js
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+
+// Countdown cells for repair list
+(function () {
+    function updateCountdowns() {
+        var cells = document.querySelectorAll('.countdown-cell');
+        var now = new Date();
+        cells.forEach(function (cell) {
+            var deadline = new Date(cell.dataset.deadline);
+            var diff = deadline - now;
+            if (diff <= 0) {
+                cell.innerHTML = '<span class="countdown-badge countdown-badge--expired"><i class="fa-solid fa-exclamation-triangle me-1"></i>S\u00fcresi Doldu</span>';
+                return;
+            }
+            var totalMin = Math.floor(diff / 60000);
+            var hours = Math.floor(totalMin / 60);
+            var mins = totalMin % 60;
+            var days = Math.floor(hours / 24);
+            var txt = '';
+            if (days > 0) txt = days + 'g ' + (hours % 24) + 's ' + mins + 'dk';
+            else if (hours > 0) txt = hours + 's ' + mins + 'dk';
+            else txt = mins + 'dk';
+            var cls = 'countdown-badge--ok';
+            if (totalMin <= 60) cls = 'countdown-badge--danger';
+            else if (totalMin <= 180) cls = 'countdown-badge--warn';
+            var icon = 'fa-truck';
+            cell.innerHTML = '<span class="countdown-badge ' + cls + '"><i class="fa-solid ' + icon + ' me-1"></i>' + txt + '</span>';
+        });
+    }
+    updateCountdowns();
+    setInterval(updateCountdowns, 60000);
+})();
+
+@if (!string.IsNullOrEmpty(newRepairTrackingNumber))
+{
+    // Modal now rendered outside of IF block at page end
+}
+</script>
+
+<!-- New Repair Print Modal (daima render, TempData consumed sorununu çözmek için) -->
+<div class="modal fade" id="newRepairPrintModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);overflow:hidden;">
+            <div class="modal-header" style="background:rgba(99,102,241,.04);border-bottom:1px solid rgba(99,102,241,.1);">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#4338ca;">
+                    <i class="fa-solid fa-barcode me-2"></i>Etiket Yazdır
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3 text-center">
+                    <span id="newRepairModalTrackingNo" style="font-size:.95rem;font-weight:700;font-family:monospace;color:#4338ca;"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size:.8125rem;">Yazıcı Formatı</label>
+                    <div class="d-flex flex-column gap-2">
+                        <button type="button" class="btn btn-sm" id="newRepairFmtXPrinter">
+                            <i class="fa-solid fa-tag me-1"></i>XPrinter 40x30 (USB)
+                        </button>
+                        <button type="button" class="btn btn-sm" id="newRepairFmtA4">
+                            <i class="fa-solid fa-file me-1"></i>A4 (PDF)
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size:.8125rem;">Kaç adet etiket basılacak?</label>
+                    <input type="number" id="newRepairQty" class="form-control" value="1" min="1" max="500" />
+                </div>
+                <div class="form-check form-switch pt-1 mb-2">
+                    <input class="form-check-input" type="checkbox" id="newRepairIncludeBarcode" checked>
+                    <label class="form-check-label small fw-semibold" for="newRepairIncludeBarcode">Çizgi barkod olsun (yalnızca XPrinter)</label>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid var(--border-light);">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i>İptal
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="newRepairPrintBtn">
+                    <i class="fa-solid fa-print me-1"></i>Yazdır
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Check TempData values and show modal if repair was just created
+var newRepTrackingNo = '@Html.Raw(newRepairTrackingNumber ?? "")';
+var newRepId = '@Html.Raw(newRepairId ?? "")';
+
+if (newRepTrackingNo && newRepId) {
+    document.addEventListener('DOMContentLoaded', function () {
+        // Populate modal with data
+        document.getElementById('newRepairModalTrackingNo').textContent = newRepTrackingNo;
+        
+        var modalEl = document.getElementById('newRepairPrintModal');
+        if (modalEl) {
+            var modal = new bootstrap.Modal(modalEl);
+            var format = localStorage.getItem('tp_label_format') || 'xprinter';
+            var btnX = document.getElementById('newRepairFmtXPrinter');
+            var btnA4 = document.getElementById('newRepairFmtA4');
+
+            function updateFmtBtns() {
+                btnX.className = 'btn btn-sm ' + (format === 'xprinter' ? 'btn-primary' : 'btn-outline-secondary');
+                btnA4.className = 'btn btn-sm ' + (format === 'a4' ? 'btn-primary' : 'btn-outline-secondary');
+            }
+            btnX.addEventListener('click', function () { format = 'xprinter'; localStorage.setItem('tp_label_format', format); updateFmtBtns(); });
+            btnA4.addEventListener('click', function () { format = 'a4'; localStorage.setItem('tp_label_format', format); updateFmtBtns(); });
+            updateFmtBtns();
+            modal.show();
+
+            document.getElementById('newRepairPrintBtn').addEventListener('click', function () {
+                var qty = parseInt(document.getElementById('newRepairQty').value) || 1;
+                var includeBarcode = document.getElementById('newRepairIncludeBarcode')?.checked || true;
+                var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+                if (format === 'xprinter') {
+                    // ✅ FIX: Acquire USB device permission BEFORE fetch (user gesture is still active)
+                    window.ensureUsbDevice()
+                    .then(function() {
+                        return fetch('@Url.Action("PrintRepairTSPL", "Barcode")', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
+                            body: 'id=' + newRepId + '&quantity=' + qty + '&includeBarcode=' + includeBarcode
+                        });
+                    })
+                    .then(function (r) { return r.ok ? r.json() : Promise.reject('Hata'); })
+                    .then(async function (data) {
+                        if (!data.success) { alert(data.message || 'Hata olustu.'); return; }
+                        try {
+                            await window.printToUsbDevice(data.commands);
+                            modal.hide();
+                        } catch (e) { alert(e.message); }
+                    })
+                    .catch(function (err) { alert(typeof err === 'string' ? err : (err.message || 'Etiket yazdirilamadi.')); });
+                } else {
+                    fetch('@Url.Action("GenerateRepairLabel", "Barcode")', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
+                        body: 'id=' + newRepId + '&quantity=' + qty + '&format=a4'
+                    })
+                    .then(function (r) { return r.ok ? r.blob() : Promise.reject('Hata'); })
+                    .then(function (blob) {
+                        var url = URL.createObjectURL(blob);
+                        var w = window.open(url, '_blank');
+                        if (w) { w.addEventListener('load', function () { w.focus(); w.print(); }); }
+                        else { var a = document.createElement('a'); a.href = url; a.download = 'tamir-' + newRepTrackingNo + '.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
+                        modal.hide();
+                    })
+                    .catch(function () { alert('PDF olusturulamadi.'); });
+                }
+            });
+        }
+    });
+}
+</script>
+}
+</script>
+}

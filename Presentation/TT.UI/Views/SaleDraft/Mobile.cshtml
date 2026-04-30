@@ -1,0 +1,712 @@
+@*
+    Mobile.cshtml - Satis Personeli mobil satis paneli
+*@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Sat\u0131\u015f";
+    ViewData["HideFooter"] = true;
+    ViewData["HideNavAndSidebar"] = true;
+}
+
+<style>
+    .sp-mobile-wrap {
+        display: flex; flex-direction: column;
+        min-height: calc(100dvh - 120px);
+        padding: 0; max-width: 480px; margin: 0 auto;
+    }
+    .sp-panel { display: none; flex-direction: column; flex: 1; }
+    .sp-panel.active { display: flex; }
+    .sp-home-panel { justify-content: center; align-items: center; gap: 20px; padding: 32px 24px; }
+    .sp-home-title { font-size: 1.35rem; font-weight: 800; color: #111827; text-align: center; margin-bottom: 8px; }
+    .sp-home-sub { font-size: .875rem; color: #6b7280; text-align: center; margin-bottom: 32px; }
+    .sp-big-btn {
+        width: 100%; border: none; border-radius: 18px; padding: 28px 24px; cursor: pointer;
+        font-family: inherit; display: flex; flex-direction: column; align-items: flex-start;
+        gap: 6px; transition: transform .12s, box-shadow .12s; text-align: left;
+    }
+    .sp-big-btn:active { transform: scale(.97); }
+    .sp-big-btn__icon {
+        width: 48px; height: 48px; border-radius: 14px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.4rem; margin-bottom: 4px;
+    }
+    .sp-big-btn__title { font-size: 1.125rem; font-weight: 800; }
+    .sp-big-btn__desc  { font-size: .8rem; opacity: .75; font-weight: 500; }
+    .sp-big-btn--price {
+        background: linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);
+        box-shadow: 0 4px 20px rgba(37,99,235,.12);
+        border: 1.5px solid rgba(37,99,235,.15); color: #1e40af;
+    }
+    .sp-big-btn--price .sp-big-btn__icon { background: rgba(37,99,235,.12); color: #2563eb; }
+    .sp-big-btn--sale {
+        background: linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);
+        box-shadow: 0 4px 20px rgba(22,163,74,.12);
+        border: 1.5px solid rgba(22,163,74,.15); color: #14532d;
+    }
+    .sp-big-btn--sale .sp-big-btn__icon { background: rgba(22,163,74,.12); color: #16a34a; }
+    .sp-big-btn--target {
+        background: linear-gradient(135deg,#faf5ff 0%,#ede9fe 100%);
+        box-shadow: 0 4px 20px rgba(124,58,237,.12);
+        border: 1.5px solid rgba(124,58,237,.15); color: #4c1d95;
+    }
+    .sp-big-btn--target .sp-big-btn__icon { background: rgba(124,58,237,.12); color: #7c3aed; }
+    .sp-target-panel { padding: 20px; flex: 1; overflow-y: auto; }
+    .sp-target-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 16px; padding: 0; overflow: hidden; margin-bottom: 14px; }
+    .sp-target-card__head {
+        padding: 12px 16px; background: #f9fafb; border-bottom: 1px solid #e5e7eb;
+        display: flex; align-items: center; gap: 8px;
+        font-size: .8rem; font-weight: 700; color: #374151;
+    }
+    .sp-target-metric { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #f3f4f6; }
+    .sp-target-metric:last-child { border-bottom: none; }
+    .sp-target-metric__label { font-size: .78rem; color: #6b7280; font-weight: 600; }
+    .sp-target-metric__vals { text-align: right; }
+    .sp-target-metric__actual { font-size: 1.05rem; font-weight: 800; color: #111827; }
+    .sp-target-metric__sub { font-size: .72rem; color: #9ca3af; margin-top: 1px; }
+    .sp-target-metric__diff-pos { color: #16a34a; font-size: .7rem; font-weight: 700; }
+    .sp-target-metric__diff-neg { color: #dc2626; font-size: .7rem; font-weight: 700; }
+    .sp-target-bar { height: 5px; background: #e5e7eb; border-radius: 3px; margin: 0 16px 14px; }
+    .sp-target-bar__fill { height: 100%; border-radius: 3px; transition: width .4s ease; }
+    .sp-camera-panel { padding: 20px 20px 0; }
+    .sp-panel-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .sp-back-btn {
+        width: 36px; height: 36px; border: 1.5px solid #e5e7eb; border-radius: 10px;
+        background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        color: #6b7280; font-size: 14px; flex-shrink: 0;
+    }
+    .sp-panel-title { font-size: 1.05rem; font-weight: 800; color: #111827; }
+    .sp-result-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 16px; padding: 20px; margin: 16px 20px; display: none; }
+    .sp-result-card.visible { display: block; }
+    .sp-result-type { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #6b7280; margin-bottom: 6px; }
+    .sp-result-name { font-size: 1.1rem; font-weight: 800; color: #111827; margin-bottom: 4px; }
+    .sp-result-cat  { font-size: .8rem; color: #9ca3af; margin-bottom: 14px; }
+    .sp-result-row  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .sp-result-label { font-size: .8rem; color: #6b7280; font-weight: 600; }
+    .sp-result-val   { font-size: 1rem; font-weight: 800; color: #111827; }
+    .sp-result-val--price { color: #2563eb; font-size: 1.4rem; }
+    .sp-result-val--stock-ok  { color: #16a34a; }
+    .sp-result-val--stock-low { color: #ea580c; }
+    .sp-result-not-found { text-align: center; padding: 32px 20px; color: #9ca3af; }
+    .sp-result-not-found i { font-size: 2.5rem; opacity: .25; display: block; margin-bottom: 10px; }
+    .sp-cart-panel { padding: 0 16px; flex: 1; overflow-y: auto; }
+    .sp-cart-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #fff; border: 1.5px solid #e5e7eb; border-radius: 12px; margin-bottom: 8px; }
+    .sp-cart-item__icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; background: rgba(37,99,235,.08); color: #2563eb; }
+    .sp-cart-item__body { flex: 1; min-width: 0; }
+    .sp-cart-item__name { font-size: .85rem; font-weight: 700; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sp-cart-item__meta { font-size: .75rem; color: #9ca3af; }
+    .sp-cart-item__price { font-size: .9rem; font-weight: 800; color: #111827; white-space: nowrap; flex-shrink: 0; }
+    .sp-cart-item__qty { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .sp-qty-btn { width: 26px; height: 26px; border-radius: 7px; border: 1.5px solid #e5e7eb; background: #fff; color: #6b7280; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: inherit; }
+    .sp-qty-btn:hover { border-color: #2563eb; color: #2563eb; }
+    .sp-qty-num { font-size: .85rem; font-weight: 700; min-width: 20px; text-align: center; }
+    .sp-cart-item__remove { color: #9ca3af; cursor: pointer; font-size: 16px; border: none; background: none; padding: 0; flex-shrink: 0; }
+    .sp-cart-item__remove:hover { color: #dc2626; }
+    .sp-cart-total { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .sp-cart-total__label { font-size: .875rem; font-weight: 700; color: #6b7280; }
+    .sp-cart-total__val   { font-size: 1.5rem; font-weight: 900; color: #111827; letter-spacing: -1px; }
+    .sp-action-btns { display: flex; gap: 10px; }
+    .sp-btn { flex: 1; padding: 14px; border-radius: 12px; border: none; font-size: .9rem; font-weight: 700; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all .12s; }
+    .sp-btn--scan  { background: #f1f5f9; color: #475569; border: 1.5px solid #e2e8f0; }
+    .sp-btn--scan:hover  { background: #e2e8f0; }
+    .sp-btn--send  { background: #16a34a; color: #fff; flex: 2; }
+    .sp-btn--send:hover  { background: #15803d; }
+    .sp-btn--send:disabled { opacity: .5; cursor: not-allowed; }
+    .sp-btn--add   { background: #2563eb; color: #fff; }
+    .sp-btn--add:hover   { background: #1d4ed8; }
+    .sp-btn--rescan { background: #f1f5f9; color: #2563eb; border: 1.5px solid #dbeafe; }
+    .sp-btn--rescan:hover { background: #eff6ff; }
+    .sp-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1200; display: flex; align-items: flex-end; transition: opacity .2s; }
+    .sp-modal-overlay.hidden { display: none; }
+    .sp-modal-sheet { width: 100%; max-width: 480px; margin: 0 auto; background: #fff; border-radius: 24px 24px 0 0; padding: 24px 24px 40px; }
+    .sp-modal-handle { width: 40px; height: 4px; background: #e5e7eb; border-radius: 2px; margin: 0 auto 20px; }
+    .sp-modal-title { font-size: 1.1rem; font-weight: 800; color: #111827; margin-bottom: 6px; }
+    .sp-modal-sub   { font-size: .8rem; color: #9ca3af; margin-bottom: 20px; }
+    .sp-modal-input { width: 100%; border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 14px 16px; font-size: 1rem; font-family: inherit; outline: none; color: #111827; background: #f9fafb; margin-bottom: 8px; }
+    .sp-modal-input:focus { border-color: #2563eb; background: #fff; }
+    .sp-modal-error { font-size: .78rem; color: #dc2626; margin-bottom: 14px; min-height: 18px; }
+    .sp-modal-summary { background: #f9fafb; border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; font-size: .8rem; color: #6b7280; }
+    .sp-modal-summary strong { color: #111827; }
+</style>
+
+@* Barkod tarayici - tek ornek, sayfanin en ustune monte edilir. *@
+<partial name="_BarcodeScanner" />
+
+<div class="sp-mobile-wrap">
+
+    <!-- PANEL: HOME -->
+    <div class="sp-panel sp-home-panel active" id="spPanelHome">
+        <div>
+            <p class="sp-home-title"><i class="fa-solid fa-mobile-screen-button me-2" style="color:#6366f1;"></i>Sat&#305;&#351; Paneli</p>
+            <p class="sp-home-sub">Yapmak istedi&#287;iniz i&#351;lemi se&#231;in</p>
+
+            <button type="button" class="sp-big-btn sp-big-btn--price" id="spBtnPrice">
+                <div class="sp-big-btn__icon"><i class="fa-solid fa-tag"></i></div>
+                <span class="sp-big-btn__title">Fiyat G&#246;r</span>
+                <span class="sp-big-btn__desc">Barkod okutarak &#252;r&#252;n fiyat&#305; ve stok bilgisi g&#246;r&#252;nt&#252;le</span>
+            </button>
+
+            <div style="height:14px;"></div>
+
+            <button type="button" class="sp-big-btn sp-big-btn--sale" id="spBtnSale">
+                <div class="sp-big-btn__icon"><i class="fa-solid fa-cart-plus"></i></div>
+                <span class="sp-big-btn__title">Sat&#305;&#351; Yap</span>
+                <span class="sp-big-btn__desc">Barkod okutarak sepete ekle, kasiyere g&#246;nder</span>
+            </button>
+
+            <div style="height:14px;"></div>
+
+            @if (ViewBag.HasStaffGoals == true)
+            {
+                <button type="button" class="sp-big-btn sp-big-btn--target" id="spBtnTarget">
+                    <div class="sp-big-btn__icon"><i class="fa-solid fa-bullseye"></i></div>
+                    <span class="sp-big-btn__title">Hedef Takip</span>
+                    <span class="sp-big-btn__desc">Bug&#252;nk&#252; sat&#305;&#351; hedefini ve ilerlemeni g&#246;r</span>
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- PANEL: FIYAT GOR -->
+    <div class="sp-panel sp-camera-panel" id="spPanelPrice">
+        <div class="sp-panel-header">
+            <button type="button" class="sp-back-btn" id="spPricePanelBack"><i class="fa-solid fa-arrow-left"></i></button>
+            <span class="sp-panel-title"><i class="fa-solid fa-tag me-2" style="color:#2563eb;"></i>Fiyat G&#246;r</span>
+        </div>
+        <div id="spScannerMountPrice"></div>
+        <div id="spPriceNotFound" class="sp-result-not-found" style="display:none;">
+            <i class="fa-solid fa-barcode-slash"></i>
+            Bu barkoda ait &#252;r&#252;n bulunamad&#305;
+        </div>
+        <div class="sp-result-card" id="spPriceResult">
+            <div class="sp-result-type" id="spPriceItemType"></div>
+            <div class="sp-result-name" id="spPriceItemName"></div>
+            <div class="sp-result-cat"  id="spPriceItemCat"></div>
+            <div class="sp-result-row">
+                <span class="sp-result-label">Fiyat</span>
+                <span class="sp-result-val sp-result-val--price" id="spPriceItemPrice">&#8378;0</span>
+            </div>
+            <div class="sp-result-row">
+                <span class="sp-result-label">Stok</span>
+                <span class="sp-result-val" id="spPriceItemStock"></span>
+            </div>
+            <div style="margin-top:14px;">
+                <button type="button" class="sp-btn sp-btn--rescan" id="spPriceRescan" style="width:100%;">
+                    <i class="fa-solid fa-rotate me-2"></i>Tekrar Tara
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANEL: SATIS YAP -->
+    <div class="sp-panel sp-camera-panel" id="spPanelSale" style="flex-direction:column;">
+        <div class="sp-panel-header">
+            <button type="button" class="sp-back-btn" id="spSalePanelBack"><i class="fa-solid fa-arrow-left"></i></button>
+            <span class="sp-panel-title"><i class="fa-solid fa-cart-plus me-2" style="color:#16a34a;"></i>Sat&#305;&#351; Yap</span>
+        </div>
+        <div id="spScannerMountSale"></div>
+        <div class="sp-result-card" id="spSaleScannedCard">
+            <div class="sp-result-type" id="spSaleItemType"></div>
+            <div class="sp-result-name" id="spSaleItemName"></div>
+            <div class="sp-result-cat"  id="spSaleItemCat"></div>
+            <div class="sp-result-row">
+                <span class="sp-result-label">Fiyat</span>
+                <span class="sp-result-val sp-result-val--price" id="spSaleItemPrice">&#8378;0</span>
+            </div>
+            <div class="sp-result-row">
+                <span class="sp-result-label">Stok</span>
+                <span class="sp-result-val" id="spSaleItemStock"></span>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:14px;">
+                <button type="button" class="sp-btn sp-btn--scan" id="spSaleScannedBack" style="flex:1;">
+                    <i class="fa-solid fa-arrow-left me-1"></i>Geri
+                </button>
+                <button type="button" class="sp-btn sp-btn--add" id="spSaleAddToCart" style="flex:2;">
+                    <i class="fa-solid fa-cart-plus me-2"></i>Sepete Ekle
+                </button>
+            </div>
+        </div>
+        <div class="sp-cart-panel" id="spCartPanel" style="display:none;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 4px 8px;">
+                <span style="font-size:.8rem;font-weight:700;color:#6b7280;">
+                    <i class="fa-solid fa-cart-shopping me-1"></i>Sepet
+                    (<span id="spCartCount">0</span>)
+                </span>
+                <button type="button" id="spScanMoreBtn" style="font-size:.75rem;font-weight:600;color:#2563eb;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.2);border-radius:8px;padding:4px 10px;cursor:pointer;font-family:inherit;">
+                    <i class="fa-solid fa-plus me-1"></i>Ekle
+                </button>
+            </div>
+            <div id="spCartList"></div>
+        </div>
+        <div id="spCartEmpty" style="flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;color:#9ca3af;">
+            <i class="fa-solid fa-cart-shopping fa-2x mb-3" style="opacity:.2;"></i>
+            <span style="font-size:.85rem;">Sepet bo&#351; &#8212; barkod okutun</span>
+        </div>
+    </div>
+
+    <!-- PANEL: HEDEF TAKIP -->
+    <div class="sp-panel" id="spPanelTarget" style="flex-direction:column;">
+        <div class="sp-panel-header" style="padding:20px 20px 0;">
+            <button type="button" class="sp-back-btn" id="spTargetPanelBack"><i class="fa-solid fa-arrow-left"></i></button>
+            <span class="sp-panel-title"><i class="fa-solid fa-bullseye me-2" style="color:#7c3aed;"></i>Hedef Takip</span>
+        </div>
+        <div id="spTargetLoading" class="sp-target-panel" style="display:flex;align-items:center;justify-content:center;flex:1;">
+            <div style="text-align:center;color:#9ca3af;">
+                <i class="fa-solid fa-spinner fa-spin fa-2x mb-3" style="opacity:.4;display:block;"></i>
+                <span style="font-size:.85rem;">Y&#252;kleniyor...</span>
+            </div>
+        </div>
+        <div id="spTargetNone" class="sp-target-panel" style="display:none;align-items:center;justify-content:center;flex:1;">
+            <div style="text-align:center;color:#9ca3af;padding:32px 20px;">
+                <i class="fa-solid fa-circle-xmark fa-2x mb-3" style="opacity:.25;display:block;"></i>
+                <span style="font-size:.875rem;font-weight:600;color:#6b7280;">Bug&#252;n i&#231;in hedef tan&#305;mlanmam&#305;&#351;</span>
+                <p style="font-size:.78rem;margin-top:8px;">Y&#246;neticiniz size hedef atamad&#305;&#287;&#305;nda bu ekran g&#246;r&#252;n&#252;r.</p>
+            </div>
+        </div>
+        <div id="spTargetCards" class="sp-target-panel" style="display:none;">
+            <p style="font-size:.72rem;color:#9ca3af;font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">
+                Bug&#252;n &#8212; <span id="spTargetDateLabel"></span>
+            </p>
+            <!-- Gelir Hedefi -->
+            <div class="sp-target-card">
+                <div class="sp-target-card__head"><i class="fa-solid fa-turkish-lira-sign" style="color:#2563eb;"></i> Gelir Hedefi</div>
+                <div class="sp-target-metric">
+                    <span class="sp-target-metric__label">Ger&#231;ekle&#351;en</span>
+                    <div class="sp-target-metric__vals">
+                        <div class="sp-target-metric__actual" id="spTgtRevActual">&#8378;0</div>
+                        <div class="sp-target-metric__sub" id="spTgtRevSub"></div>
+                    </div>
+                </div>
+                <div class="sp-target-bar"><div class="sp-target-bar__fill" id="spTgtRevBar" style="width:0%;background:#2563eb;"></div></div>
+                <div class="sp-target-metric">
+                    <span class="sp-target-metric__label">Hedef</span>
+                    <div class="sp-target-metric__vals">
+                        <div class="sp-target-metric__actual" id="spTgtRevTarget" style="font-size:.9rem;color:#6b7280;font-weight:700;"></div>
+                        <div class="sp-target-metric__sub" id="spTgtRevDiff"></div>
+                    </div>
+                </div>
+            </div>
+            <!-- Cihaz Hedefi -->
+            <div class="sp-target-card">
+                <div class="sp-target-card__head"><i class="fa-solid fa-mobile-screen-button" style="color:#0891b2;"></i> Cihaz Sat&#305;&#351; Hedefi</div>
+                <div class="sp-target-metric">
+                    <span class="sp-target-metric__label">Ger&#231;ekle&#351;en</span>
+                    <div class="sp-target-metric__vals">
+                        <div class="sp-target-metric__actual" id="spTgtDevActual">0</div>
+                        <div class="sp-target-metric__sub" id="spTgtDevSub"></div>
+                    </div>
+                </div>
+                <div class="sp-target-bar"><div class="sp-target-bar__fill" id="spTgtDevBar" style="width:0%;background:#0891b2;"></div></div>
+                <div class="sp-target-metric">
+                    <span class="sp-target-metric__label">Hedef</span>
+                    <div class="sp-target-metric__vals">
+                        <div class="sp-target-metric__actual" id="spTgtDevTarget" style="font-size:.9rem;color:#6b7280;font-weight:700;"></div>
+                        <div class="sp-target-metric__sub" id="spTgtDevDiff"></div>
+                    </div>
+                </div>
+            </div>
+            <!-- Aksesuar Hedefi -->
+            <div class="sp-target-card">
+                <div class="sp-target-card__head"><i class="fa-solid fa-headphones" style="color:#7c3aed;"></i> Aksesuar Sat&#305;&#351; Hedefi</div>
+                <div class="sp-target-metric">
+                    <span class="sp-target-metric__label">Ger&#231;ekle&#351;en</span>
+                    <div class="sp-target-metric__vals">
+                        <div class="sp-target-metric__actual" id="spTgtAccActual">0</div>
+                        <div class="sp-target-metric__sub" id="spTgtAccSub"></div>
+                    </div>
+                </div>
+                <div class="sp-target-bar"><div class="sp-target-bar__fill" id="spTgtAccBar" style="width:0%;background:#7c3aed;"></div></div>
+                <div class="sp-target-metric">
+                    <span class="sp-target-metric__label">Hedef</span>
+                    <div class="sp-target-metric__vals">
+                        <div class="sp-target-metric__actual" id="spTgtAccTarget" style="font-size:.9rem;color:#6b7280;font-weight:700;"></div>
+                        <div class="sp-target-metric__sub" id="spTgtAccDiff"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /sp-mobile-wrap -->
+
+<!-- Kasaya Gonder Modal -->
+<div class="sp-modal-overlay hidden" id="spSendModal">
+    <div class="sp-modal-sheet">
+        <div class="sp-modal-handle"></div>
+        <div class="sp-modal-title"><i class="fa-solid fa-paper-plane me-2" style="color:#16a34a;"></i>Kasaya G&#246;nder</div>
+        <div class="sp-modal-sub">M&#252;&#351;teri ad&#305;n&#305; girin, sat&#305;&#351; kasiyere iletilecek.</div>
+        <input type="text" id="spCustomerNameInput" class="sp-modal-input" placeholder="M&#252;&#351;teri ad&#305; soyad&#305; *" maxlength="200" autocomplete="off" />
+        <div class="sp-modal-error" id="spCustomerNameError"></div>
+        <div class="sp-modal-summary" id="spModalSummary"></div>
+        <div style="display:flex;gap:10px;">
+            <button type="button" class="sp-btn sp-btn--scan" id="spSendModalCancel" style="flex:1;border-radius:12px;">&#304;ptal</button>
+            <button type="button" class="sp-btn sp-btn--send" id="spSendModalConfirm" style="flex:2;border-radius:12px;">
+                <i class="fa-solid fa-paper-plane me-2"></i>G&#246;nder
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Doğrudan Satış Modal -->
+<div class="sp-modal-overlay hidden" id="spDirectSaleModal">
+    <div class="sp-modal-sheet">
+        <div class="sp-modal-handle"></div>
+        <div class="sp-modal-title"><i class="fa-solid fa-check-double me-2" style="color:#2563eb;"></i>Doğrudan Satış</div>
+        <div class="sp-modal-sub">Müşteri adını girin (İsteğe bağlı). Satış anında tamamlanacaktır.</div>
+        <input type="text" id="spDirectCustomerNameInput" class="sp-modal-input" placeholder="Müşteri adı soyadı (İsteğe bağlı)" maxlength="200" autocomplete="off" />
+        <div class="sp-modal-error" id="spDirectCustomerNameError"></div>
+        <div class="sp-modal-summary" id="spDirectModalSummary"></div>
+        <div style="display:flex;gap:10px;">
+            <button type="button" class="sp-btn sp-btn--scan" id="spDirectSaleModalCancel" style="flex:1;border-radius:12px;">İptal</button>
+            <button type="button" class="sp-btn sp-btn--add" id="spDirectSaleModalConfirm" style="flex:2;border-radius:12px;">
+                <i class="fa-solid fa-check-double me-2"></i>Tamamla
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Sabit alt bar -->
+<div id="spSaleCartBar" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:100;max-width:480px;margin:0 auto;background:#fff;border-top:1.5px solid #e5e7eb;padding:12px 20px 20px;">
+    <div class="sp-cart-total">
+        <span class="sp-cart-total__label">Toplam</span>
+        <span class="sp-cart-total__val" id="spCartTotal">&#8378;0,00</span>
+    </div>
+    <div class="sp-action-btns">
+        <button type="button" class="sp-btn sp-btn--scan" id="spScanMoreBtnBar">
+            <i class="fa-solid fa-barcode me-1"></i>Tara
+        </button>
+        <button type="button" class="sp-btn sp-btn--send" id="spSendToKasaBtn" disabled>
+            <i class="fa-solid fa-paper-plane me-2"></i>Kasaya G&#246;nder
+        </button>
+        @if (ViewBag.CanDirectSale == true)
+        {
+            <button type="button" class="sp-btn sp-btn--add" id="spDirectSaleBtn" disabled>
+                <i class="fa-solid fa-check-double me-1"></i>Tamamla
+            </button>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    'use strict';
+
+    var scanMode = '';
+    var pendingProduct = null;
+    var cart = [];
+    var antiForgeryToken = document.querySelector('meta[name="RequestVerificationToken"]')?.content ?? '';
+
+    function fmtPrice(n) {
+        return '\u20ba' + Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    var _scannerEl = document.getElementById('barcodeScannerContainer');
+    function mountScannerTo(mountId) {
+        var mount = document.getElementById(mountId);
+        if (mount && _scannerEl && _scannerEl.parentElement !== mount) {
+            mount.appendChild(_scannerEl);
+        }
+    }
+
+    function showPanel(id) {
+        document.querySelectorAll('.sp-panel').forEach(function (p) { p.classList.remove('active'); });
+        var target = document.getElementById(id);
+        if (target) target.classList.add('active');
+        if (id === 'spPanelPrice') mountScannerTo('spScannerMountPrice');
+        else if (id === 'spPanelSale') mountScannerTo('spScannerMountSale');
+    }
+
+    document.addEventListener('barcodeScanned', function (e) {
+        var code = e.detail;
+        if (!code) return;
+        window.barkodScanner.stop();
+        lookupBarcode(code);
+    });
+
+    function lookupBarcode(barcode) {
+        fetch('@Url.Action("LookupBarcode", "SaleDraft")?barcode=' + encodeURIComponent(barcode))
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (scanMode === 'price') showPriceResult(data);
+                else if (scanMode === 'sale') showSaleScanned(data);
+            })
+            .catch(function () { if (scanMode === 'price') showPriceNotFound(); });
+    }
+
+    // FIYAT GOR
+    document.getElementById('spBtnPrice').addEventListener('click', function () {
+        scanMode = 'price';
+        document.getElementById('spPriceResult').classList.remove('visible');
+        document.getElementById('spPriceNotFound').style.display = 'none';
+        showPanel('spPanelPrice');
+        window.barkodScanner.start();
+    });
+    document.getElementById('spPricePanelBack').addEventListener('click', function () {
+        window.barkodScanner.stop(); showPanel('spPanelHome');
+    });
+    document.getElementById('spPriceRescan').addEventListener('click', function () {
+        document.getElementById('spPriceResult').classList.remove('visible');
+        document.getElementById('spPriceNotFound').style.display = 'none';
+        window.barkodScanner.start();
+    });
+
+    function showPriceResult(data) {
+        document.getElementById('spPriceNotFound').style.display = 'none';
+        if (!data.found) { showPriceNotFound(); return; }
+        document.getElementById('spPriceItemType').textContent = data.itemType === 'Device' ? 'Cihaz' : 'Aksesuar';
+        document.getElementById('spPriceItemName').textContent = data.itemName;
+        document.getElementById('spPriceItemCat').textContent  = data.category ?? '';
+        document.getElementById('spPriceItemPrice').textContent = fmtPrice(data.salePrice);
+        var stockEl = document.getElementById('spPriceItemStock');
+        if (data.itemType === 'Device') {
+            stockEl.textContent = data.stockQuantity > 0 ? 'Stokta' : 'Stokta yok';
+            stockEl.className = 'sp-result-val ' + (data.stockQuantity > 0 ? 'sp-result-val--stock-ok' : 'sp-result-val--stock-low');
+        } else {
+            stockEl.textContent = data.stockQuantity + ' adet';
+            stockEl.className = 'sp-result-val ' + (data.stockQuantity > 5 ? 'sp-result-val--stock-ok' : 'sp-result-val--stock-low');
+        }
+        document.getElementById('spPriceResult').classList.add('visible');
+    }
+    function showPriceNotFound() {
+        document.getElementById('spPriceResult').classList.remove('visible');
+        document.getElementById('spPriceNotFound').style.display = 'block';
+    }
+
+    // SATIS YAP
+    document.getElementById('spBtnSale').addEventListener('click', function () {
+        scanMode = 'sale';
+        document.getElementById('spSaleScannedCard').style.display = 'none';
+        showPanel('spPanelSale');
+        renderCart();
+        if (cart.length === 0) window.barkodScanner.start();
+    });
+    document.getElementById('spSalePanelBack').addEventListener('click', function () {
+        window.barkodScanner.stop();
+        showPanel('spPanelHome');
+        document.getElementById('spSaleCartBar').style.display = 'none';
+    });
+    ['spScanMoreBtn', 'spScanMoreBtnBar'].forEach(function (id) {
+        var btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', function () {
+            document.getElementById('spSaleScannedCard').style.display = 'none';
+            window.barkodScanner.start();
+        });
+    });
+
+    function showSaleScanned(data) {
+        if (!data.found) {
+            Swal.fire({ icon: 'warning', title: 'Bulunamad\u0131', text: 'Bu barkoda ait \u00fcr\u00fcn stokta bulunamad\u0131.', timer: 2200, showConfirmButton: false });
+            setTimeout(function () { window.barkodScanner.start(); }, 2300);
+            return;
+        }
+        pendingProduct = data;
+        document.getElementById('spSaleItemType').textContent  = data.itemType === 'Device' ? 'Cihaz' : 'Aksesuar';
+        document.getElementById('spSaleItemName').textContent  = data.itemName;
+        document.getElementById('spSaleItemCat').textContent   = data.category ?? '';
+        document.getElementById('spSaleItemPrice').textContent = fmtPrice(data.salePrice);
+        var stockEl = document.getElementById('spSaleItemStock');
+        if (data.itemType === 'Device') {
+            stockEl.textContent = 'Stokta'; stockEl.className = 'sp-result-val sp-result-val--stock-ok';
+        } else {
+            stockEl.textContent = data.stockQuantity + ' adet';
+            stockEl.className = 'sp-result-val ' + (data.stockQuantity > 5 ? 'sp-result-val--stock-ok' : 'sp-result-val--stock-low');
+        }
+        document.getElementById('spSaleScannedCard').style.display = 'block';
+    }
+
+    document.getElementById('spSaleScannedBack').addEventListener('click', function () {
+        document.getElementById('spSaleScannedCard').style.display = 'none';
+        pendingProduct = null; window.barkodScanner.start();
+    });
+    document.getElementById('spSaleAddToCart').addEventListener('click', function () {
+        if (!pendingProduct) return;
+        if (pendingProduct.itemType === 'Device') {
+            var exists = cart.find(function (c) { return c.itemId === pendingProduct.itemId && c.itemType === 'Device'; });
+            if (exists) {
+                Swal.fire({ icon: 'info', title: 'Zaten sepette', text: 'Bu cihaz zaten sepete eklendi.', timer: 1600, showConfirmButton: false });
+                return;
+            }
+        }
+        var existing = cart.find(function (c) { return c.itemId === pendingProduct.itemId && c.itemType === pendingProduct.itemType; });
+        if (existing) {
+            if (existing.quantity >= pendingProduct.stockQuantity) {
+                Swal.fire({ icon: 'warning', title: 'Stok yetersiz', text: 'Mevcut stoktan fazla ekleyemezsiniz.', timer: 1800, showConfirmButton: false });
+                return;
+            }
+            existing.quantity++;
+        } else {
+            cart.push({ itemType: pendingProduct.itemType, itemId: pendingProduct.itemId, itemName: pendingProduct.itemName, category: pendingProduct.category, salePrice: pendingProduct.salePrice, maxQty: pendingProduct.stockQuantity, quantity: 1 });
+        }
+        pendingProduct = null;
+        document.getElementById('spSaleScannedCard').style.display = 'none';
+        renderCart(); window.barkodScanner.start();
+    });
+
+    function renderCart() {
+        var listEl  = document.getElementById('spCartList');
+        var panelEl = document.getElementById('spCartPanel');
+        var emptyEl = document.getElementById('spCartEmpty');
+        var barEl   = document.getElementById('spSaleCartBar');
+        var countEl = document.getElementById('spCartCount');
+        var totalEl = document.getElementById('spCartTotal');
+        var sendBtn = document.getElementById('spSendToKasaBtn');
+        if (cart.length === 0) {
+            panelEl.style.display = 'none'; emptyEl.style.display = 'flex'; barEl.style.display = 'none'; return;
+        }
+        panelEl.style.display = 'block'; emptyEl.style.display = 'none'; barEl.style.display = 'block';
+        var total = 0; var html = '';
+        cart.forEach(function (item, idx) {
+            var lineTotal = item.salePrice * item.quantity; total += lineTotal;
+            var icon = item.itemType === 'Device' ? '<i class="fa-solid fa-mobile-screen-button"></i>' : '<i class="fa-solid fa-headphones"></i>';
+            html += '<div class="sp-cart-item">'
+                + '<div class="sp-cart-item__icon">' + icon + '</div>'
+                + '<div class="sp-cart-item__body"><div class="sp-cart-item__name">' + escHtml(item.itemName) + '</div>'
+                + '<div class="sp-cart-item__meta">' + escHtml(item.category ?? '') + ' \u00b7 ' + fmtPrice(item.salePrice) + '</div></div>'
+                + (item.itemType === 'Accessory' ? '<div class="sp-cart-item__qty"><button class="sp-qty-btn" data-idx="' + idx + '" data-delta="-1">\u2212</button><span class="sp-qty-num">' + item.quantity + '</span><button class="sp-qty-btn" data-idx="' + idx + '" data-delta="1">+</button></div>' : '')
+                + '<span class="sp-cart-item__price">' + fmtPrice(lineTotal) + '</span>'
+                + '<button type="button" class="sp-cart-item__remove" data-remove="' + idx + '"><i class="fa-solid fa-xmark"></i></button></div>';
+        });
+        listEl.innerHTML = html;
+        countEl.textContent = cart.length; totalEl.textContent = fmtPrice(total); 
+        sendBtn.disabled = cart.length === 0;
+        var directBtn = document.getElementById('spDirectSaleBtn');
+        if (directBtn) directBtn.disabled = cart.length === 0;
+        listEl.querySelectorAll('.sp-qty-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var idx = parseInt(btn.getAttribute('data-idx')); var delta = parseInt(btn.getAttribute('data-delta')); var item = cart[idx];
+                if (!item) return; item.quantity = Math.max(1, Math.min(item.maxQty, item.quantity + delta)); renderCart();
+            });
+        });
+        listEl.querySelectorAll('[data-remove]').forEach(function (btn) {
+            btn.addEventListener('click', function () { cart.splice(parseInt(btn.getAttribute('data-remove')), 1); renderCart(); });
+        });
+    }
+
+    // KASAYA GONDER
+    document.getElementById('spSendToKasaBtn').addEventListener('click', function () {
+        if (cart.length === 0) return;
+        var total = cart.reduce(function (s, i) { return s + i.salePrice * i.quantity; }, 0);
+        document.getElementById('spModalSummary').innerHTML = '<strong>' + cart.length + '</strong> kalem \u00b7 Toplam: <strong>' + fmtPrice(total) + '</strong>';
+        document.getElementById('spCustomerNameInput').value = '';
+        document.getElementById('spCustomerNameError').textContent = '';
+        document.getElementById('spSendModal').classList.remove('hidden');
+    });
+    document.getElementById('spSendModalCancel').addEventListener('click', function () {
+        document.getElementById('spSendModal').classList.add('hidden');
+    });
+    document.getElementById('spSendModalConfirm').addEventListener('click', function () {
+        var name = document.getElementById('spCustomerNameInput').value.trim();
+        var errEl = document.getElementById('spCustomerNameError');
+        if (!name) { errEl.textContent = 'M\u00fc\u015fteri ad\u0131 zorunludur.'; document.getElementById('spCustomerNameInput').focus(); return; }
+        errEl.textContent = '';
+        var payload = { customerName: name, items: cart.map(function (i) { return { itemType: i.itemType, itemId: i.itemId, itemName: i.itemName, quantity: i.quantity, salePrice: i.salePrice }; }) };
+        var btn = document.getElementById('spSendModalConfirm');
+        btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>G\u00f6nderiliyor...';
+        fetch('@Url.Action("Create", "SaleDraft")', { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': antiForgeryToken }, body: JSON.stringify(payload) })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data.success) {
+                document.getElementById('spSendModal').classList.add('hidden');
+                cart = []; renderCart(); window.barkodScanner.stop(); showPanel('spPanelHome');
+                document.getElementById('spSaleCartBar').style.display = 'none';
+                Swal.fire({ icon: 'success', title: 'G\u00f6nderildi!', text: 'Sepet kasiyere iletildi.', timer: 2000, showConfirmButton: false });
+            } else { Swal.fire({ icon: 'error', title: 'Hata', text: data.message }); }
+        })
+        .catch(function () { Swal.fire({ icon: 'error', title: 'Ba\u011flant\u0131 hatas\u0131', text: 'L\u00fctfen tekrar deneyin.' }); })
+        .finally(function () { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane me-2"></i>G\u00f6nder'; });
+    });
+
+    // DOGRUDAN SATIS
+    var spDirectSaleBtn = document.getElementById('spDirectSaleBtn');
+    if (spDirectSaleBtn) {
+        spDirectSaleBtn.addEventListener('click', function () {
+            if (cart.length === 0) return;
+            var total = cart.reduce(function (s, i) { return s + i.salePrice * i.quantity; }, 0);
+            document.getElementById('spDirectModalSummary').innerHTML = '<strong>' + cart.length + '</strong> kalem &middot; Toplam: <strong>' + fmtPrice(total) + '</strong>';
+            document.getElementById('spDirectCustomerNameInput').value = '';
+            document.getElementById('spDirectCustomerNameError').textContent = '';
+            document.getElementById('spDirectSaleModal').classList.remove('hidden');
+        });
+        document.getElementById('spDirectSaleModalCancel').addEventListener('click', function () {
+            document.getElementById('spDirectSaleModal').classList.add('hidden');
+        });
+        document.getElementById('spDirectSaleModalConfirm').addEventListener('click', function () {
+            var name = document.getElementById('spDirectCustomerNameInput').value.trim();
+            var payload = {
+                customerName: name || null, 
+                paymentType: 'Nakit',
+                vatPercent: 0,
+                commissionPercent: 0,
+                devices: cart.filter(function(i) { return i.itemType === 'Device'; }).map(function(i) { return { deviceId: i.itemId, salePrice: i.salePrice }; }),
+                accessories: cart.filter(function(i) { return i.itemType === 'Accessory'; }).map(function(i) { return { accessoryId: i.itemId, quantity: i.quantity, salePrice: i.salePrice, isGift: false }; })
+            };
+            var btn = document.getElementById('spDirectSaleModalConfirm');
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>İşleniyor...';
+            fetch('@Url.Action("DirectSale", "SaleDraft")', { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': antiForgeryToken }, 
+                body: JSON.stringify(payload) 
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.success) {
+                    document.getElementById('spDirectSaleModal').classList.add('hidden');
+                    cart = []; renderCart(); window.barkodScanner.stop(); showPanel('spPanelHome');
+                    document.getElementById('spSaleCartBar').style.display = 'none';
+                    Swal.fire({ icon: 'success', title: 'Tamamlandı!', text: 'Satış başarıyla gerçekleştirildi.', timer: 2000, showConfirmButton: false });
+                } else { Swal.fire({ icon: 'error', title: 'Hata', text: data.message }); }
+            })
+            .catch(function () { Swal.fire({ icon: 'error', title: 'Bağlantı hatası', text: 'Lütfen tekrar deneyin.' }); })
+            .finally(function () { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check-double me-2"></i>Tamamla'; });
+        });
+    }
+
+    // HEDEF TAKIP
+    document.getElementById('spBtnTarget').addEventListener('click', function () {
+        showPanel('spPanelTarget'); loadTargetProgress();
+    });
+    document.getElementById('spTargetPanelBack').addEventListener('click', function () { showPanel('spPanelHome'); });
+
+    function loadTargetProgress() {
+        document.getElementById('spTargetLoading').style.display = 'flex';
+        document.getElementById('spTargetNone').style.display    = 'none';
+        document.getElementById('spTargetCards').style.display   = 'none';
+        fetch('@Url.Action("TargetProgress", "SaleDraft")')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                document.getElementById('spTargetLoading').style.display = 'none';
+                if (!data.success || !data.hasTarget) { document.getElementById('spTargetNone').style.display = 'flex'; return; }
+                var today = new Date();
+                document.getElementById('spTargetDateLabel').textContent = today.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+                function fillMetric(actual, target, barId, actualId, subId, targetId, diffId, isMoney) {
+                    var pct = target > 0 ? Math.min(Math.round(actual / target * 100), 100) : (actual > 0 ? 100 : 0);
+                    var color = pct >= 100 ? '#16a34a' : (pct >= 50 ? '#ea580c' : '#dc2626');
+                    var fmt = isMoney ? fmtPrice : function(n){ return n + ' adet'; };
+                    document.getElementById(actualId).textContent = fmt(actual);
+                    document.getElementById(actualId).style.color = color;
+                    document.getElementById(subId).textContent = '%' + pct + ' tamamland\u0131';
+                    document.getElementById(targetId).textContent = 'Hedef: ' + fmt(target);
+                    document.getElementById(barId).style.width = pct + '%';
+                    document.getElementById(barId).style.background = color;
+                    var diff = actual - target;
+                    var diffEl = document.getElementById(diffId);
+                    if (diff >= 0) { diffEl.textContent = '+' + fmt(diff) + ' \u2b06'; diffEl.className = 'sp-target-metric__diff-pos'; }
+                    else { diffEl.textContent = fmt(diff) + ' \u2b07'; diffEl.className = 'sp-target-metric__diff-neg'; }
+                }
+                fillMetric(data.revenue.actual, data.revenue.target, 'spTgtRevBar', 'spTgtRevActual', 'spTgtRevSub', 'spTgtRevTarget', 'spTgtRevDiff', true);
+                fillMetric(data.device.actual,  data.device.target,  'spTgtDevBar', 'spTgtDevActual', 'spTgtDevSub', 'spTgtDevTarget', 'spTgtDevDiff', false);
+                fillMetric(data.accessory.actual,data.accessory.target,'spTgtAccBar','spTgtAccActual','spTgtAccSub','spTgtAccTarget','spTgtAccDiff', false);
+                document.getElementById('spTargetCards').style.display = 'block';
+            })
+            .catch(function () {
+                document.getElementById('spTargetLoading').style.display = 'none';
+                document.getElementById('spTargetNone').style.display    = 'flex';
+            });
+    }
+
+    function escHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+})();
+</script>
+}

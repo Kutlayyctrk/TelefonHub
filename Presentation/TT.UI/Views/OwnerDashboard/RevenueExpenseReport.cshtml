@@ -1,0 +1,141 @@
+﻿@model TT.Application.Services.OwnerRevenueExpenseReportDto
+@using TT.Domain.Utilities
+@{
+    Layout = "_OwnerLayout";
+    ViewData["Title"] = "Genel Gelir Gider Raporu";
+    ViewData["Breadcrumb"] = "Genel Gelir Gider Raporu";
+    ViewData["ActiveMenu"] = "RevenueExpenseReport";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-money-bill-trend-up me-2" style="color:var(--primary);"></i>Genel Gelir Gider Raporu</h1>
+</div>
+
+<!-- Date Range Filter -->
+<div class="card border-0 mb-4" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3 col-6">
+                <label class="form-label" style="font-size:.8rem;font-weight:600;color:var(--text-muted);">Ba&#351;lang&#305;&#231; Tarihi</label>
+                <input type="date" name="startDate" class="form-control" value="@Model.StartDate.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-3 col-6">
+                <label class="form-label" style="font-size:.8rem;font-weight:600;color:var(--text-muted);">Biti&#351; Tarihi</label>
+                <input type="date" name="endDate" class="form-control" value="@Model.EndDate.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-2 col-6">
+                <button type="submit" class="btn w-100" style="background:var(--primary);color:#fff;border:none;border-radius:10px;font-weight:600;font-size:.85rem;">
+                    <i class="fa-solid fa-filter me-1"></i>Filtrele
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4 col-6">
+        <div class="card border-0 h-100" style="background:linear-gradient(135deg,#10b981 0%,#34d399 100%);border-radius:16px;">
+            <div class="card-body text-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div style="font-size:.75rem;opacity:.8;font-weight:500;">Toplam Gelir</div>
+                        <div style="font-size:1.75rem;font-weight:800;line-height:1.2;">&#8378;@Model.TotalRevenue.ToString("N0")</div>
+                    </div>
+                    <div style="width:48px;height:48px;background:rgba(255,255,255,.15);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+                        <i class="fa-solid fa-arrow-trend-up" style="font-size:1.25rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-6">
+        <div class="card border-0 h-100" style="background:linear-gradient(135deg,#6366f1 0%,#818cf8 100%);border-radius:16px;">
+            <div class="card-body text-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div style="font-size:.75rem;opacity:.8;font-weight:500;">Net K&#226;r</div>
+                        <div style="font-size:1.75rem;font-weight:800;line-height:1.2;">&#8378;@Model.TotalNetProfit.ToString("N0")</div>
+                    </div>
+                    <div style="width:48px;height:48px;background:rgba(255,255,255,.15);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+                        <i class="fa-solid fa-coins" style="font-size:1.25rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-6">
+        <div class="card border-0 h-100" style="background:linear-gradient(135deg,#f59e0b 0%,#fbbf24 100%);border-radius:16px;">
+            <div class="card-body text-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div style="font-size:.75rem;opacity:.8;font-weight:500;">K&#226;r Marj&#305;</div>
+                        <div style="font-size:1.75rem;font-weight:800;line-height:1.2;">%@Model.TotalProfitMargin.ToString("N1")</div>
+                    </div>
+                    <div style="width:48px;height:48px;background:rgba(255,255,255,.15);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+                        <i class="fa-solid fa-percent" style="font-size:1.25rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Branch Detail Table -->
+<div class="card border-0" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+        <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+            <i class="fa-solid fa-table-cells-large me-2" style="color:var(--primary);"></i>&#350;ube Bazl&#305; Detay
+        </h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.85rem;">
+                <thead>
+                    <tr style="background:var(--bg-secondary);">
+                        <th style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">&#350;ube</th>
+                        <th class="text-end" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Gelir</th>
+                        <th class="text-end" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Net K&#226;r</th>
+                        <th class="text-end" style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">K&#226;r Marj&#305;</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Branches)
+                    {
+                        <tr>
+                            <td style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                <span style="font-weight:600;color:var(--text-primary);">@b.CompanyName</span>
+                            </td>
+                            <td class="text-end" style="padding:.75rem;border-color:var(--border);vertical-align:middle;font-weight:600;color:#10b981;">
+                                &#8378;@b.Revenue.ToString("N0")
+                            </td>
+                            <td class="text-end" style="padding:.75rem;border-color:var(--border);vertical-align:middle;font-weight:600;color:var(--text-primary);">
+                                &#8378;@b.NetProfit.ToString("N0")
+                            </td>
+                            <td class="text-end" style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                @{
+                                    string marginColor = b.ProfitMargin >= 0 ? "#10b981" : "#ef4444";
+                                }
+                                <span class="badge" style="background:rgba(99,102,241,.12);color:@marginColor;font-size:.8rem;padding:.35em .7em;border-radius:8px;">
+                                    %@b.ProfitMargin.ToString("N1")
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr style="background:var(--bg-secondary);font-weight:700;">
+                        <td style="padding:.75rem 1.25rem;border:none;color:var(--text-primary);">Toplam</td>
+                        <td class="text-end" style="padding:.75rem;border:none;color:#10b981;">&#8378;@Model.TotalRevenue.ToString("N0")</td>
+                        <td class="text-end" style="padding:.75rem;border:none;color:var(--text-primary);">&#8378;@Model.TotalNetProfit.ToString("N0")</td>
+                        <td class="text-end" style="padding:.75rem 1.25rem;border:none;">
+                            <span class="badge" style="background:rgba(99,102,241,.12);color:var(--primary);font-size:.8rem;padding:.35em .7em;border-radius:8px;">
+                                %@Model.TotalProfitMargin.ToString("N1")
+                            </span>
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>

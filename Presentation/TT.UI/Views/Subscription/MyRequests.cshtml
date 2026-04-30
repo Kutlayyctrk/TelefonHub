@@ -1,0 +1,106 @@
+@model List<RenewalRequestReadDto>
+@{
+    ViewData["Title"] = "Abonelik Taleplerim";
+    ViewData["Breadcrumb"] = "Abonelik Taleplerim";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fa-solid fa-file-invoice me-2" style="color:var(--primary);"></i>Abonelik Taleplerim</h1>
+    <a href="@Url.Action("Renew", "Subscription")" class="btn btn-sm btn-primary">
+        <i class="fa-solid fa-plus me-1"></i> Yeni Talep
+    </a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="form-card text-center py-5">
+        <i class="fa-solid fa-file-circle-xmark" style="font-size:2.5rem;color:var(--text-muted);"></i>
+        <p class="mt-3" style="color:var(--text-muted);">Henüz abonelik talebiniz bulunmamaktadır.</p>
+        <a href="@Url.Action("Renew", "Subscription")" class="btn btn-primary mt-2">
+            <i class="fa-solid fa-crown me-1"></i> Abonelik Planlarını İncele
+        </a>
+    </div>
+}
+else
+{
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Plan</th>
+                        <th>Talep Tarihi</th>
+                        <th>Durum</th>
+                        <th>Dekont</th>
+                        <th>Detay</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td>
+                                <span class="badge-status" style="background:rgba(59,130,246,.1);color:#3b82f6;padding:.3em .7em;border-radius:1rem;">
+                                    @r.SelectedPlan
+                                </span>
+                            </td>
+                            <td>@r.RequestDate.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                @switch (r.RequestStatus)
+                                {
+                                    case RenewalRequestStatus.Pending:
+                                        <span class="badge badge-pending">
+                                            <i class="fa-solid fa-clock me-1"></i>Beklemede
+                                        </span>
+                                        break;
+                                    case RenewalRequestStatus.Approved:
+                                        <span class="badge badge-approved">
+                                            <i class="fa-solid fa-check me-1"></i>Onaylandı
+                                        </span>
+                                        break;
+                                    case RenewalRequestStatus.Rejected:
+                                        <span class="badge badge-rejected">
+                                            <i class="fa-solid fa-times me-1"></i>Reddedildi
+                                        </span>
+                                        break;
+                                }
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(r.ReceiptFilePath))
+                                {
+                                    <a href="@r.ReceiptFilePath" target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span style="color:var(--text-muted);font-size:.8rem;">—</span>
+                                }
+                            </td>
+                            <td>
+                                @if (r.RequestStatus == RenewalRequestStatus.Approved && r.ApprovedDate.HasValue)
+                                {
+                                    <span style="color:var(--success);font-size:.8rem;">
+                                        <i class="fa-solid fa-calendar-check me-1"></i>@r.ApprovedDate.Value.ToString("dd.MM.yyyy")
+                                    </span>
+                                }
+                                else if (r.RequestStatus == RenewalRequestStatus.Rejected && !string.IsNullOrEmpty(r.RejectedReason))
+                                {
+                                    <span style="color:var(--danger);font-size:.8rem;" title="@r.RejectedReason">
+                                        <i class="fa-solid fa-info-circle me-1"></i>@(r.RejectedReason.Length > 40 ? r.RejectedReason[..40] + "..." : r.RejectedReason)
+                                    </span>
+                                }
+                                else if (!string.IsNullOrEmpty(r.Notes))
+                                {
+                                    <span style="color:var(--text-muted);font-size:.8rem;" title="@r.Notes">
+                                        <i class="fa-solid fa-note-sticky me-1"></i>@(r.Notes.Length > 40 ? r.Notes[..40] + "..." : r.Notes)
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

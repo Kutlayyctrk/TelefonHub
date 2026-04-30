@@ -1,0 +1,179 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Hedef Se\u00e7imi";
+    ViewData["Breadcrumb"] = "Hedef Se\u00e7imi";
+}
+
+<div class="container-fluid" style="max-width:720px;margin-top:3rem;">
+    <div class="text-center mb-4">
+        <i class="fa-solid fa-route" style="font-size:2.5rem;color:#6366f1;"></i>
+        <h3 class="mt-3 fw-bold">Nereye gitmek istiyorsunuz?</h3>
+        <p class="text-muted">Y&#246;netim paneline devam edebilir veya bir i&#351;letmeye giri&#351; yapabilirsiniz.</p>
+    </div>
+
+    <div class="row g-4">
+        <!-- Option 1: Go to Admin Panel -->
+        <div class="col-md-6">
+            <a href="/Admin/Dashboard" class="text-decoration-none">
+                <div class="card h-100 border-0 shadow-sm" style="border-radius:1rem;transition:transform .2s,box-shadow .2s;cursor:pointer;"
+                     onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 8px 24px rgba(99,102,241,.2)';"
+                     onmouseout="this.style.transform='';this.style.boxShadow='';">
+                    <div class="card-body text-center p-4">
+                        <div class="mb-3" style="width:64px;height:64px;border-radius:50%;background:rgba(99,102,241,.1);display:inline-flex;align-items:center;justify-content:center;">
+                            <i class="fa-solid fa-shield-halved" style="font-size:1.5rem;color:#6366f1;"></i>
+                        </div>
+                        <h5 class="fw-bold mb-2">Y&#246;netim Paneli</h5>
+                        <p class="text-muted small mb-0">Platform y&#246;netimi, aboneler, raporlar ve ayarlar.</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <!-- Option 2: Enter as Tenant -->
+        <div class="col-md-6">
+            <div class="card h-100 border-0 shadow-sm" style="border-radius:1rem;transition:transform .2s,box-shadow .2s;cursor:pointer;"
+                 id="tenantOptionCard"
+                 onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 8px 24px rgba(16,185,129,.2)';"
+                 onmouseout="this.style.transform='';this.style.boxShadow='';">
+                <div class="card-body text-center p-4">
+                    <div class="mb-3" style="width:64px;height:64px;border-radius:50%;background:rgba(16,185,129,.1);display:inline-flex;align-items:center;justify-content:center;">
+                        <i class="fa-solid fa-store" style="font-size:1.5rem;color:#10b981;"></i>
+                    </div>
+                    <h5 class="fw-bold mb-2">&#304;&#351;letmeye Giri&#351;</h5>
+                    <p class="text-muted small mb-0">Bir i&#351;letme se&#231;erek tenant olarak giri&#351; yap&#305;n.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tenant Selection Panel (initially hidden) -->
+    <div id="tenantSelectionPanel" class="mt-4 d-none">
+        <div class="card border-0 shadow-sm" style="border-radius:1rem;">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3">
+                    <i class="fa-solid fa-magnifying-glass me-2" style="color:#10b981;"></i>
+                    &#304;&#351;letme Se&#231;in
+                </h5>
+                <div class="mb-3">
+                    <input type="text" id="tenantSearch" class="form-control" placeholder="&#304;&#351;letme ad&#305; ile aray&#305;n..." autocomplete="off" />
+                </div>
+                <div id="tenantList" style="max-height:300px;overflow-y:auto;">
+                    <div class="text-center py-3 text-muted">Aramak i&#231;in yazmaya ba&#351;lay&#305;n...</div>
+                </div>
+                <form id="impersonateForm" method="post" action="/Admin/ImpersonateTenant" class="mt-3 d-none">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="selectedTenantId" name="tenantId" value="" />
+                    <div id="selectedTenantInfo" class="alert alert-info d-flex align-items-center mb-3" style="border-radius:.75rem;">
+                        <i class="fa-solid fa-store me-2"></i>
+                        <span id="selectedTenantName"></span>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100" style="border-radius:.75rem;padding:.6rem;">
+                        <i class="fa-solid fa-right-to-bracket me-2"></i>Bu &#304;&#351;letmeye Giri&#351; Yap
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var tenantOptionCard = document.getElementById('tenantOptionCard');
+    var tenantSelectionPanel = document.getElementById('tenantSelectionPanel');
+    var tenantSearch = document.getElementById('tenantSearch');
+    var tenantList = document.getElementById('tenantList');
+    var impersonateForm = document.getElementById('impersonateForm');
+    var selectedTenantId = document.getElementById('selectedTenantId');
+    var selectedTenantName = document.getElementById('selectedTenantName');
+    var debounceTimer = null;
+    var panelOpened = false;
+
+    // bfcache (back-forward cache) durumunda sayfayý yeniden yükle
+    // ExitImpersonation sonrasý eski AntiForgeryToken sorununu çözer
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+            window.location.reload();
+        }
+    });
+
+    function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(str));
+        return div.innerHTML;
+    }
+
+    function renderTenants(data) {
+        if (data.length === 0) {
+            tenantList.innerHTML = '<div class="text-center py-3 text-muted">Sonu\u00e7 bulunamad\u0131.</div>';
+            return;
+        }
+        var html = '';
+        data.forEach(function (t) {
+            html += '<div class="tenant-search-item d-flex align-items-center p-2 rounded" '
+                + 'style="cursor:pointer;transition:background .15s;" '
+                + 'data-id="' + t.id + '" data-name="' + escapeHtml(t.companyName) + '">'
+                + '<i class="fa-solid fa-store me-2" style="color:#6366f1;"></i>'
+                + '<div class="d-flex flex-column">'
+                + '<span class="fw-semibold">' + escapeHtml(t.companyName) + '</span>'
+                + '<small class="text-muted">' + escapeHtml(t.email) + '</small>'
+                + '</div>'
+                + '</div>';
+        });
+        tenantList.innerHTML = html;
+
+        tenantList.querySelectorAll('.tenant-search-item').forEach(function (el) {
+            el.addEventListener('mouseover', function () { el.style.background = 'rgba(99,102,241,.06)'; });
+            el.addEventListener('mouseout', function () {
+                if (el.getAttribute('data-id') !== selectedTenantId.value) el.style.background = '';
+            });
+            el.addEventListener('click', function () {
+                selectedTenantId.value = el.getAttribute('data-id');
+                selectedTenantName.textContent = el.getAttribute('data-name');
+                impersonateForm.classList.remove('d-none');
+                tenantList.querySelectorAll('.tenant-search-item').forEach(function (item) {
+                    item.style.background = '';
+                    item.style.fontWeight = '';
+                });
+                el.style.background = 'rgba(99,102,241,.1)';
+                el.style.fontWeight = '600';
+            });
+        });
+    }
+
+    function loadTenants(search) {
+        fetch('/Admin/GetActiveTenants?search=' + encodeURIComponent(search || ''))
+            .then(function (r) {
+                if (!r.ok) {
+                    if (r.status === 401 || r.status === 403) {
+                        window.location.href = '/Admin/Login';
+                        return [];
+                    }
+                    throw new Error('Tenant listesi yüklenemedi.');
+                }
+                return r.json();
+            })
+            .then(function (data) { if (data) renderTenants(data); })
+            .catch(function () {
+                tenantList.innerHTML = '<div class="text-center py-3 text-danger">Yüklenirken hata oluþtu. Sayfayý yenileyin.</div>';
+            });
+    }
+
+    tenantOptionCard.addEventListener('click', function () {
+        tenantSelectionPanel.classList.remove('d-none');
+        tenantSearch.focus();
+        if (!panelOpened) {
+            panelOpened = true;
+            loadTenants('');
+        }
+    });
+
+    tenantSearch.addEventListener('input', function () {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function () {
+            loadTenants(tenantSearch.value.trim());
+        }, 300);
+    });
+})();
+</script>
+}

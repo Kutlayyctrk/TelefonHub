@@ -1,0 +1,506 @@
+@model TT.Application.Services.TargetPageDto
+@using TT.Application.Services
+@using TT.Domain.Enums
+@using TT.UI.Helpers
+@using TT.Domain.Utilities
+@{
+    ViewData["Title"] = "Hedefler";
+    ViewData["Breadcrumb"] = "Hedefler";
+
+    var months = new[] { "Ocak", "\u015eubat", "Mart", "Nisan", "May\u0131s", "Haziran", "Temmuz", "A\u011fustos", "Eyl\u00fcl", "Ekim", "Kas\u0131m", "Aral\u0131k" };
+    string monthName = months[Model.Month - 1];
+
+    bool isEditingLocked = TTDateTime.Now.Day > 5;
+
+    // Previous month label (uses the actual reference month from the service, which may be further back than 1 month)
+    int prevMonthNum = Model.PrevRefMonth;
+    int prevYearNum  = Model.PrevRefYear;
+    string prevMonthName = months[prevMonthNum - 1];
+    bool hasPrevTarget = Model.PrevStoreTarget != null;
+
+    decimal prevRev  = Model.PrevStoreTarget?.RevenueTarget ?? 0;
+    decimal prevProf = Model.PrevStoreTarget?.ProfitTarget ?? 0;
+    int     prevDev  = Model.PrevStoreTarget?.DeviceSalesTarget ?? 0;
+    int     prevAcc  = Model.PrevStoreTarget?.AccessorySalesTarget ?? 0;
+
+    decimal storeRevTarget = Model.StoreTarget?.RevenueTarget ?? 0;
+    decimal storeProfTarget = Model.StoreTarget?.ProfitTarget ?? 0;
+    int storeDevTarget = Model.StoreTarget?.DeviceSalesTarget ?? 0;
+    int storeAccTarget = Model.StoreTarget?.AccessorySalesTarget ?? 0;
+    string storePrimaryMetric = Model.PrimaryMetric ?? "Gelir";
+
+    decimal revPct = storeRevTarget > 0 ? Math.Round(Model.Actuals.Revenue / storeRevTarget * 100, 1) : 0;
+    decimal profPct = storeProfTarget > 0 ? Math.Round(Model.Actuals.Profit / storeProfTarget * 100, 1) : 0;
+    decimal devPct = storeDevTarget > 0 ? Math.Round((decimal)Model.Actuals.DeviceSales / storeDevTarget * 100, 1) : 0;
+    decimal accPct = storeAccTarget > 0 ? Math.Round((decimal)Model.Actuals.AccessorySales / storeAccTarget * 100, 1) : 0;
+}
+
+<style>
+    .target-progress { height: 6px; border-radius: 3px; background: #e2e8f0; overflow: hidden; }
+    .target-progress__bar { height: 100%; border-radius: 3px; transition: width .4s ease; }
+    .target-card { border: 1px solid var(--border-light); border-radius: var(--radius); padding: 1rem; background: var(--surface); }
+    .target-stat { text-align: center; }
+    .target-stat__value { font-size: 1.25rem; font-weight: 700; }
+    .target-stat__label { font-size: .7rem; color: var(--text-muted); }
+</style>
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-bullseye me-2" style="color:var(--primary);"></i>Hedefler</h1>
+    <form method="get" class="d-flex align-items-center gap-2">
+        <select name="month" class="form-select form-select-sm" style="width:auto;">
+            @for (int i = 1; i <= 12; i++)
+            {
+                if (i == Model.Month)
+                {
+                    <option value="@i" selected>@months[i - 1]</option>
+                }
+                else
+                {
+                    <option value="@i">@months[i - 1]</option>
+                }
+            }
+        </select>
+        <input type="number" name="year" value="@Model.Year" min="2024" max="2030" class="form-control form-control-sm" style="width:90px;" />
+        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter me-1"></i>Filtrele</button>
+    </form>
+</div>
+
+<!-- Section A: Store-wide Target Tracking -->
+<div class="detail-card mb-4">
+    <div class="detail-card__header">
+        <div class="detail-card__icon detail-card__icon--green">
+            <i class="fa-solid fa-store"></i>
+        </div>
+        <h6 class="detail-card__title">Ma&#287;aza Hedef Takibi &#8212; @monthName @Model.Year</h6>
+    </div>
+    <div class="detail-card__body">
+        @if (Model.StoreTarget == null)
+        {
+            <div class="text-center text-muted py-3">
+                <i class="fa-solid fa-info-circle me-1"></i>Bu ay i&#231;in ma&#287;aza hedefi hen&#252;z belirlenmedi. A&#351;a&#287;&#305;dan hedef girebilirsiniz.
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                <!-- Revenue -->
+                <div class="col-md-3">
+                    <div class="target-card">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span style="font-size:.75rem;font-weight:600;"><i class="fa-solid fa-coins me-1" style="color:var(--success);"></i>Gelir</span>
+                            <span class="badge @(revPct >= 100 ? "bg-success" : revPct >= 50 ? "bg-warning text-dark" : "bg-danger")" style="font-size:.65rem;">%@revPct</span>
+                        </div>
+                        <div class="target-stat__value" style="color:var(--success);">&#8378;@Model.Actuals.Revenue.ToString("N0")</div>
+                        <div class="target-stat__label">Hedef: &#8378;@storeRevTarget.ToString("N0")</div>
+                        <div class="target-progress mt-2">
+                            <div class="target-progress__bar" style="width:@(Math.Min(revPct, 100))%;background:var(--success);"></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Profit -->
+                <div class="col-md-3">
+                    <div class="target-card">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span style="font-size:.75rem;font-weight:600;"><i class="fa-solid fa-chart-line me-1" style="color:var(--primary);"></i>K&#226;r</span>
+                            <span class="badge @(profPct >= 100 ? "bg-success" : profPct >= 50 ? "bg-warning text-dark" : "bg-danger")" style="font-size:.65rem;">%@profPct</span>
+                        </div>
+                        <div class="target-stat__value" style="color:var(--primary);">&#8378;@Model.Actuals.Profit.ToString("N0")</div>
+                        <div class="target-stat__label">Hedef: &#8378;@storeProfTarget.ToString("N0")</div>
+                        <div class="target-progress mt-2">
+                            <div class="target-progress__bar" style="width:@(Math.Min(profPct, 100))%;background:var(--primary);"></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Device Sales -->
+                <div class="col-md-3">
+                    <div class="target-card">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span style="font-size:.75rem;font-weight:600;"><i class="fa-solid fa-mobile-screen me-1" style="color:#8b5cf6;"></i>Cihaz</span>
+                            <span class="badge @(devPct >= 100 ? "bg-success" : devPct >= 50 ? "bg-warning text-dark" : "bg-danger")" style="font-size:.65rem;">%@devPct</span>
+                        </div>
+                        <div class="target-stat__value" style="color:#8b5cf6;">@Model.Actuals.DeviceSales</div>
+                        <div class="target-stat__label">Hedef: @storeDevTarget adet</div>
+                        <div class="target-progress mt-2">
+                            <div class="target-progress__bar" style="width:@(Math.Min(devPct, 100))%;background:#8b5cf6;"></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Accessory Sales -->
+                <div class="col-md-3">
+                    <div class="target-card">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span style="font-size:.75rem;font-weight:600;"><i class="fa-solid fa-headphones me-1" style="color:#f59e0b;"></i>Aksesuar</span>
+                            <span class="badge @(accPct >= 100 ? "bg-success" : accPct >= 50 ? "bg-warning text-dark" : "bg-danger")" style="font-size:.65rem;">%@accPct</span>
+                        </div>
+                        <div class="target-stat__value" style="color:#f59e0b;">@Model.Actuals.AccessorySales</div>
+                        <div class="target-stat__label">Hedef: @storeAccTarget adet</div>
+                        <div class="target-progress mt-2">
+                            <div class="target-progress__bar" style="width:@(Math.Min(accPct, 100))%;background:#f59e0b;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Section B-pre: Auto-calculate targets -->
+<div class="detail-card mb-4">
+    <div class="detail-card__header">
+        <div class="detail-card__icon detail-card__icon--purple">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+        </div>
+        <h6 class="detail-card__title">Otomatik Hedef Hesapla &#8212; @prevMonthName @prevYearNum baz al&#305;n&#305;yor</h6>
+    </div>
+    <div class="detail-card__body">
+        @if (!hasPrevTarget)
+        {
+            <div class="alert alert-secondary d-flex align-items-center gap-2 mb-0" style="border-radius:8px;">
+                <i class="fa-solid fa-circle-info"></i>
+                <span>&#214;nceki ay (@prevMonthName @prevYearNum) i&#231;in ma&#287;aza hedefi bulunamad&#305;. Otomatik hesaplama kullan&#305;lamaz.</span>
+            </div>
+        }
+        else
+        {
+            <!-- Previous month reference row -->
+            <p class="text-muted mb-2" style="font-size:.75rem;"><i class="fa-solid fa-calendar-alt me-1"></i>&#214;nceki ay hedefleri (salt okunur referans)</p>
+            <div class="row g-2 mb-3">
+                <div class="col-6 col-md-2">
+                    <label class="form-label" style="font-size:.72rem;">Gelir Hedefi (&#8378;)</label>
+                    <input type="text" class="form-control form-control-sm bg-light" readonly value="@prevRev.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" style="font-size:.72rem;">K&#226;r Hedefi (&#8378;)</label>
+                    <input type="text" class="form-control form-control-sm bg-light" readonly value="@prevProf.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" style="font-size:.72rem;">Cihaz Sat&#305;&#351; Hedefi</label>
+                    <input type="text" class="form-control form-control-sm bg-light" readonly value="@prevDev" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" style="font-size:.72rem;">Aksesuar Sat&#305;&#351; Hedefi</label>
+                    <input type="text" class="form-control form-control-sm bg-light" readonly value="@prevAcc" />
+                </div>
+            </div>
+            <!-- Percentage input + apply button -->
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size:.75rem;font-weight:600;"><i class="fa-solid fa-percent me-1"></i>Art&#305;&#351; Oran&#305; (%)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" id="autoPct" class="form-control form-control-sm" value="10" min="-99" max="999" step="0.1" @(isEditingLocked ? "disabled" : "") />
+                        <span class="input-group-text">%</span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <button type="button" id="applyAutoCalcBtn" class="btn btn-outline-purple btn-sm w-100" @(isEditingLocked ? "disabled" : "")
+                            style="border-color:#8b5cf6;color:#8b5cf6;">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Hesapla ve Uygula
+                    </button>
+                </div>
+                <div class="col-md-5">
+                    <p class="text-muted mb-0" style="font-size:.72rem;">
+                        <i class="fa-solid fa-circle-info me-1"></i>
+                        Hesaplanan de&#287;erler a&#351;a&#287;&#305;daki hedef formuna aktar&#305;l&#305;r. &#304;sterseniz manuel d&#252;zenleme yap&#305;p kaydedebilirsiniz.
+                    </p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Section B: Target Input Form -->
+<div class="detail-card mb-4">
+    <div class="detail-card__header">
+        <div class="detail-card__icon detail-card__icon--blue">
+            <i class="fa-solid fa-pen-to-square"></i>
+        </div>
+        <h6 class="detail-card__title">Hedef Belirle &#8212; @monthName @Model.Year</h6>
+    </div>
+    <div class="detail-card__body">
+        @if (isEditingLocked)
+        {
+            <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" style="border-radius:8px;">
+                <i class="fa-solid fa-lock" style="font-size:1.1rem;"></i>
+                <span>Hedef de&#287;i&#351;ikli&#287;i her ay&#305;n <strong>1&#8211;5. g&#252;nleri</strong> aras&#305;nda yap&#305;labilir. D&#252;zenleme &#351;u an kilitlidir.</span>
+            </div>
+        }
+        <!-- Store-wide target form -->
+        <h6 class="fw-bold mb-3" style="font-size:.85rem;"><i class="fa-solid fa-store me-1"></i>Ma&#287;aza Genel Hedefi</h6>
+        <div class="row g-2 mb-3 align-items-center">
+            <div class="col-md-4">
+                <label class="form-label" style="font-size:.75rem;font-weight:600;"><i class="fa-solid fa-crosshairs me-1"></i>Takip Kriteri</label>
+                <div class="d-flex gap-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="primaryMetric" id="metricGelir" value="Gelir" @(storePrimaryMetric == "Gelir" ? "checked" : "") @(isEditingLocked ? "disabled" : "") />
+                        <label class="form-check-label" for="metricGelir" style="font-size:.8rem;">Gelire G&#246;re Takip</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="primaryMetric" id="metricNetKar" value="NetKar" @(storePrimaryMetric == "NetKar" ? "checked" : "") @(isEditingLocked ? "disabled" : "") />
+                        <label class="form-check-label" for="metricNetKar" style="font-size:.8rem;">Net K&#226;ra G&#246;re Takip</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row g-2 mb-3 align-items-end" id="storeTargetForm">
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:.75rem;">Gelir Hedefi (&#8378;)</label>
+                <input type="number" id="storeRevenue" class="form-control form-control-sm" step="0.01" min="0" value="@storeRevTarget.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" @(isEditingLocked ? "readonly" : "") />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:.75rem;">K&#226;r Hedefi (&#8378;)</label>
+                <input type="number" id="storeProfit" class="form-control form-control-sm" step="0.01" min="0" value="@storeProfTarget.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" @(isEditingLocked ? "readonly" : "") />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:.75rem;">Cihaz Sat&#305;&#351; Hedefi</label>
+                <input type="number" id="storeDevice" class="form-control form-control-sm" min="0" value="@storeDevTarget" @(isEditingLocked ? "readonly" : "") />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:.75rem;">Aksesuar Sat&#305;&#351; Hedefi</label>
+                <input type="number" id="storeAccessory" class="form-control form-control-sm" min="0" value="@storeAccTarget" @(isEditingLocked ? "readonly" : "") />
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-primary btn-sm w-100" id="saveStoreTargetBtn" @(isEditingLocked ? "disabled" : "")>
+                    <i class="fa-solid fa-floppy-disk me-1"></i>Kaydet
+                </button>
+            </div>
+        </div>
+
+        <hr class="my-3" />
+
+        <!-- Per-staff target forms -->
+        <h6 class="fw-bold mb-3" style="font-size:.85rem;"><i class="fa-solid fa-users me-1"></i>Personel Hedefleri</h6>
+        @if (Model.StaffRows.Count == 0)
+        {
+            <div class="text-center text-muted py-3">
+                <i class="fa-solid fa-info-circle me-1"></i>Hen&#252;z personel bulunmuyor.
+            </div>
+        }
+        else
+        {
+            <!-- Column headers -->
+            <div class="row g-2 mb-1">
+                <div class="col-md-3"></div>
+                <div class="col-md-2"><span class="form-label" style="font-size:.72rem;font-weight:600;">Gelir Hedefi (&#8378;)</span></div>
+                <div class="col-md-2"><span class="form-label" style="font-size:.72rem;font-weight:600;">Cihaz Sat&#305;&#351; Hedefi</span></div>
+                <div class="col-md-2"><span class="form-label" style="font-size:.72rem;font-weight:600;">Aksesuar Sat&#305;&#351; Hedefi</span></div>
+                <div class="col-md-3"></div>
+            </div>
+            @foreach (var staff in Model.StaffRows)
+            {
+                <div class="row g-2 mb-2 align-items-center staff-target-row" data-staff-id="@staff.StaffId">
+                    <div class="col-md-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold" style="font-size:.8rem;">@staff.FullName</span>
+                            @if (!string.IsNullOrEmpty(staff.StaffNumber))
+                            {
+                                <span class="badge bg-secondary" style="font-size:.65rem;">@staff.StaffNumber</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" class="form-control form-control-sm staff-revenue" step="0.01" min="0"
+                               value="@((staff.Target?.RevenueTarget ?? 0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" @(isEditingLocked ? "readonly" : "") />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" class="form-control form-control-sm staff-device" min="0"
+                               value="@(staff.Target?.DeviceSalesTarget ?? 0)" @(isEditingLocked ? "readonly" : "") />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" class="form-control form-control-sm staff-accessory" min="0"
+                               value="@(staff.Target?.AccessorySalesTarget ?? 0)" @(isEditingLocked ? "readonly" : "") />
+                    </div>
+                    <div class="col-md-3">
+                        <button type="button" class="btn btn-outline-primary btn-sm w-100 save-staff-target-btn" @(isEditingLocked ? "disabled" : "")>
+                            <i class="fa-solid fa-floppy-disk me-1"></i>Kaydet
+                        </button>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<!-- Section C: Per-Staff Performance Table -->
+<div class="detail-card mb-4">
+    <div class="detail-card__header">
+        <div class="detail-card__icon detail-card__icon--purple">
+            <i class="fa-solid fa-ranking-star"></i>
+        </div>
+        <h6 class="detail-card__title">Personel Performans Tablosu &#8212; @monthName @Model.Year</h6>
+    </div>
+    <div class="detail-card__body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.8125rem;">
+                <thead class="table-light">
+                    <tr>
+                        <th>Personel</th>
+                        <th>Numara</th>
+                        <th class="text-end">Gelir</th>
+                        <th class="text-end">K&#226;r</th>
+                        <th class="text-center">Cihaz</th>
+                        <th class="text-center">Aksesuar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var staff in Model.StaffRows)
+                    {
+                        decimal sRevT = staff.Target?.RevenueTarget ?? 0;
+                        decimal sRevPct = sRevT > 0 ? Math.Round(staff.Revenue / sRevT * 100, 1) : 0;
+                        int sDevT = staff.Target?.DeviceSalesTarget ?? 0;
+                        decimal sDevPct = sDevT > 0 ? Math.Round((decimal)staff.DeviceSales / sDevT * 100, 1) : 0;
+                        int sAccT = staff.Target?.AccessorySalesTarget ?? 0;
+                        decimal sAccPct = sAccT > 0 ? Math.Round((decimal)staff.AccessorySales / sAccT * 100, 1) : 0;
+                        <tr>
+                            <td class="fw-medium">@staff.FullName</td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(staff.StaffNumber))
+                                {
+                                    <span class="badge bg-secondary" style="font-size:.7rem;">@staff.StaffNumber</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">&#8212;</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <span class="fw-semibold" style="color:var(--success);">&#8378;@staff.Revenue.ToString("N0")</span>
+                                @if (sRevT > 0)
+                                {
+                                    <br /><span class="badge @(sRevPct >= 100 ? "bg-success" : sRevPct >= 50 ? "bg-warning text-dark" : "bg-secondary")" style="font-size:.6rem;">%@sRevPct</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <span class="fw-semibold" style="color:var(--primary);">&#8378;@staff.Profit.ToString("N0")</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="fw-semibold">@staff.DeviceSales</span>
+                                @if (sDevT > 0)
+                                {
+                                    <br /><span class="badge @(sDevPct >= 100 ? "bg-success" : sDevPct >= 50 ? "bg-warning text-dark" : "bg-secondary")" style="font-size:.6rem;">%@sDevPct</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="fw-semibold">@staff.AccessorySales</span>
+                                @if (sAccT > 0)
+                                {
+                                    <br /><span class="badge @(sAccPct >= 100 ? "bg-success" : sAccPct >= 50 ? "bg-warning text-dark" : "bg-secondary")" style="font-size:.6rem;">%@sAccPct</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.StaffRows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">Hen&#252;z personel bulunmuyor.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+$(function () {
+    var month = @Model.Month;
+    var year = @Model.Year;
+    var token = $('meta[name="RequestVerificationToken"]').attr('content');
+
+    function getSelectedMetric() {
+        return $('input[name="primaryMetric"]:checked').val() || 'Gelir';
+    }
+
+    // Toggle Gelir Hedefi required based on Takip Kriteri
+    $('input[name="primaryMetric"]').on('change', function () {
+        var metric = getSelectedMetric();
+        if (metric === 'NetKar') {
+            $('#storeRevenue').removeAttr('required').closest('.col-md-2').find('label').html('Gelir Hedefi (&#8378;) <small class="text-muted">(opsiyonel)</small>');
+        } else {
+            $('#storeRevenue').attr('required', 'required').closest('.col-md-2').find('label').html('Gelir Hedefi (&#8378;)');
+        }
+    }).filter(':checked').trigger('change');
+
+    var editingLocked = @(isEditingLocked ? "true" : "false");
+
+    // Previous month target values for auto-calc
+    var prevRev  = @prevRev.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var prevProf = @prevProf.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var prevDev  = @prevDev;
+    var prevAcc  = @prevAcc;
+
+    $('#applyAutoCalcBtn').on('click', function () {
+        var pct = parseFloat($('#autoPct').val());
+        if (isNaN(pct)) {
+            Swal.fire('Hata', 'Geçerli bir artýþ oraný giriniz.', 'error');
+            return;
+        }
+        var factor = 1 + pct / 100;
+        $('#storeRevenue').val((Math.round(prevRev * factor * 100) / 100).toFixed(2));
+        $('#storeProfit').val((Math.round(prevProf * factor * 100) / 100).toFixed(2));
+        $('#storeDevice').val(Math.round(prevDev * factor));
+        $('#storeAccessory').val(Math.round(prevAcc * factor));
+    });
+
+    function saveTarget(staffId, $row) {
+        if (editingLocked) {
+            Swal.fire('Kilitli', 'Hedef de\u011fi\u015fikli\u011fi her ay\u0131n 1-5. g\u00fcnleri aras\u0131nda yap\u0131labilir.', 'warning');
+            return;
+        }
+        var revenue, profit, device, accessory, primaryMetric;
+
+        if (staffId === null) {
+            revenue = parseFloat($('#storeRevenue').val()) || 0;
+            profit = parseFloat($('#storeProfit').val()) || 0;
+            device = parseInt($('#storeDevice').val()) || 0;
+            accessory = parseInt($('#storeAccessory').val()) || 0;
+            primaryMetric = getSelectedMetric();
+        } else {
+            revenue = parseFloat($row.find('.staff-revenue').val()) || 0;
+            profit = 0;
+            device = parseInt($row.find('.staff-device').val()) || 0;
+            accessory = parseInt($row.find('.staff-accessory').val()) || 0;
+            primaryMetric = null;
+        }
+
+        $.ajax({
+            url: '@Url.Action("SaveTarget", "Target")',
+            type: 'POST',
+            contentType: 'application/json',
+            headers: { 'RequestVerificationToken': token },
+            data: JSON.stringify({
+                month: month,
+                year: year,
+                staffId: staffId,
+                revenueTarget: revenue,
+                profitTarget: profit,
+                deviceSalesTarget: device,
+                accessorySalesTarget: accessory,
+                primaryMetric: primaryMetric
+            }),
+            success: function (res) {
+                if (res.success) {
+                    Swal.fire({ title: 'Ba\u015far\u0131l\u0131', text: res.message, icon: 'success', timer: 1500, showConfirmButton: false });
+                } else {
+                    Swal.fire('Hata', res.message, 'error');
+                }
+            },
+            error: function () {
+                Swal.fire('Hata', 'Hedef kaydedilirken hata olu\u015ftu.', 'error');
+            }
+        });
+    }
+
+    $('#saveStoreTargetBtn').on('click', function () {
+        saveTarget(null, null);
+    });
+
+    $('.save-staff-target-btn').on('click', function () {
+        var $row = $(this).closest('.staff-target-row');
+        var staffId = parseInt($row.data('staff-id'));
+        saveTarget(staffId, $row);
+    });
+});
+</script>
+}

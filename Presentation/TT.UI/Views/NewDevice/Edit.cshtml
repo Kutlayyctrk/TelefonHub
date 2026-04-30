@@ -1,0 +1,326 @@
+@model DeviceUpdateDto
+@using System.Globalization
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
+    var brandName = ViewBag.BrandName as string ?? "-";
+    var modelName = !string.IsNullOrEmpty(Model.CustomModelName) ? Model.CustomModelName : (ViewBag.ModelName as string ?? "");
+}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-pen-to-square me-2" style="color:var(--success);"></i>Sıfır Cihaz Düzenle</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Geri</a>
+</div>
+
+<form asp-action="Edit" method="post">
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="BrandId" type="hidden" />
+    <input asp-for="ModelId" type="hidden" />
+    <input asp-for="Condition" type="hidden" />
+    <input asp-for="PurchasePrice" type="hidden" />
+    <input asp-for="IsSold" type="hidden" />
+    <input asp-for="IsSecondHand" type="hidden" />
+    <input asp-for="SoldDate" type="hidden" />
+    <input asp-for="HasInvoice" type="hidden" />
+    <input asp-for="Storage" type="hidden" />
+    <input asp-for="BatteryPercentage" type="hidden" />
+    <input asp-for="HasBox" type="hidden" />
+    <input asp-for="DevicePhoto1Url" type="hidden" />
+    <input asp-for="DevicePhoto2Url" type="hidden" />
+    <input asp-for="Category" type="hidden" />
+    <input asp-for="CustomModelName" type="hidden" />
+    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+    <div class="row g-3">
+        <!-- Left Column -->
+        <div class="col-lg-6">
+
+            <!-- Cihaz Bilgileri (read-only) -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-box-open"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Kategori</span>
+                                <span class="detail-field__value fw-semibold">@(Model.Category ?? "-")</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Marka</span>
+                                <span class="detail-field__value fw-semibold">@brandName</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Model</span>
+                                <span class="detail-field__value fw-semibold">@modelName</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="detail-field">
+                                <label asp-for="IMEI" class="detail-field__label">IMEI (Opsiyonel)</label>
+                                <input asp-for="IMEI" class="form-control form-control-sm" style="font-family:monospace;" placeholder="IMEI Giriniz..." />
+                                <span asp-validation-for="IMEI" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-2 p-2 rounded" style="background:rgba(59,130,246,.04);font-size:.7rem;color:var(--text-secondary);">
+                        <i class="fa-solid fa-lock me-1" style="color:var(--text-muted);"></i>
+                        Cihaz bilgileri alım sırasında kaydedilmiştir ve değiştirilemez.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fiyatlandırma -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fiyatlandırma</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Alış Fiyatı (&#8378;)</label>
+                            <input type="text" class="form-control" value="@Model.PurchasePrice.ToString("N2")" disabled style="background:var(--surface-hover);" />
+                            <small class="text-muted" style="font-size:.65rem;"><i class="fa-solid fa-lock me-1"></i>Alış fiyatı düzenlenemez.</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="AdditionalCost" class="form-label">Ek Maliyet (&#8378;)</label>
+                            <input asp-for="AdditionalCost" asp-format="{0:0.##}" class="form-control" type="number" step="0.01" min="0" id="ndAdditionalCost" />
+                            <small class="text-muted" style="font-size:.65rem;"><i class="fa-solid fa-tools me-1"></i>Kargo, gümrük vb. ek maliyetler</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="SalePrice" class="form-label">Satış Fiyatı (&#8378;)</label>
+                            <input asp-for="SalePrice" asp-format="{0:0.##}" class="form-control" type="number" step="0.01" min="0" id="ndSalePrice" />
+                        </div>
+                    </div>
+                    @if (canViewProfit)
+                    {
+                    <div class="mt-3 d-flex flex-column gap-1" style="font-size:.8125rem;">
+                        <div class="p-2 rounded d-flex justify-content-between align-items-center" style="background:var(--surface-hover);">
+                            <span class="text-muted"><i class="fa-solid fa-tag me-1"></i>Alım Maliyeti</span>
+                            <span class="fw-semibold" id="ndCostPurchase">@Model.PurchasePrice.ToString("N2") &#8378;</span>
+                        </div>
+                        <div class="p-2 rounded d-flex justify-content-between align-items-center" style="background:var(--surface-hover);">
+                            <span class="text-muted"><i class="fa-solid fa-tools me-1"></i>Ek Maliyetler</span>
+                            <span class="fw-semibold" id="ndCostAdditional">@Model.AdditionalCost.ToString("N2") &#8378;</span>
+                        </div>
+                        <div class="p-2 rounded d-flex justify-content-between align-items-center" style="background:rgba(139,92,246,.06);">
+                            <span class="text-muted fw-semibold"><i class="fa-solid fa-calculator me-1"></i>Toplam Maliyet</span>
+                            <span class="fw-bold" id="ndCostTotal" style="color:#8b5cf6;">@((Model.PurchasePrice + Model.AdditionalCost).ToString("N2")) &#8378;</span>
+                        </div>
+                        <div class="p-2 rounded d-flex justify-content-between align-items-center" id="ndProfitBar" style="background:rgba(16,185,129,.05);">
+                            <span class="text-muted"><i class="fa-solid fa-chart-line me-1"></i>Kâr Marjı</span>
+                            <span class="fw-bold" id="ndProfitValue" style="color:var(--success);">0.00 &#8378;</span>
+                        </div>
+                    </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Satış Durumu (if sold) -->
+            @if (Model.IsSold)
+            {
+                <div class="detail-card">
+                    <div class="detail-card__header">
+                        <div class="detail-card__icon detail-card__icon--purple">
+                            <i class="fa-solid fa-handshake"></i>
+                        </div>
+                        <h6 class="detail-card__title">Satış Durumu</h6>
+                    </div>
+                    <div class="detail-card__body">
+                        <div class="p-2 rounded d-flex align-items-center gap-2" style="background:rgba(16,185,129,.06);font-size:.8125rem;">
+                            <i class="fa-solid fa-circle-check" style="color:var(--success);"></i>
+                            <span>Bu cihaz <strong>satılmış</strong> olarak işaretlenmiştir.</span>
+                            @if (Model.SoldDate.HasValue)
+                            {
+                                <span class="ms-auto text-muted" style="font-size:.75rem;">@Model.SoldDate.Value.ToString("dd.MM.yyyy")</span>
+                            }
+                        </div>
+                        <div class="mt-2" style="font-size:.7rem;color:var(--text-secondary);">
+                            <i class="fa-solid fa-circle-info me-1" style="color:var(--info);"></i>Satış işlemleri Satış modülü üzerinden yönetilmektedir.
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Right Column: Info -->
+        <div class="col-lg-6">
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Detayları</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Cihaz Türü</span>
+                                <span class="detail-field__value">
+                                    <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-box-open me-1"></i>Sıfır</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Hafıza</span>
+                                <span class="detail-field__value">@(Model.Storage ?? "-")</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Color" class="form-label" style="font-size:.8rem;">Renk</label>
+                            <select name="Color" id="Color" class="form-select form-select-sm">
+                                <option value="">Renk seçiniz</option>
+                                @{
+                                    var renkler = (List<string>)ViewBag.Colors;
+                                    foreach (var renk in renkler)
+                                    {
+                                        var selected = Model.Color == renk ? "selected=\"selected\"" : "";
+                                        @:<option value="@renk" @selected>@renk</option>
+                                    }
+                                    var isOther = Model.Color != null && !renkler.Contains(Model.Color);
+                                    @:<option value="DIĞER" @(isOther ? "selected=\"selected\"" : "")>Diğer...</option>
+                                }
+                            </select>
+                            <input asp-for="Color" class="form-control form-control-sm mt-2 d-none" id="otherColorInput" placeholder="Özel renk giriniz..." value="@(Model.Color != null && !((List<string>)ViewBag.Colors).Contains(Model.Color) ? Model.Color : "")" />
+                            <span asp-validation-for="Color" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Origin" class="form-label" style="font-size:.8rem;">Menşei</label>
+                            <select asp-for="Origin" class="form-select form-select-sm">
+                                <option value="TR">TR</option>
+                                <option value="Yurtdışı">Yurtdışı</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="HasWarranty" class="form-label" style="font-size:.8rem;">Garanti</label>
+                            <select asp-for="HasWarranty" class="form-select form-select-sm" id="ndEditHasWarranty">
+                                <option value="true">Var</option>
+                                <option value="false">Yok</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6" id="ndEditWarrantyDateWrapper" style="@(Model.HasWarranty ? "" : "display:none;")">
+                            <label asp-for="WarrantyEndDate" class="form-label" style="font-size:.8rem;">Garanti Bitiş</label>
+                            <input asp-for="WarrantyEndDate" type="date" value="@(Model.WarrantyEndDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                        </div>
+                    </div>
+                    <div class="mt-3 p-3 rounded" style="background:rgba(16,185,129,.04);border:1px solid rgba(16,185,129,.1);font-size:.8rem;color:var(--text-secondary);">
+                        <i class="fa-solid fa-circle-info me-1" style="color:var(--success);"></i>
+                        Bu cihaz toplu alım ile envantere eklenmiştir. Satış fiyatını belirleyerek satışa hazır hale getirebilirsiniz.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barkod -->
+            @{
+                ViewData["ProductId"] = Model.Id;
+                ViewData["BarcodeNumber"] = ViewBag.BarcodeNumber as string;
+                ViewData["GenerateUrl"] = Url.Action("GenerateDevice", "Barcode") + "?isSecondHand=false";
+                ViewData["PreviewUrl"] = Url.Action("PreviewDevice", "Barcode", new { id = Model.Id });
+                ViewData["ProductName"] = $"{ViewBag.BrandName} {ViewBag.ModelName}".Trim();
+                ViewData["SalePrice"] = Model.SalePrice;
+            }
+            <partial name="_BarcodeSection" />
+
+            <!-- Alım & Satım Bilgileri -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-exchange-alt"></i>
+                    </div>
+                    <h6 class="detail-card__title">Alım & Satım Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-size:.75rem;">Kimden Alındı</label>
+                            <input type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.SellerName) ? "-" : Model.SellerName)" disabled style="background:var(--surface-hover);" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-size:.75rem;">Kime Satıldı</label>
+                            <input type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.BuyerName) ? "-" : Model.BuyerName)" disabled style="background:var(--surface-hover);" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-size:.75rem;">Ne Zaman Alındı</label>
+                            <input type="text" class="form-control form-control-sm" value="@(ViewBag.PurchaseDate != null ? ((DateTime)ViewBag.PurchaseDate).ToString("dd.MM.yyyy HH:mm") : "-")" disabled style="background:var(--surface-hover);" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-size:.75rem;">Ne Zaman Satıldı</label>
+                            <input type="text" class="form-control form-control-sm" value="@(Model.SoldDate.HasValue ? Model.SoldDate.Value.ToString("dd.MM.yyyy HH:mm") : "-")" disabled style="background:var(--surface-hover);" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Güncelle</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+<script>
+    document.getElementById('ndEditHasWarranty').addEventListener('change', function () {
+        var wrapper = document.getElementById('ndEditWarrantyDateWrapper');
+        wrapper.style.display = this.value === 'true' ? '' : 'none';
+    });
+
+    @if (canViewProfit)
+    {
+            @:(function () {
+            @:    var purchasePrice = @Model.PurchasePrice.ToString("F2", CultureInfo.InvariantCulture);
+            @:    var saleEl = document.getElementById('ndSalePrice');
+            @:    var addCostEl = document.getElementById('ndAdditionalCost');
+            @:    var profitEl = document.getElementById('ndProfitValue');
+            @:    var profitBar = document.getElementById('ndProfitBar');
+            @:    var costAdditionalEl = document.getElementById('ndCostAdditional');
+            @:    var costTotalEl = document.getElementById('ndCostTotal');
+            @:
+            @:    function calc() {
+            @:        var s = parseFloat(saleEl.value) || 0;
+            @:        var ac = parseFloat(addCostEl.value) || 0;
+            @:        var totalCost = purchasePrice + ac;
+            @:        var profit = s - totalCost;
+            @:        costAdditionalEl.textContent = ac.toFixed(2) + ' \u20ba';
+            @:        costTotalEl.textContent = totalCost.toFixed(2) + ' \u20ba';
+            @:        profitEl.textContent = profit.toFixed(2) + ' \u20ba';
+            @:        profitEl.style.color = profit >= 0 ? 'var(--success)' : 'var(--danger)';
+            @:        profitBar.style.background = profit >= 0 ? 'rgba(16,185,129,.05)' : 'rgba(239,68,68,.05)';
+            @:    }
+            @:
+            @:    if (saleEl) saleEl.addEventListener('input', calc);
+            @:    if (addCostEl) addCostEl.addEventListener('input', calc);
+            @:    calc();
+            @:})();
+        }
+    </script>
+}

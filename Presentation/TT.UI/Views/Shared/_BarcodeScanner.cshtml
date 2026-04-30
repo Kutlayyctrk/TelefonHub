@@ -1,0 +1,182 @@
+@*
+    _BarcodeScanner.cshtml
+    Yeniden kullanilabilir kamera barkod tarayici bileseni (ZXing-js).
+    Sayfaya YALNIZCA BIR KEZ dahil edilmeli.
+
+    Kullanim:
+      <partial name="_BarcodeScanner" />
+
+    Tetiklenen olay:
+      document.addEventListener('barcodeScanned', e => { const code = e.detail; ... });
+
+    JS API (global window.barkodScanner):
+      window.barkodScanner.start()   - kamerayi acar, taramayi baslatir
+      window.barkodScanner.stop()    - kamerayi kapatir
+      window.barkodScanner.isActive  - boolean
+*@
+<div id="barcodeScannerContainer" style="display:none;padding:0 20px;">
+    <div style="position:relative;width:100%;max-width:400px;margin:0 auto;border-radius:16px;overflow:hidden;background:#000;">
+        <video id="barcodeScannerVideo" style="width:100%;display:block;" playsinline autoplay muted></video>
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+            <div style="width:72%;height:35%;border:2.5px solid #22c55e;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);position:relative;">
+                <div style="position:absolute;top:-2px;left:-2px;width:18px;height:18px;border-top:4px solid #22c55e;border-left:4px solid #22c55e;border-radius:3px 0 0 0;"></div>
+                <div style="position:absolute;top:-2px;right:-2px;width:18px;height:18px;border-top:4px solid #22c55e;border-right:4px solid #22c55e;border-radius:0 3px 0 0;"></div>
+                <div style="position:absolute;bottom:-2px;left:-2px;width:18px;height:18px;border-bottom:4px solid #22c55e;border-left:4px solid #22c55e;border-radius:0 0 0 3px;"></div>
+                <div style="position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border-bottom:4px solid #22c55e;border-right:4px solid #22c55e;border-radius:0 0 3px 0;"></div>
+                <div id="barkodScanLine" style="position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#22c55e,transparent);top:50%;animation:barkodScanAnim 2s linear infinite;"></div>
+            </div>
+        </div>
+        <div id="barkodStatusLabel" style="position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:#fff;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.8);">
+            Barkod alan&#305;na tutun...
+        </div>
+    </div>
+    <button type="button" id="barcodeScannerCloseBtn"
+            style="display:block;width:100%;max-width:400px;margin:10px auto 0;padding:10px;border:none;border-radius:10px;background:#f1f5f9;color:#64748b;font-size:13px;font-weight:600;cursor:pointer;">
+        <i class="fa-solid fa-xmark me-2"></i>Kamery&#305; Kapat
+    </button>
+</div>
+
+<style>
+    @@keyframes barkodScanAnim {
+        0%   { top: 10%; }
+        50%  { top: 85%; }
+        100% { top: 10%; }
+    }
+</style>
+
+<script src="https://unpkg.com/@@zxing/library@@0.21.3/umd/index.min.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var _reader = null;
+    var _active = false;
+    var _lastCode = '';
+    var _debounceTimer = null;
+    var _watchdogTimer = null;
+    var DEBOUNCE_MS = 1800;
+    var AUTOFOCUS_DELAY_MS = 400;
+    var WATCHDOG_INTERVAL_MS = 3000;
+
+    function el(id) { return document.getElementById(id); }
+
+    function setStatus(msg, ok) {
+        var lbl = el('barkodStatusLabel');
+        if (lbl) { lbl.textContent = msg; lbl.style.color = ok ? '#4ade80' : '#fff'; }
+    }
+
+    function emit(code) {
+        document.dispatchEvent(new CustomEvent('barcodeScanned', { detail: code }));
+    }
+
+    function buildHints() {
+        var hints = new Map();
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        return hints;
+    }
+
+    function startWatchdog() {
+        stopWatchdog();
+        _watchdogTimer = setInterval(function () {
+            if (!_active) return;
+            var video = el('barcodeScannerVideo');
+            if (!video) return;
+            var stream = video.srcObject;
+            if (!stream || !stream.active) {
+                console.warn('[BarcodeScanner] Stream lost, restarting...');
+                restartScanner();
+                return;
+            }
+            var tracks = stream.getVideoTracks();
+            if (!tracks.length || tracks[0].readyState === 'ended') {
+                console.warn('[BarcodeScanner] Video track ended, restarting...');
+                restartScanner();
+            }
+        }, WATCHDOG_INTERVAL_MS);
+    }
+
+    function stopWatchdog() {
+        if (_watchdogTimer) { clearInterval(_watchdogTimer); _watchdogTimer = null; }
+    }
+
+    function restartScanner() {
+        var wasActive = _active;
+        try { stopInternal(); } catch (e) { /* ignore */ }
+        if (wasActive) {
+            setTimeout(function () { start(); }, 300);
+        }
+    }
+
+    function start() {
+        if (_active) return;
+
+        var container = el('barcodeScannerContainer');
+        var video     = el('barcodeScannerVideo');
+        if (!container || !video) { console.warn('[BarcodeScanner] DOM elements not found'); return; }
+
+        container.style.display = 'block';
+
+        if (typeof ZXing === 'undefined') {
+            setStatus('K\u00fct\u00fcphane y\u00fckleniyor...');
+            setTimeout(start, 500);
+            return;
+        }
+
+        try {
+            var hints = buildHints();
+            _reader = new ZXing.BrowserBarcodeReader(hints);
+            _reader.timeBetweenDecodingAttempts = 0;
+            _active = true;
+            setStatus('Odaklan\u0131yor...');
+
+            _reader.decodeFromVideoDevice(null, video, function (result, err) {
+                if (!result) return;
+                var code = result.getText();
+                if (!code || code === _lastCode) return;
+                _lastCode = code;
+                setStatus('Okundu: ' + code, true);
+                emit(code);
+                clearTimeout(_debounceTimer);
+                _debounceTimer = setTimeout(function () { _lastCode = ''; }, DEBOUNCE_MS);
+            });
+
+            setTimeout(function () {
+                if (_active) {
+                    setStatus('Barkod alan\u0131na tutun...');
+                    startWatchdog();
+                }
+            }, AUTOFOCUS_DELAY_MS);
+        } catch (ex) {
+            console.error('[BarcodeScanner] start error:', ex);
+            setStatus('Kamera a\u00e7\u0131lamad\u0131.');
+            _active = false;
+        }
+    }
+
+    function stopInternal() {
+        clearTimeout(_debounceTimer);
+        stopWatchdog();
+        _lastCode = '';
+        if (_reader) {
+            try { _reader.reset(); } catch (e) { /* ignore */ }
+            _reader = null;
+        }
+        _active = false;
+    }
+
+    function stop() {
+        stopInternal();
+        var container = el('barcodeScannerContainer');
+        if (container) container.style.display = 'none';
+    }
+
+    el('barcodeScannerCloseBtn')?.addEventListener('click', stop);
+
+    window.barkodScanner = {
+        start: start,
+        stop: stop,
+        get isActive() { return _active; }
+    };
+})();
+</script>

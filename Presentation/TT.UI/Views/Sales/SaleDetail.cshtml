@@ -1,0 +1,876 @@
+@model SaleDetailViewModel
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+    var companyName = User.FindFirst(ClaimConstants.CompanyName)?.Value ?? "İşletme";
+
+    var saleTypeIcon = Model.SaleType switch
+    {
+        "Karma" => "fa-solid fa-shuffle",
+        "Aksesuar" => "fa-solid fa-headphones",
+        _ => "fa-solid fa-mobile-screen-button"
+    };
+    var saleTypeColor = Model.SaleType switch
+    {
+        "Karma" => "#8b5cf6",
+        "Aksesuar" => "#f59e0b",
+        _ => "#3b82f6"
+    };
+
+    var paymentLabel = Model.PaymentType switch
+    {
+        "KrediKarti" => "Kredi Kartı",
+        "Havale" => "Havale",
+        "Nakit" => "Nakit",
+        _ => Model.PaymentType ?? "-"
+    };
+    var paymentIcon = Model.PaymentType switch
+    {
+        "KrediKarti" => "fa-solid fa-credit-card",
+        "Havale" => "fa-solid fa-building-columns",
+        "Nakit" => "fa-solid fa-money-bill-wave",
+        _ => ""
+    };
+    var paymentColor = Model.PaymentType switch
+    {
+        "KrediKarti" => "#6366f1",
+        "Havale" => "#0ea5e9",
+        "Nakit" => "#059669",
+        _ => "var(--text-secondary)"
+    };
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2">
+        <h1><i class="fa-solid fa-receipt me-2" style="color:var(--success);"></i>Satış Detayı: #@Model.SaleId</h1>
+        @if (Model.IsCancelled)
+        {
+            <span class="badge bg-danger" style="font-size:.85rem;padding:.4rem .75rem;">
+                <i class="fa-solid fa-ban me-1"></i>İPTAL EDİLDİ
+            </span>
+        }
+    </div>
+    <div class="d-flex gap-2">
+        @if (!Model.IsCancelled)
+        {
+            <a asp-action="EditCartSale" asp-route-id="@Model.SaleId" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-pen-to-square me-1"></i>Düzenle</a>
+        }
+        <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#printFormatModal"><i class="fa-solid fa-print me-1"></i>Fiş Çıkar</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+    </div>
+</div>
+
+@if (Model.IsCancelled && !string.IsNullOrEmpty(Model.CancellationReason))
+{
+    <div class="alert alert-danger d-flex align-items-start gap-2 mb-3" style="font-size:.85rem;">
+        <i class="fa-solid fa-circle-info mt-1"></i>
+        <div class="flex-grow-1">
+            <strong>İptal Sebebi:</strong> @Model.CancellationReason
+        </div>
+        @if (isYonetici)
+        {
+            <form asp-action="RevertCancelSale" asp-route-id="@Model.SaleId" method="post" class="m-0"
+                  onsubmit="return confirm('İptali geri çekmek istediğinize emin misiniz? Cihazlar tekrar satıldı olarak işaretlenecek ve aksesuar stokları düşecektir.');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-success fw-bold">
+                    <i class="fa-solid fa-rotate-left me-1"></i>İptali Geri Çek
+                </button>
+            </form>
+        }
+    </div>
+}
+
+@if (Model.IsCancellationPending)
+{
+    <div class="alert alert-warning d-flex align-items-center gap-3 mb-3" style="font-size:.85rem;">
+        <i class="fa-solid fa-clock fs-4"></i>
+        <div class="flex-grow-1">
+            <strong class="d-block mb-1 text-dark">Bu satış için iptal onayı bekleniyor.</strong>
+            @if (!string.IsNullOrEmpty(Model.CancellationReason))
+            {
+                <span class="text-muted">Gerekçe: @Model.CancellationReason</span>
+            }
+        </div>
+        @if (isYonetici)
+        {
+            <div class="d-flex gap-2">
+                <form asp-action="ApproveCancelSale" asp-route-id="@Model.SaleId" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-success fw-bold">
+                        <i class="fa-solid fa-check me-1"></i>Onayla
+                    </button>
+                </form>
+                <form asp-action="RejectCancelSale" asp-route-id="@Model.SaleId" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-danger fw-bold">
+                        <i class="fa-solid fa-xmark me-1"></i>Reddet
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <!-- Satış Bilgileri -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                    <i class="fa-solid fa-circle-info"></i>
+                </div>
+                <h6 class="detail-card__title">Satış Bilgileri</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="row g-2">
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Satış Türü</span>
+                            <span class="detail-field__value fw-semibold">
+                                <i class="@saleTypeIcon me-1" style="color:@saleTypeColor;"></i>@Model.SaleType
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Ödeme Tipi</span>
+                            <span class="detail-field__value fw-semibold">
+                                @if (!string.IsNullOrEmpty(paymentIcon))
+                                {
+                                    <i class="@paymentIcon me-1" style="color:@paymentColor;"></i>
+                                }
+                                @paymentLabel
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Tarih</span>
+                            <span class="detail-field__value">@Model.SaleDate.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Toplam Ürün</span>
+                            <span class="detail-field__value fw-semibold">@Model.ItemCount çeşit</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Toplam Adet</span>
+                            <span class="detail-field__value fw-semibold">@Model.TotalQuantity Adet</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Toplam Tutar</span>
+                            <span class="detail-field__value fw-bold" style="color:var(--success);font-size:1.1rem;">₺@Model.GrandTotal.ToString("N2")</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label"><i class="fa-solid fa-user-tag me-1"></i>Satış Personeli</span>
+                            <span class="detail-field__value fw-semibold">@(string.IsNullOrEmpty(Model.AssignedStaffName) ? "—" : Model.AssignedStaffName)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Satış Kalemleri -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--purple">
+                    <i class="fa-solid fa-list"></i>
+                </div>
+                <h6 class="detail-card__title">Satış Kalemleri</h6>
+            </div>
+            <div class="detail-card__body p-0">
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Ürün Türü</th>
+                                <th>Ürün</th>
+                                <th class="text-center">Adet</th>
+                                <th class="text-end">Birim Fiyat</th>
+                                <th class="text-end">Toplam</th>
+                                @if (canViewProfit)
+                                {
+                                    <th class="text-end">Alış P.</th>
+                                    <th class="text-end">KDV</th>
+                                    <th class="text-end">Komisyon</th>
+                                    <th class="text-end">Net Kâr</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Items)
+                            {
+                                var typeLabel = item.ItemType == "Device" ? "Cihaz" : "Aksesuar";
+                                var typeClass = item.ItemType == "Device" ? "repair-badge--inspecting" : "repair-badge--pending";
+                                <tr>
+                                    <td><span class="repair-badge @typeClass">@typeLabel</span></td>
+                                    <td class="fw-semibold">
+                                        @item.ItemName
+                                        @if (item.ItemType == "Device" && (!string.IsNullOrEmpty(item.Imei) || !string.IsNullOrEmpty(item.Color)))
+                                        {
+                                            <div style="font-size:.75rem;font-weight:400;color:#9ca3af;margin-top:2px;">
+                                                @if (!string.IsNullOrEmpty(item.Imei))
+                                                {
+                                                    <span>IMEI: @item.Imei</span>
+                                                }
+                                                @if (!string.IsNullOrEmpty(item.Imei) && !string.IsNullOrEmpty(item.Color))
+                                                {
+                                                    <span> • </span>
+                                                }
+                                                @if (!string.IsNullOrEmpty(item.Color))
+                                                {
+                                                    <span>@item.Color</span>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td class="text-center">@item.Quantity</td>
+                                    <td class="text-end">₺@item.UnitPrice.ToString("N2")</td>
+                                    <td class="text-end fw-semibold">₺@item.TotalPrice.ToString("N2")</td>
+                                    @if (canViewProfit)
+                                    {
+                                        <td class="text-end text-orange">₺@((item.UnitCost * item.Quantity).ToString("N2"))</td>
+                                        <td class="text-end" style="color:#ef4444;">@(item.VatAmount > 0 ? "₺" + item.VatAmount.ToString("N2") : "—")</td>
+                                        <td class="text-end" style="color:#ef4444;">@(item.CommissionAmount > 0 ? "₺" + item.CommissionAmount.ToString("N2") : "—")</td>
+                                        <td class="text-end fw-semibold @(item.Profit >= 0 ? "text-success" : "text-danger")">₺@item.Profit.ToString("N2")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody> 
+                    </table> 
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <!-- Ödeme Özeti -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--green">
+                    <i class="fa-solid fa-coins"></i>
+                </div>
+                <h6 class="detail-card__title">Ödeme Özeti</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                        <span class="text-muted">Ara Toplam</span>
+                        <span class="fw-semibold">?@Model.SubTotal.ToString("N2")</span>
+                    </div>
+                    @if (Model.VatAmount > 0)
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                            <span class="text-muted">KDV (%@((Model.VatPercent ?? 0).ToString("0.##")))</span>
+                            <span>?@Model.VatAmount.ToString("N2")</span>
+                        </div>
+                    }
+                    @if (Model.CommissionAmount > 0)
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                            <span class="text-muted">Komisyon (%@((Model.CommissionPercent ?? 0).ToString("0.##")))</span>
+                            <span>?@Model.CommissionAmount.ToString("N2")</span>
+                        </div>
+                    }
+                    <hr style="margin:0;border-color:var(--border-light);" />
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold" style="font-size:.95rem;">Genel Toplam</span>
+                        <span class="fw-bold" style="font-size:1.3rem;color:var(--success);">₺@Model.GrandTotal.ToString("N2")</span>
+                    </div>
+                    @if (canViewProfit)
+                    {
+                        <hr style="margin:0;border-color:var(--border-light);" />
+                        var netProfit = Model.Items.Sum(i => i.Profit);
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold" style="font-size:.9rem;">Toplam Kâr</span>
+                            <span class="fw-bold" style="font-size:1.1rem;color:@(netProfit >= 0 ? "var(--success)" : "var(--danger)");">₺@netProfit.ToString("N2")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Müşteri Bilgileri -->
+        @if (!string.IsNullOrEmpty(Model.CustomerName) || !string.IsNullOrEmpty(Model.CustomerPhone))
+        {
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <h6 class="detail-card__title">Müşteri</h6>
+                </div>
+                <div class="detail-card__body">
+                    @if (!string.IsNullOrEmpty(Model.CustomerName))
+                    {
+                        <div class="d-flex justify-content-between mb-1" style="font-size:.85rem;">
+                            <span class="text-muted">Ad Soyad</span>
+                            <span class="fw-semibold">@Model.CustomerName</span>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.CustomerPhone))
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                            <span class="text-muted">Telefon</span>
+                            <span>@Model.CustomerPhone</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- İptal -->
+        @if (!Model.IsCancelled && !Model.IsCancellationPending)
+        {
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon" style="background:rgba(239,68,68,.1);color:#ef4444;">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </div>
+                    <h6 class="detail-card__title">Satış İptal</h6>
+                </div>
+                <div class="detail-card__body">
+                    <p style="font-size:.8125rem;color:var(--text-muted);margin-bottom:.75rem;">
+                        <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                        @if(isYonetici)
+                        {
+                            <text>Bu işlem satıştaki tüm cihazları tekrar stoğa alacak ve aksesuar satışlarını geri alacaktır.</text>
+                        }
+                        else
+                        {
+                            <text>Satışı iptal etmek için yönetici onayı gereklidir. İptal talebi oluşturabilirsiniz.</text>
+                        }
+                    </p>
+                    <button type="button" class="btn btn-outline-danger w-100" data-bs-toggle="modal" data-bs-target="#cancelSaleModal">
+                        <i class="fa-solid fa-ban me-1"></i>@(isYonetici ? "Satışı İptal Et" : "İptal Talebi Gönder")
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- İptal Sebebi Modal -->
+@if (!Model.IsCancelled && !Model.IsCancellationPending)
+{
+    <div class="modal fade" id="cancelSaleModal" tabindex="-1" aria-labelledby="cancelSaleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header" style="border-bottom:1px solid var(--border-light);">
+                    <h5 class="modal-title" id="cancelSaleModalLabel">
+                        <i class="fa-solid fa-ban me-2 text-danger"></i>Satışı İptal Et
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <form asp-action="CancelSale" asp-route-id="@Model.SaleId" method="post" id="cancelSaleForm">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-body">
+                        <p style="font-size:.85rem;color:var(--text-muted);">
+                            <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                            Bu işlem geri alınamaz. Lütfen iptal sebebini belirtin.
+                        </p>
+                        <div class="mb-2">
+                            <label for="cancellationReason" class="form-label fw-semibold" style="font-size:.85rem;">İptal Sebebi <span class="text-danger">*</span></label>
+                            <textarea name="cancellationReason" id="cancellationReason" class="form-control" rows="3"
+                                      placeholder="İptal sebebini yazın (en az 5 karakter)..." minlength="5" required></textarea>
+                            <div class="invalid-feedback" id="cancelReasonError">İptal sebebi en az 5 karakter olmalıdır.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-light);">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="submit" class="btn btn-danger btn-sm" id="confirmCancelBtn">
+                            <i class="fa-solid fa-ban me-1"></i>İptal Et
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Format Seçim Modalı -->
+<div class="modal fade" id="printFormatModal" tabindex="-1" aria-labelledby="printFormatModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header" style="border-bottom:1px solid var(--border-light);">
+                <h5 class="modal-title" id="printFormatModalLabel">
+                    <i class="fa-solid fa-print me-2" style="color:var(--success);"></i>Fiş Formatı Seçin
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3 form-check text-start">
+                    <input type="checkbox" class="form-check-input" id="includeWarranty" checked>
+                    <label class="form-check-label" for="includeWarranty" style="font-size:.85rem;">"Satıştan sonra 1 hafta garantisi vardır" notunu ekle</label>
+                </div>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-primary" onclick="printReceipt('a4')" style="padding:.75rem;font-size:.95rem;">
+                        <i class="fa-solid fa-file-lines me-2"></i>A4 Format
+                        <small class="d-block text-muted mt-1" style="font-size:.75rem;">Detaylı fatura — A4 kağıt</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-success" onclick="printReceipt('thermal')" style="padding:.75rem;font-size:.95rem;">
+                        <i class="fa-solid fa-receipt me-2"></i>48mm Termal Fiş
+                        <small class="d-block text-muted mt-1" style="font-size:.75rem;">Dar fiş — termal yazıcı</small>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid var(--border-light);">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- A4 Format Fatura (print-only) -->
+<div id="receiptA4" class="receipt-a4 d-none">
+    <div class="receipt-a4__header">
+        <h1 class="receipt-a4__company">@companyName</h1>
+        <p class="receipt-a4__subtitle">Satış Fişi</p>
+    </div>
+    <div class="receipt-a4__info">
+        <div class="receipt-a4__info-left">
+            @if (!string.IsNullOrEmpty(Model.CustomerName))
+            {
+                <p><strong>Müşteri Adı:</strong> @Model.CustomerName</p>
+            }
+            @if (!string.IsNullOrEmpty(Model.CustomerPhone))
+            {
+                <p><strong>Telefon:</strong> @Model.CustomerPhone</p>
+            }
+        </div>
+        <div class="receipt-a4__info-right">
+            <p><strong>Fiş No:</strong> #@Model.SaleId</p>
+            <p><strong>Satış Tarihi:</strong> @Model.SaleDate.ToString("dd.MM.yyyy HH:mm")</p>
+        </div>
+    </div>
+    <table class="receipt-a4__table">
+        <thead>
+            <tr>
+                <th style="width:5%;">#</th>
+                <th style="width:35%;">Ürün Adı</th>
+                <th style="width:10%;text-align:center;">Adet</th>
+                <th style="width:25%;">Cihaz IMEI</th>
+                <th style="width:25%;text-align:right;">Fiyat</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{ int rowNum = 0; }
+            @foreach (var item in Model.Items)
+            {
+                rowNum++;
+                <tr>
+                    <td>@rowNum</td>
+                    <td>@item.ItemName</td>
+                    <td style="text-align:center;">@item.Quantity</td>
+                    <td>@(item.ItemType == "Device" && !string.IsNullOrEmpty(item.Imei) ? item.Imei : "—")</td>
+                    <td style="text-align:right;">₺@item.TotalPrice.ToString("N2")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="receipt-a4__total">
+        <span>Genel Toplam:</span>
+        <strong>₺@Model.GrandTotal.ToString("N2")</strong>
+    </div>
+    <div class="receipt-a4__warranty d-none" id="warrantyNoteA4">
+        <p><strong>Not:</strong> Satıştan sonra 1 hafta garantisi vardır.</p>
+    </div>
+    <div class="receipt-a4__footer">
+        <p>Bizi tercih ettiğiniz için teşekkür ederiz.</p>
+    </div>
+</div>
+
+<!-- 48mm Termal Fiş (print-only) -->
+<div id="receiptThermal" class="receipt-thermal d-none">
+    <div class="receipt-thermal__header">
+        <h2 class="receipt-thermal__company">@companyName</h2>
+        <p class="receipt-thermal__subtitle">Satış Fişi</p>
+    </div>
+    <div class="receipt-thermal__divider"></div>
+    <div class="receipt-thermal__info">
+        <div class="receipt-thermal__row">
+            <span>Fiş No:</span>
+            <strong>#@Model.SaleId</strong>
+        </div>
+        <div class="receipt-thermal__row">
+            <span>Tarih:</span>
+            <strong>@Model.SaleDate.ToString("dd.MM.yyyy HH:mm")</strong>
+        </div>
+        @if (!string.IsNullOrEmpty(Model.CustomerName))
+        {
+            <div class="receipt-thermal__row">
+                <span>Müşteri:</span>
+                <strong>@Model.CustomerName</strong>
+            </div>
+        }
+    </div>
+    <div class="receipt-thermal__divider"></div>
+    <table class="receipt-thermal__table">
+        <thead>
+            <tr>
+                <th>Ürün</th>
+                <th style="text-align:center;">Ad.</th>
+                <th style="text-align:right;">Fiyat</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td>@item.ItemName</td>
+                    <td style="text-align:center;">@item.Quantity</td>
+                    <td style="text-align:right;">₺@item.TotalPrice.ToString("N2")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="receipt-thermal__divider"></div>
+    <div class="receipt-thermal__total">
+        <span>GENEL TOPLAM</span>
+        <strong>₺@Model.GrandTotal.ToString("N2")</strong>
+    </div>
+    <div class="receipt-thermal__warranty d-none" id="warrantyNoteThermal">
+        <p><strong>Not:</strong> Satıştan sonra 1 hafta garantisi vardır.</p>
+    </div>
+    <div class="receipt-thermal__divider"></div>
+    <div class="receipt-thermal__footer">
+        <p>Bizi tercih ettiğiniz için teşekkür ederiz.</p>
+        <p class="receipt-thermal__date">@DateTime.Now.ToString("dd.MM.yyyy HH:mm")</p>
+    </div>
+</div>
+
+<style>
+    /* ===== A4 Format ===== */
+    .receipt-a4 {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        max-width: 210mm;
+        margin: 0 auto;
+        padding: 20mm;
+        background: #fff;
+        color: #000;
+        font-size: 12pt;
+    }
+    .receipt-a4__header {
+        text-align: center;
+        margin-bottom: 16px;
+        border-bottom: 2px solid #000;
+        padding-bottom: 12px;
+    }
+    .receipt-a4__company {
+        font-size: 22pt;
+        font-weight: 800;
+        margin: 0;
+        letter-spacing: 1px;
+    }
+    .receipt-a4__subtitle {
+        font-size: 10pt;
+        color: #555;
+        margin: 4px 0 0;
+    }
+    .receipt-a4__info {
+        display: flex;
+        justify-content: space-between;
+        margin: 16px 0;
+        font-size: 10pt;
+    }
+    .receipt-a4__info p {
+        margin: 3px 0;
+    }
+    .receipt-a4__info-right {
+        text-align: right;
+    }
+    .receipt-a4__table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 12px 0;
+        font-size: 10pt;
+    }
+    .receipt-a4__table thead th {
+        border-bottom: 2px solid #000;
+        border-top: 1px solid #000;
+        padding: 8px 6px;
+        font-weight: 700;
+        text-transform: uppercase;
+        font-size: 9pt;
+    }
+    .receipt-a4__table tbody td {
+        padding: 6px;
+        border-bottom: 1px solid #ddd;
+    }
+    .receipt-a4__total {
+        display: flex;
+        justify-content: flex-end;
+        gap: 16px;
+        align-items: center;
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 2px solid #000;
+        font-size: 14pt;
+    }
+    .receipt-a4__total strong {
+        font-size: 16pt;
+    }
+    .receipt-a4__warranty {
+        margin-top: 16px;
+        padding: 10px;
+        border: 1px dashed #666;
+        border-radius: 4px;
+        font-size: 11pt;
+    }
+    .receipt-a4__warranty p { margin: 0; }
+    .receipt-a4__footer {
+        text-align: center;
+        margin-top: 24px;
+        font-size: 9pt;
+        color: #666;
+    }
+    .receipt-a4__footer p { margin: 2px 0; }
+
+    /* ===== 48mm Termal Format ===== */
+    .receipt-thermal {
+        font-family: 'Courier New', monospace;
+        max-width: 48mm;
+        margin: 0 auto;
+        padding: 4mm 2mm;
+        background: #fff;
+        color: #000;
+        font-size: 10px;
+    }
+    .receipt-thermal__header {
+        text-align: center;
+        margin-bottom: 4px;
+    }
+    .receipt-thermal__company {
+        font-size: 14px;
+        font-weight: 800;
+        margin: 0;
+        letter-spacing: 1px;
+    }
+    .receipt-thermal__subtitle {
+        font-size: 9px;
+        color: #666;
+        margin: 2px 0 0;
+    }
+    .receipt-thermal__divider {
+        border-top: 1px dashed #000;
+        margin: 4px 0;
+    }
+    .receipt-thermal__info {
+        font-size: 9px;
+    }
+    .receipt-thermal__row {
+        display: flex;
+        justify-content: space-between;
+        padding: 1px 0;
+        font-size: 9px;
+        gap: 4px;
+    }
+    .receipt-thermal__row span {
+        color: #555;
+        flex-shrink: 0;
+    }
+    .receipt-thermal__row strong {
+        text-align: right;
+        word-break: break-word;
+    }
+    .receipt-thermal__table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 8px;
+    }
+    .receipt-thermal__table thead th {
+        border-bottom: 1px solid #000;
+        padding: 2px 1px;
+        font-size: 7px;
+        text-transform: uppercase;
+    }
+    .receipt-thermal__table tbody td {
+        padding: 2px 1px;
+        border-bottom: 1px dotted #ccc;
+    }
+    .receipt-thermal__total {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 800;
+        margin-top: 2px;
+        padding-top: 2px;
+        border-top: 2px solid #000;
+    }
+    .receipt-thermal__warranty {
+        margin-top: 4px;
+        padding: 4px 2px;
+        border: 1px dashed #666;
+        font-size: 9px;
+    }
+    .receipt-thermal__warranty p { margin: 0; }
+    .receipt-thermal__footer {
+        text-align: center;
+        margin-top: 6px;
+        font-size: 8px;
+        color: #666;
+    }
+    .receipt-thermal__footer p { margin: 1px 0; }
+
+    /* ===== Print Media Queries ===== */
+    @@media print {
+        /* A4 Print — sadece body'nin direkt çocuklarını gizle, fiş hariç */
+        body.printing-a4 > *:not(#receiptA4) { display: none !important; }
+        body.printing-a4 > #receiptA4 {
+            display: block !important;
+            position: relative !important;
+            width: 100%;
+            padding: 15mm 20mm;
+            margin: 0;
+            background: #fff;
+        }
+
+        /* Thermal Print */
+        body.printing-thermal > *:not(#receiptThermal) { display: none !important; }
+        body.printing-thermal > #receiptThermal {
+            display: block !important;
+            position: relative !important;
+            width: 48mm;
+            padding: 2mm;
+            margin: 0;
+            background: #fff;
+        }
+    }
+</style>
+
+<script>
+function printReceipt(format) {
+    // Modal kapat
+    var modal = bootstrap.Modal.getInstance(document.getElementById('printFormatModal'));
+    if (modal) modal.hide();
+
+    var receiptId = format === 'a4' ? 'receiptA4' : 'receiptThermal';
+    var warrantyId = format === 'a4' ? 'warrantyNoteA4' : 'warrantyNoteThermal';
+    var bodyClass = format === 'a4' ? 'printing-a4' : 'printing-thermal';
+    var receiptEl = document.getElementById(receiptId);
+    var warrantyEl = document.getElementById(warrantyId);
+    var includeWarranty = document.getElementById('includeWarranty').checked;
+
+    if (includeWarranty) {
+        warrantyEl.classList.remove('d-none');
+    } else {
+        warrantyEl.classList.add('d-none');
+    }
+
+    // Fişi body'nin direkt çocuğu yap (parent gizlenmesini önlemek için)
+    var originalParent = receiptEl.parentNode;
+    var originalNext = receiptEl.nextSibling;
+    document.body.appendChild(receiptEl);
+
+    receiptEl.classList.remove('d-none');
+    document.body.classList.add(bodyClass);
+
+    setTimeout(function() {
+        window.print();
+        setTimeout(function() {
+            document.body.classList.remove(bodyClass);
+            receiptEl.classList.add('d-none');
+            // Fişi orijinal yerine geri taşı
+            if (originalNext) {
+                originalParent.insertBefore(receiptEl, originalNext);
+            } else {
+                originalParent.appendChild(receiptEl);
+            }
+        }, 500);
+    }, 200);
+}
+
+(function() {
+    var form = document.getElementById('cancelSaleForm');
+    if (!form) return;
+
+    form.addEventListener('submit', function(e) {
+        var textarea = document.getElementById('cancellationReason');
+        var errorDiv = document.getElementById('cancelReasonError');
+        var val = (textarea.value || '').trim();
+
+        if (val.length < 5) {
+            e.preventDefault();
+            textarea.classList.add('is-invalid');
+            errorDiv.style.display = 'block';
+            textarea.focus();
+            return false;
+        }
+
+        textarea.classList.remove('is-invalid');
+        errorDiv.style.display = 'none';
+    });
+
+    document.getElementById('cancellationReason').addEventListener('input', function() {
+        var val = (this.value || '').trim();
+        if (val.length >= 5) {
+            this.classList.remove('is-invalid');
+            document.getElementById('cancelReasonError').style.display = 'none';
+        }
+    });
+})();
+</script>
+
+@{
+    var marketDeviceIdsJson = TempData["MarketDeviceIds"] as string;
+}
+@if (!string.IsNullOrEmpty(marketDeviceIdsJson))
+{
+<script>
+(function() {
+    var deviceIds = @Html.Raw(marketDeviceIdsJson);
+    if (!deviceIds || deviceIds.length === 0) return;
+
+    var token = document.querySelector('meta[name="RequestVerificationToken"]').getAttribute('content');
+
+    Swal.fire({
+        title: 'Market İlanı',
+        html: 'Satışı iptal edilen <strong>' + deviceIds.length + ' cihazın</strong> markette aktif ilanı bulunuyor.<br>Bu ilanları tekrar aktifleştirmek ister misiniz?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: '<i class="fa-solid fa-check me-1"></i>Evet, Aktifleştir',
+        cancelButtonText: 'Hayır',
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#64748b'
+    }).then(function(result) {
+        if (result.isConfirmed) {
+            fetch('@Url.Action("ReactivateListing", "Market")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify({ deviceIds: deviceIds })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    Swal.fire({ title: 'Başarılı', text: data.message, icon: 'success', timer: 2000, showConfirmButton: false });
+                } else {
+                    Swal.fire({ title: 'Hata', text: data.message, icon: 'error' });
+                }
+            })
+            .catch(function() {
+                Swal.fire({ title: 'Hata', text: 'Bir hata oluştu.', icon: 'error' });
+            });
+        }
+    });
+})();
+</script>
+}

@@ -1,0 +1,224 @@
+@model IEnumerable<TT.Application.DTOs.Waste.WasteRecordReadDto>
+@using TT.Domain.Enums
+@using TT.UI.Helpers
+
+@{
+    ViewData["Title"] = "Zayiler";
+    bool isYonetici = ViewBag.IsYonetici ?? false;
+    var currentStatus = ViewBag.StatusFilter as WasteStatus?;
+    var currentItemType = ViewBag.ItemTypeFilter as string;
+}
+
+<div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="mb-0">Zayiler</h4>
+        <small class="text-muted">@ViewData["Breadcrumb"]</small>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="fa-solid fa-plus me-1"></i> Yeni Zayi Kayd&#305;
+    </a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-circle-check me-2"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-circle-exclamation me-2"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Filtreler -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Index" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Durum</label>
+                <select name="status" class="form-select">
+                    <option value="">T&#252;m&#252;</option>
+                    @foreach (WasteStatus s in Enum.GetValues<WasteStatus>())
+                    {
+                        <option value="@((int)s)" selected="@(currentStatus == s)">@s.ToDisplayString()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Kalem T&#252;r&#252;</label>
+                <select name="itemType" class="form-select">
+                    <option value="">T&#252;m&#252;</option>
+                    <option value="Accessory" selected="@(currentItemType == "Accessory")">Aksesuar</option>
+                    <option value="SparePart" selected="@(currentItemType == "SparePart")">Yedek Par&#231;a</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Ba&#351;lang&#305;&#231;</label>
+                <input type="date" name="startDate" class="form-control" value="@ViewBag.StartDate" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Biti&#351;</label>
+                <input type="date" name="endDate" class="form-control" value="@ViewBag.EndDate" />
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i> Filtrele
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary flex-fill">
+                    <i class="fa-solid fa-rotate-left me-1"></i> S&#305;f&#305;rla
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tablo -->
+<div class="card">
+    <div class="card-body p-0">
+        @if (!Model.Any())
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="fa-solid fa-box-open fa-2x mb-2"></i>
+                <p>Kay&#305;t bulunamad&#305;.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tarih</th>
+                            <th>T&#252;r</th>
+                            <th>Kalem</th>
+                            <th class="text-center">Miktar</th>
+                            <th class="text-end">Birim Maliyet</th>
+                            <th class="text-end">Toplam Maliyet</th>
+                            <th>Durum</th>
+                            <th>Olu&#351;turan</th>
+                            <th>Neden</th>
+                            @if (isYonetici)
+                            {
+                                <th class="text-center">&#304;&#351;lemler</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>@item.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    @if (item.ItemType == "Accessory")
+                                    {
+                                        <span class="badge bg-info text-dark">Aksesuar</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Yedek Par&#231;a</span>
+                                    }
+                                </td>
+                                <td class="fw-semibold">@item.ItemName</td>
+                                <td class="text-center">@item.Quantity</td>
+                                <td class="text-end">&#8378;@item.UnitCost.ToString("N2")</td>
+                                <td class="text-end fw-semibold">&#8378;@item.TotalCost.ToString("N2")</td>
+                                <td>
+                                    @{
+                                        string badgeClass = item.WasteStatus switch
+                                        {
+                                            WasteStatus.PendingApproval => "bg-warning text-dark",
+                                            WasteStatus.Approved        => "bg-success",
+                                            WasteStatus.Rejected        => "bg-danger",
+                                            _                           => "bg-secondary"
+                                        };
+                                    }
+                                    <span class="badge @badgeClass">@item.WasteStatus.ToDisplayString()</span>
+                                </td>
+                                <td>@(item.CreatedByUserName ?? "-")</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.Reason))
+                                    {
+                                        <span title="@item.Reason" class="text-muted"
+                                              style="max-width:150px;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                            @item.Reason
+                                        </span>
+                                    }
+                                    else if (!string.IsNullOrEmpty(item.RejectionNote))
+                                    {
+                                        <span class="text-danger" title="Red: @item.RejectionNote">
+                                            <i class="fa-solid fa-comment-slash me-1"></i>@item.RejectionNote
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&mdash;</span>
+                                    }
+                                </td>
+                                @if (isYonetici)
+                                {
+                                    <td class="text-center">
+                                        @if (item.WasteStatus == WasteStatus.PendingApproval)
+                                        {
+                                            <form asp-action="Approve" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="Id" value="@item.Id" />
+                                                <button type="submit" class="btn btn-sm btn-success me-1"
+                                                        onclick="return confirm('Bu zayi talebini onaylamak istiyor musunuz?\nStok d&#252;&#351;&#252;lecek ve gider kaydedilecektir.')">
+                                                    <i class="fa-solid fa-check"></i> Onayla
+                                                </button>
+                                            </form>
+
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    data-bs-toggle="modal" data-bs-target="#rejectModal-@item.Id">
+                                                <i class="fa-solid fa-xmark"></i> Reddet
+                                            </button>
+
+                                            <!-- Red Modal -->
+                                            <div class="modal fade" id="rejectModal-@item.Id" tabindex="-1">
+                                                <div class="modal-dialog">
+                                                    <div class="modal-content">
+                                                        <form asp-action="Reject" method="post">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="Id" value="@item.Id" />
+                                                            <div class="modal-header">
+                                                                <h5 class="modal-title">Zayi Talebini Reddet</h5>
+                                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                            </div>
+                                                            <div class="modal-body">
+                                                                <p><strong>@item.ItemName</strong> &mdash; @item.Quantity adet</p>
+                                                                <div class="mb-3">
+                                                                    <label class="form-label">
+                                                                        Red Notu <span class="text-muted">(iste&#287;e ba&#287;l&#305;)</span>
+                                                                    </label>
+                                                                    <textarea name="RejectionNote" class="form-control"
+                                                                              rows="3" maxlength="500"></textarea>
+                                                                </div>
+                                                            </div>
+                                                            <div class="modal-footer">
+                                                                <button type="button" class="btn btn-secondary"
+                                                                        data-bs-dismiss="modal">&#304;ptal</button>
+                                                                <button type="submit" class="btn btn-danger">Reddet</button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">&mdash;</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

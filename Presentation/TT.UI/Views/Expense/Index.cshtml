@@ -1,0 +1,207 @@
+@model IEnumerable<ExpenseReadDto>
+
+@{
+    var expenses = Model.ToList();
+    var totalCount = expenses.Count;
+    var recurringCount = expenses.Count(e => e.IsRecurring);
+}
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-money-bill-trend-up me-2" style="color:var(--primary);"></i>Giderler</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Yeni Gider</a>
+</div>
+
+<!-- ??? Summary Cards ??? -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-rotate"></i>
+            </div>
+            <div>
+                <div class="stat-label">Tekrarlayan</div>
+                <div class="stat-value" id="recurringCount">@recurringCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Filters ??? -->
+<div class="part-filters mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small text-muted mb-1">Başlangıç Tarihi</label>
+            <input type="date" id="startDateFilter" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small text-muted mb-1">Bitiş Tarihi</label>
+            <input type="date" id="endDateFilter" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small text-muted mb-1">Arama</label>
+            <div class="category-search-wrap" style="position:relative;">
+                <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:.8rem;"></i>
+                <input type="text" id="expenseSearch" class="form-control" style="padding-left:30px;" placeholder="Gider ara...">
+            </div>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small text-muted mb-1">Kategori</label>
+            <select id="categoryFilter" class="form-select">
+                <option value="">Tümü</option>
+                @foreach (var item in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.ExpenseCategories)
+                {
+                    <option value="@item.Value">@item.Text</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small text-muted mb-1">Periyot</label>
+            <select id="periodFilter" class="form-select">
+                <option value="">Tümü</option>
+                @foreach (var item in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.ExpensePeriods)
+                {
+                    <option value="@item.Value">@item.Text</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-2 text-end">
+            <span class="text-muted" style="font-size:.75rem;" id="expenseResultCount">@totalCount sonuç</span>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Table ??? -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table part-table" id="expenseTable">
+            <thead>
+                <tr>
+                    <th>Kategori</th>
+                    <th class="text-end">Tutar</th>
+                    <th>Açıklama</th>
+                    <th>Tarih</th>
+                    <th class="text-center">Periyot</th>
+                    <th class="text-center">Tekrarlayan</th>
+                    <th style="width:100px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var e in expenses.OrderByDescending(x => x.ExpenseDate))
+                {
+                    var categoryDisplay = e.ExpenseCategory == ExpenseCategory.Other && !string.IsNullOrEmpty(e.CustomCategoryName)
+                        ? e.CustomCategoryName
+                        : e.ExpenseCategory.ToDisplayString();
+                    var searchData = categoryDisplay + " " + (e.Description ?? "");
+                    <tr class="expense-row"
+                        data-category="@((int)e.ExpenseCategory)"
+                        data-period="@((int)e.Period)"
+                        data-date="@e.ExpenseDate.ToString("yyyy-MM-dd")"
+                        data-search="@searchData"
+                        data-recurring="@(e.IsRecurring ? "1" : "0")">
+
+                        <td class="fw-semibold">@categoryDisplay</td>
+                        <td class="text-end fw-semibold" style="color:#ef4444;">&#8378;@e.Amount.ToString("N2")</td>
+                        <td style="font-size:.775rem;">@(e.Description ?? "-")</td>
+                        <td>@e.ExpenseDate.ToString("dd.MM.yyyy")</td>
+                        <td class="text-center">
+                            @{
+                                var periodClass = e.Period switch
+                                {
+                                    ExpensePeriod.Daily => "repair-badge--inspecting",
+                                    ExpensePeriod.Weekly => "repair-badge--pending",
+                                    ExpensePeriod.Monthly => "repair-badge--repaired",
+                                    ExpensePeriod.OneTime => "repair-badge--delivered",
+                                    _ => "repair-badge--pending"
+                                };
+                            }
+                            <span class="repair-badge @periodClass">@e.Period.ToDisplayString()</span>
+                        </td>
+                        <td class="text-center">
+                            @if (e.IsRecurring)
+                            {
+                                <i class="fa-solid fa-check-circle" style="color:#10b981;"></i>
+                            }
+                            else
+                            {
+                                <i class="fa-solid fa-minus" style="color:#94a3b8;"></i>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@e.Id" class="btn btn-sm btn-outline-primary" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                                <form asp-action="Delete" asp-route-id="@e.Id" method="post" class="d-inline" onsubmit="return confirm('Bu gider kaydını silmek istediğinize emin misiniz?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!expenses.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Henüz gider eklenmemiş.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="detail-card d-none mt-3" id="noResults">
+    <div class="detail-card__body text-center py-4">
+        <i class="fa-solid fa-magnifying-glass d-block mb-2" style="font-size:1.5rem;opacity:.25;"></i>
+        <span class="text-muted">Aramanızla eşleşen gider bulunamadı.</span>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('expenseSearch');
+    var startDate = document.getElementById('startDateFilter');
+    var endDate = document.getElementById('endDateFilter');
+    var catFilter = document.getElementById('categoryFilter');
+    var perFilter = document.getElementById('periodFilter');
+    var rows = document.querySelectorAll('.expense-row');
+    var noResults = document.getElementById('noResults');
+    var countEl = document.getElementById('expenseResultCount');
+    var recurringEl = document.getElementById('recurringCount');
+
+    function applyFilters() {
+        var q = search.value;
+        var sd = startDate.value;
+        var ed = endDate.value;
+        var cat = catFilter.value;
+        var per = perFilter.value;
+        var visible = 0;
+        var recurringVisible = 0;
+
+        rows.forEach(function (row) {
+            var matchSearch = TT.matches(row.dataset.search, q);
+            var rowDate = row.dataset.date;
+            var matchStart = !sd || rowDate >= sd;
+            var matchEnd = !ed || rowDate <= ed;
+            var matchCat = !cat || row.dataset.category === cat;
+            var matchPer = !per || row.dataset.period === per;
+            var show = matchSearch && matchStart && matchEnd && matchCat && matchPer;
+            row.style.display = show ? '' : 'none';
+            if (show) {
+                visible++;
+                if (row.dataset.recurring === '1') recurringVisible++;
+            }
+        });
+
+        if (noResults) noResults.classList.toggle('d-none', visible > 0 || rows.length === 0);
+        if (countEl) countEl.textContent = visible + ' sonuç';
+        if (recurringEl) recurringEl.textContent = recurringVisible;
+    }
+
+    if (search) search.addEventListener('input', applyFilters);
+    if (startDate) startDate.addEventListener('change', applyFilters);
+    if (endDate) endDate.addEventListener('change', applyFilters);
+    if (catFilter) catFilter.addEventListener('change', applyFilters);
+    if (perFilter) perFilter.addEventListener('change', applyFilters);
+})();
+
+</script>
+}

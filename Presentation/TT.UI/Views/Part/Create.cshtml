@@ -1,0 +1,143 @@
+@model PartCreateDto
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-plus me-2" style="color:var(--primary);"></i>Yeni Parça</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Geri</a>
+</div>
+
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+    <div class="row g-3">
+        <!-- ?? Left Column ?? -->
+        <div class="col-lg-6">
+
+            <!-- 1. Genel Bilgiler Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-box"></i>
+                    </div>
+                    <h6 class="detail-card__title">Genel Bilgiler</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label asp-for="CategoryId" class="form-label">Kategori</label>
+                        <select asp-for="CategoryId" asp-items="@ViewBag.Categories" class="form-select">
+                            <option value="">Seçiniz</option>
+                        </select>
+                        <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-0">
+                        <label asp-for="Name" class="form-label">Parça Adı</label>
+                        <input asp-for="Name" class="form-control" placeholder="Ör: iPhone 13 Ekran, Samsung A52 Batarya..." />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Fiyatlandırma Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fiyatlandırma</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="PurchasePrice" class="form-label">Alış Fiyatı (&#8378;)</label>
+                            <input asp-for="PurchasePrice" class="form-control" type="number" step="0.01" placeholder="0.00" />
+                            <span asp-validation-for="PurchasePrice" class="text-danger small"></span>
+                            <small class="text-muted" style="font-size:.6rem;"><i class="fa-solid fa-circle-info me-1"></i>İlk alış fiyatı. Sonraki alımlarda ağırlıklı ortalama otomatik hesaplanır.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ?? Right Column ?? -->
+        <div class="col-lg-6">
+
+            <!-- 3. Stok Yönetimi Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--orange">
+                        <i class="fa-solid fa-warehouse"></i>
+                    </div>
+                    <h6 class="detail-card__title">Stok Yönetimi</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="StockQuantity" class="form-label">Stok Miktarı</label>
+                            <input asp-for="StockQuantity" class="form-control" type="number" min="0" placeholder="0" />
+                            <span asp-validation-for="StockQuantity" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="MinStockLevel" class="form-label">Min. Stok Seviyesi</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input asp-for="MinStockLevel" class="form-control" type="number" min="0" placeholder="0" id="partMinStock" />
+                                <span asp-validation-for="MinStockLevel" class="text-danger small"></span>
+                            </div>
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" id="partTrackStockToggle">
+                                <label class="form-check-label" for="partTrackStockToggle" style="font-size:.75rem;color:var(--text-secondary);">Stok takibini kapat</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 p-2 rounded" style="background:rgba(245,158,11,.06);font-size:.75rem;color:var(--text-secondary);">
+                        <i class="fa-solid fa-circle-info me-1" style="color:var(--warning);"></i>
+                        Stok miktarı minimum seviyenin altına düştüğünde uyarı gösterilir. <strong>0</strong> girerseniz sadece stok tükendiğinde uyarı gelir. Takibi kapatırsanız hiçbir stok uyarısı gelmez.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ??? Action Buttons ??? -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Kaydet</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+    $(function () {
+        $('#CategoryId').select2({ theme: 'bootstrap-5', language: 'tr', width: '100%', placeholder: 'Seçiniz', allowClear: true });
+
+        var minStockInput = document.getElementById('partMinStock');
+        var toggle = document.getElementById('partTrackStockToggle');
+        var savedVal = 0;
+        if (parseInt(minStockInput.value) < 0) {
+            toggle.checked = true;
+            minStockInput.disabled = true;
+            minStockInput.value = '0';
+        }
+        toggle.addEventListener('change', function () {
+            if (this.checked) {
+                savedVal = minStockInput.value;
+                minStockInput.disabled = true;
+                minStockInput.value = '0';
+            } else {
+                minStockInput.disabled = false;
+                minStockInput.value = savedVal;
+            }
+        });
+        minStockInput.closest('form').addEventListener('submit', function () {
+            if (toggle.checked) {
+                minStockInput.disabled = false;
+                minStockInput.value = '-1';
+                minStockInput.removeAttribute('min');
+                $(minStockInput).rules('remove', 'min');
+            }
+        });
+    });
+    </script>
+}

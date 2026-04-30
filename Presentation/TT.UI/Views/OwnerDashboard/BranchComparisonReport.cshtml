@@ -1,0 +1,569 @@
+﻿@model TT.Application.Services.OwnerBranchComparisonReportDto
+@using TT.Domain.Utilities
+@{
+    Layout = "_OwnerLayout";
+    ViewData["Title"] = "Şube Karşılaştırma Raporu";
+    ViewData["Breadcrumb"] = "Şube Karşılaştırma Raporu";
+    ViewData["ActiveMenu"] = "BranchComparisonReport";
+
+    var now = TTDateTime.Now;
+}
+
+@functions {
+    static string TrendHtml(decimal current, decimal previous)
+    {
+        if (previous == 0 && current == 0) return "";
+        if (previous == 0) return "<span style=\"font-size:.7rem;font-weight:600;color:#10b981;margin-left:4px;\">&#9650;yeni</span>";
+        decimal pct = Math.Round((current - previous) / Math.Abs(previous) * 100, 1);
+        if (pct == 0) return "";
+        string arrow = pct > 0 ? "&#9650;" : "&#9660;";
+        string color = pct > 0 ? "#10b981" : "#ef4444";
+        return $"<span style=\"font-size:.7rem;font-weight:600;color:{color};margin-left:4px;\">{arrow}%{Math.Abs(pct).ToString("0.#")}</span>";
+    }
+
+    static string TrendHtml(int current, int previous)
+    {
+        return TrendHtml((decimal)current, (decimal)previous);
+    }
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-code-compare me-2" style="color:var(--primary);"></i>&#350;ube Kar&#351;&#305;la&#351;t&#305;rma Raporu</h1>
+</div>
+
+<!-- Month Filter -->
+<div class="card border-0 mb-4" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-2 col-6">
+                <label class="form-label" style="font-size:.8rem;font-weight:600;color:var(--text-muted);">Y&#305;l</label>
+                <select name="year" class="form-select">
+                    @for (int y = now.Year; y >= now.Year - 2; y--)
+                    {
+                        <option value="@y" selected="@(y == Model.Year)">@y</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 col-6">
+                <label class="form-label" style="font-size:.8rem;font-weight:600;color:var(--text-muted);">Ay</label>
+                <select name="month" class="form-select">
+                    @{
+                        var culture = new System.Globalization.CultureInfo("tr-TR");
+                        for (int m = 1; m <= 12; m++)
+                        {
+                            string monthName = culture.DateTimeFormat.GetMonthName(m);
+                            monthName = char.ToUpper(monthName[0], culture) + monthName.Substring(1);
+                            <option value="@m" selected="@(m == Model.Month)">@monthName</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 col-6">
+                <label class="form-label" style="font-size:.8rem;font-weight:600;color:var(--text-muted);">&#350;ubeler</label>
+                <div class="dropdown w-100" id="branchFilterDropdown">
+                    <button class="btn form-select text-start w-100 d-flex justify-content-between align-items-center" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" style="font-size:.85rem;">
+                        @{
+                            bool allSelected = Model.SelectedTenantIds.Count == 0 || Model.SelectedTenantIds.Count == Model.AllBranches.Count;
+                            string btnLabel = allSelected
+                                ? "T\u00fcm\u00fc (" + Model.AllBranches.Count + ")"
+                                : Model.SelectedTenantIds.Count + " \u015fube se\u00e7ili";
+                        }
+                        <span id="branchFilterLabel">@btnLabel</span>
+                    </button>
+                    <ul class="dropdown-menu w-100 px-2 py-2" style="max-height:240px;overflow-y:auto;font-size:.85rem;">
+                        <li class="mb-1">
+                            <label class="dropdown-item rounded d-flex align-items-center gap-2 px-2 py-1" style="cursor:pointer;font-weight:600;">
+                                <input type="checkbox" id="branchSelectAll" style="accent-color:var(--primary);width:16px;height:16px;" />
+                                T&#252;m&#252;n&#252; Se&#231; / Kald&#305;r
+                            </label>
+                        </li>
+                        <li><hr class="dropdown-divider my-1" /></li>
+                        @foreach (var branch in Model.AllBranches)
+                        {
+                            bool isChecked = allSelected || Model.SelectedTenantIds.Contains(branch.TenantId);
+                            <li>
+                                <label class="dropdown-item rounded d-flex align-items-center gap-2 px-2 py-1" style="cursor:pointer;">
+                                    <input type="checkbox" name="tenantIds" value="@branch.TenantId" checked="@isChecked" class="branch-checkbox" style="accent-color:var(--primary);width:16px;height:16px;" />
+                                    @branch.CompanyName
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-2 col-6">
+                <button type="submit" class="btn w-100" style="background:var(--primary);color:#fff;border:none;border-radius:10px;font-weight:600;font-size:.85rem;">
+                    <i class="fa-solid fa-filter me-1"></i>Filtrele
+                </button>
+            </div>
+            <div class="col-md-3 col-12 d-flex align-items-end justify-content-end">
+                <span class="text-muted" style="font-size:.85rem;font-weight:600;">
+                    <i class="fa-regular fa-calendar me-1"></i>@Model.MonthName
+                </span>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Branches.Count > 0)
+{
+    var branchColors = new[] { "#6366f1", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16" };
+
+    <!-- Charts Row: Donut + Bar -->
+    <div class="row g-3 mb-4">
+        <!-- Gelir Dağılımı (Donut) -->
+        <div class="col-lg-5">
+            <div class="card border-0 h-100" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+                <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+                    <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+                        <i class="fa-solid fa-chart-pie me-2" style="color:var(--primary);"></i>Gelir Da&#287;&#305;l&#305;m&#305;
+                    </h6>
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center" style="height:320px;">
+                    <canvas id="branchRevenueDonut"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Şube Gelir & Net Kâr Karşılaştırması (Bar) -->
+        <div class="col-lg-7">
+            <div class="card border-0 h-100" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+                <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+                    <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+                        <i class="fa-solid fa-chart-bar me-2" style="color:var(--primary);"></i>&#350;ube Gelir &amp; Net K&#226;r Kar&#351;&#305;la&#351;t&#305;rmas&#305;
+                    </h6>
+                </div>
+                <div class="card-body" style="height:320px;">
+                    <canvas id="branchRevenueProfit"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Table 1: Şube Gelirleri -->
+<div class="card border-0 mb-4" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+        <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+            <i class="fa-solid fa-money-bill-wave me-2" style="color:#10b981;"></i>&#350;ube Gelirleri &#8212; @Model.MonthName
+        </h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.85rem;">
+                <thead>
+                    <tr style="background:var(--bg-secondary);">
+                        <th style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">&#350;ube</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Cihaz Geliri</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Aksesuar Geliri</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Tamir Geliri</th>
+                        <th class="text-center" style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">Toplam &amp; Trend</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Branches)
+                    {
+                        bool isBest = Model.BestBranchTenantId == b.TenantId && Model.Branches.Count > 1;
+                        string rowStyle = isBest ? "background:rgba(99,102,241,.04);" : "";
+
+                        <tr style="@rowStyle">
+                            <td style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span style="font-weight:600;color:var(--text-primary);">@b.CompanyName</span>
+                                    @if (isBest)
+                                    {
+                                        <span class="badge" style="background:rgba(99,102,241,.15);color:#6366f1;font-size:.7rem;padding:.2em .55em;border-radius:6px;">
+                                            <i class="fa-solid fa-crown me-1" style="font-size:.6rem;"></i>En &#304;yi
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                <div>
+                                    <div style="font-weight:600;color:var(--text-primary);">&#8378;@b.DeviceRevenue.ToString("N0")</div>
+                                    <div style="font-size:.75rem;color:var(--text-muted);">@b.DeviceSalesCount adet</div>
+                                    <div style="font-size:.75rem;font-weight:600;color:@(b.DeviceProfit >= 0 ? "#10b981" : "#ef4444");">K&#226;r: &#8378;@b.DeviceProfit.ToString("N0")</div>
+                                </div>
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                <div>
+                                    <div style="font-weight:600;color:var(--text-primary);">&#8378;@b.AccessoryRevenue.ToString("N0")</div>
+                                    <div style="font-size:.75rem;color:var(--text-muted);">@b.AccessorySalesCount adet</div>
+                                    <div style="font-size:.75rem;font-weight:600;color:@(b.AccessoryProfit >= 0 ? "#10b981" : "#ef4444");">K&#226;r: &#8378;@b.AccessoryProfit.ToString("N0")</div>
+                                </div>
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                <div>
+                                    <div style="font-weight:600;color:var(--text-primary);">&#8378;@b.RepairRevenue.ToString("N0")</div>
+                                    <div style="font-size:.75rem;color:var(--text-muted);">@b.RepairCount adet</div>
+                                    <div style="font-size:.75rem;font-weight:600;color:@(b.RepairProfit >= 0 ? "#10b981" : "#ef4444");">K&#226;r: &#8378;@b.RepairProfit.ToString("N0")</div>
+                                </div>
+                            </td>
+                            <td class="text-center" style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                <div>
+                                    <div style="font-weight:600;color:var(--text-primary);">&#8378;@b.TotalSalesRevenue.ToString("N0") @Html.Raw(TrendHtml(b.TotalSalesRevenue, b.PrevMonthRevenue))</div>
+                                    <div style="font-size:.75rem;color:var(--text-muted);">@b.CompletedRepairs tamir @Html.Raw(TrendHtml(b.CompletedRepairs, b.PrevMonthCompletedRepairs))</div>
+                                    @{
+                                        string npColor = b.NetProfit >= 0 ? "#10b981" : "#ef4444";
+                                    }
+                                    <div style="font-size:.75rem;font-weight:600;color:@npColor;">Net: &#8378;@b.NetProfit.ToString("N0") @Html.Raw(TrendHtml(b.NetProfit, b.PrevMonthNetProfit))</div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    @{
+                        var totDevProfit = Model.Branches.Sum(b => b.DeviceProfit);
+                        var totAccProfit = Model.Branches.Sum(b => b.AccessoryProfit);
+                        var totRepProfit = Model.Branches.Sum(b => b.RepairProfit);
+                    }
+                    <tr style="background:var(--bg-secondary);font-weight:700;">
+                        <td style="padding:.75rem 1.25rem;border:none;color:var(--text-primary);">Toplam</td>
+                        <td class="text-center" style="padding:.75rem;border:none;">
+                            <div style="color:var(--text-primary);">&#8378;@Model.Branches.Sum(b => b.DeviceRevenue).ToString("N0")</div>
+                            <div style="font-size:.75rem;color:var(--text-muted);font-weight:500;">@Model.Branches.Sum(b => b.DeviceSalesCount) adet</div>
+                            <div style="font-size:.75rem;color:@(totDevProfit >= 0 ? "#10b981" : "#ef4444");">K&#226;r: &#8378;@totDevProfit.ToString("N0")</div>
+                        </td>
+                        <td class="text-center" style="padding:.75rem;border:none;">
+                            <div style="color:var(--text-primary);">&#8378;@Model.Branches.Sum(b => b.AccessoryRevenue).ToString("N0")</div>
+                            <div style="font-size:.75rem;color:var(--text-muted);font-weight:500;">@Model.Branches.Sum(b => b.AccessorySalesCount) adet</div>
+                            <div style="font-size:.75rem;color:@(totAccProfit >= 0 ? "#10b981" : "#ef4444");">K&#226;r: &#8378;@totAccProfit.ToString("N0")</div>
+                        </td>
+                        <td class="text-center" style="padding:.75rem;border:none;">
+                            <div style="color:var(--text-primary);">&#8378;@Model.Branches.Sum(b => b.RepairRevenue).ToString("N0")</div>
+                            <div style="font-size:.75rem;color:var(--text-muted);font-weight:500;">@Model.Branches.Sum(b => b.RepairCount) adet</div>
+                            <div style="font-size:.75rem;color:@(totRepProfit >= 0 ? "#10b981" : "#ef4444");">K&#226;r: &#8378;@totRepProfit.ToString("N0")</div>
+                        </td>
+                        @{
+                            var totRevenue = Model.Branches.Sum(b => b.TotalSalesRevenue);
+                            var totPrevRevenue = Model.Branches.Sum(b => b.PrevMonthRevenue);
+                            var totNetProfit = Model.Branches.Sum(b => b.NetProfit);
+                            var totPrevNetProfit = Model.Branches.Sum(b => b.PrevMonthNetProfit);
+                            var totCompleted = Model.Branches.Sum(b => b.CompletedRepairs);
+                            var totPrevCompleted = Model.Branches.Sum(b => b.PrevMonthCompletedRepairs);
+                        }
+                        <td class="text-center" style="padding:.75rem 1.25rem;border:none;">
+                            <div style="color:var(--text-primary);">&#8378;@totRevenue.ToString("N0") @Html.Raw(TrendHtml(totRevenue, totPrevRevenue))</div>
+                            <div style="font-size:.75rem;color:var(--text-muted);font-weight:500;">@totCompleted tamir @Html.Raw(TrendHtml(totCompleted, totPrevCompleted))</div>
+                            <div style="font-size:.75rem;color:@(totNetProfit >= 0 ? "#10b981" : "#ef4444");">Net: &#8378;@totNetProfit.ToString("N0") @Html.Raw(TrendHtml(totNetProfit, totPrevNetProfit))</div>
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Table 2: Giderler -->
+<div class="card border-0" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+        <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+            <i class="fa-solid fa-file-invoice-dollar me-2" style="color:#ef4444;"></i>Giderler &#8212; @Model.MonthName
+        </h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.85rem;">
+                <thead>
+                    <tr style="background:var(--bg-secondary);">
+                        <th style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">&#350;ube</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Genel Gider</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Sat&#305;lan Mal&#305;n Maliyeti</th>
+                        <th class="text-center" style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">Personel Say&#305;s&#305;</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Branches)
+                    {
+                        <tr>
+                            <td style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                <span style="font-weight:600;color:var(--text-primary);">@b.CompanyName</span>
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;font-weight:600;color:#ef4444;">
+                                &#8378;@b.TotalExpenses.ToString("N0")
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;font-weight:600;color:#f59e0b;">
+                                &#8378;@b.TotalSMM.ToString("N0")
+                            </td>
+                            <td class="text-center" style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                <span class="badge" style="background:rgba(99,102,241,.12);color:#6366f1;font-size:.8rem;padding:.35em .7em;border-radius:8px;">@b.StaffCount</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr style="background:var(--bg-secondary);font-weight:700;">
+                        <td style="padding:.75rem 1.25rem;border:none;color:var(--text-primary);">Toplam</td>
+                        <td class="text-center" style="padding:.75rem;border:none;color:#ef4444;">&#8378;@Model.Branches.Sum(b => b.TotalExpenses).ToString("N0")</td>
+                        <td class="text-center" style="padding:.75rem;border:none;color:#f59e0b;">&#8378;@Model.Branches.Sum(b => b.TotalSMM).ToString("N0")</td>
+                        <td class="text-center" style="padding:.75rem 1.25rem;border:none;color:var(--text-primary);">@Model.Branches.Sum(b => b.StaffCount)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Table 3: Performans Göstergeleri -->
+<div class="card border-0 mt-4" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+        <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+            <i class="fa-solid fa-gauge-high me-2" style="color:var(--primary);"></i>Performans G&#246;stergeleri &#8212; @Model.MonthName
+        </h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.85rem;">
+                <thead>
+                    <tr style="background:var(--bg-secondary);">
+                        <th style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">&#350;ube</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Ort. Tamir S&#252;resi</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">&#304;ptal Oran&#305;</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">M&#252;&#351;teri Ba&#351;&#305;na Gelir</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Personel Ba&#351;&#305;na Gelir</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">En &#199;ok Satan</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Kritik Stok</th>
+                        <th class="text-center" style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">Stok Devir</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Branches)
+                    {
+                        <tr>
+                            <td style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                <span style="font-weight:600;color:var(--text-primary);">@b.CompanyName</span>
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                @if (b.AverageRepairDays > 0)
+                                {
+                                    <span style="font-weight:600;color:var(--text-primary);">@b.AverageRepairDays g&#252;n</span>
+                                }
+                                else
+                                {
+                                    <span style="color:var(--text-muted);">&#8212;</span>
+                                }
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                @{
+                                    string cancelColor = b.RepairCancellationRate <= 5 ? "#10b981" : b.RepairCancellationRate <= 15 ? "#f59e0b" : "#ef4444";
+                                }
+                                <span style="font-weight:600;color:@cancelColor;">%@b.RepairCancellationRate.ToString("0.#")</span>
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;font-weight:600;color:var(--text-primary);">
+                                &#8378;@b.AverageRevenuePerCustomer.ToString("N0")
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;font-weight:600;color:var(--text-primary);">
+                                &#8378;@b.RevenuePerStaff.ToString("N0")
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                @if (!string.IsNullOrEmpty(b.TopSellingStaffName))
+                                {
+                                    <span style="font-weight:600;color:var(--text-primary);">@b.TopSellingStaffName</span>
+                                }
+                                else
+                                {
+                                    <span style="color:var(--text-muted);">&#8212;</span>
+                                }
+                            </td>
+                            <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                @{
+                                    string stockColor = b.CriticalStockRate <= 10 ? "#10b981" : b.CriticalStockRate <= 25 ? "#f59e0b" : "#ef4444";
+                                }
+                                <span style="font-weight:600;color:@stockColor;">%@b.CriticalStockRate.ToString("0.#")</span>
+                            </td>
+                            <td class="text-center" style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;font-weight:600;color:var(--text-primary);">
+                                @b.StockTurnoverRate.ToString("0.##")x
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @if (Model.Branches.Count > 0)
+    {
+        var branchColors = new[] { "#6366f1", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16" };
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        <script>
+        (function () {
+            var labels = [@Html.Raw(string.Join(",", Model.Branches.Select(b => "'" + b.CompanyName.Replace("'", "\\'") + "'")))];
+            var revenues = [@Html.Raw(string.Join(",", Model.Branches.Select(b => b.TotalSalesRevenue.ToString(inv))))];
+            var profits = [@Html.Raw(string.Join(",", Model.Branches.Select(b => b.NetProfit.ToString(inv))))];
+            var colors = [@Html.Raw(string.Join(",", Model.Branches.Select((b, i) => "'" + branchColors[i % branchColors.Length] + "'")))];
+
+            // Donut Chart: Gelir Dağılımı
+            var total = revenues.reduce(function (a, b) { return a + b; }, 0);
+            function pct(v) { return total > 0 ? ((v / total) * 100).toFixed(1) : '0'; }
+            var donutLabels = labels.map(function (name, i) { return name + ' %' + pct(revenues[i]); });
+
+            new Chart(document.getElementById('branchRevenueDonut'), {
+                type: 'doughnut',
+                data: {
+                    labels: donutLabels,
+                    datasets: [{
+                        data: revenues,
+                        backgroundColor: colors,
+                        borderColor: '#fff',
+                        borderWidth: 3,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'Inter', size: 11.5 },
+                                color: '#6b7280',
+                                padding: 16,
+                                usePointStyle: true,
+                                pointStyleWidth: 10
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleFont: { family: 'Inter', size: 12 },
+                            bodyFont: { family: 'Inter', size: 12 },
+                            padding: 10,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (ctx) {
+                                    var t = ctx.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                                    var p = t > 0 ? ((ctx.parsed / t) * 100).toFixed(1) : 0;
+                                    return ' \u20BA' + ctx.parsed.toLocaleString('tr-TR') + ' (%' + p + ')';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Bar Chart: Şube Gelir & Net Kâr Karşılaştırması
+            var profitColors = profits.map(function (v) { return v >= 0 ? '#3b82f6' : '#ef4444'; });
+
+            new Chart(document.getElementById('branchRevenueProfit'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Sat\u0131\u015f Geliri',
+                            data: revenues,
+                            backgroundColor: '#22c55e',
+                            borderRadius: 8,
+                            borderSkipped: false,
+                            barPercentage: 0.6,
+                            categoryPercentage: 0.7
+                        },
+                        {
+                            label: 'Net K\u00e2r',
+                            data: profits,
+                            backgroundColor: profitColors,
+                            borderRadius: 8,
+                            borderSkipped: false,
+                            barPercentage: 0.6,
+                            categoryPercentage: 0.7
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'Inter', size: 11.5 },
+                                color: '#6b7280',
+                                padding: 16,
+                                usePointStyle: true,
+                                pointStyleWidth: 10,
+                                generateLabels: function (chart) {
+                                    return [
+                                        { text: 'Sat\u0131\u015f Geliri', fillStyle: '#22c55e', strokeStyle: '#22c55e', pointStyle: 'rectRounded' },
+                                        { text: 'Net K\u00e2r', fillStyle: '#3b82f6', strokeStyle: '#3b82f6', pointStyle: 'rectRounded' }
+                                    ];
+                                }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleFont: { family: 'Inter', size: 12 },
+                            bodyFont: { family: 'Inter', size: 12 },
+                            padding: 10,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (ctx) {
+                                    return ' ' + ctx.dataset.label + ': \u20BA' + ctx.parsed.y.toLocaleString('tr-TR', { minimumFractionDigits: 0 });
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Inter', size: 12, weight: '600' }, color: '#6b7280' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0,0,0,.04)' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#9ca3af',
+                                callback: function (v) { return '\u20BA' + v.toLocaleString('tr-TR'); }
+                            }
+                        }
+                    }
+                }
+            });
+        })();
+        </script>
+    }
+    <script>
+    (function () {
+        var selectAll = document.getElementById('branchSelectAll');
+        var checkboxes = document.querySelectorAll('.branch-checkbox');
+        var label = document.getElementById('branchFilterLabel');
+        var totalCount = @Model.AllBranches.Count;
+
+        function updateLabel() {
+            var checked = document.querySelectorAll('.branch-checkbox:checked').length;
+            if (checked === 0 || checked === totalCount) {
+                label.textContent = 'T\u00fcm\u00fc (' + totalCount + ')';
+            } else {
+                label.textContent = checked + ' \u015fube se\u00e7ili';
+            }
+        }
+
+        function updateSelectAll() {
+            var checked = document.querySelectorAll('.branch-checkbox:checked').length;
+            selectAll.checked = checked === totalCount;
+            selectAll.indeterminate = checked > 0 && checked < totalCount;
+        }
+
+        if (selectAll) {
+            var allChecked = document.querySelectorAll('.branch-checkbox:checked').length;
+            selectAll.checked = allChecked === totalCount;
+
+            selectAll.addEventListener('change', function () {
+                checkboxes.forEach(function (cb) { cb.checked = selectAll.checked; });
+                updateLabel();
+            });
+        }
+
+        checkboxes.forEach(function (cb) {
+            cb.addEventListener('change', function () {
+                updateSelectAll();
+                updateLabel();
+            });
+        });
+    })();
+    </script>
+}

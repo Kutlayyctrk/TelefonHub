@@ -1,0 +1,409 @@
+@model ExpenseReportViewModel
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-money-bill-trend-up me-2" style="color:var(--danger);"></i>Gider Raporları</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+<!-- Tarih Filtre Barı -->
+<div class="report-filter-bar mb-4">
+    <form method="post" asp-action="Expenses" id="reportForm">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar me-1"></i>Başlangıç Tarihi</label>
+                <input type="date" asp-for="StartDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar-check me-1"></i>Bitiş Tarihi</label>
+                <input type="date" asp-for="EndDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-solid fa-bolt me-1"></i>Hızlı Seçim</label>
+                <div class="report-quick-filters">
+                    <button type="button" class="report-quick-btn" onclick="setRange('monthly')">
+                        <i class="fa-solid fa-calendar-days"></i> Bu Ay
+                    </button>
+                    <button type="button" class="report-quick-btn" onclick="setRange('quarterly')">
+                        <i class="fa-solid fa-calendar"></i> 3 Ay
+                    </button>
+                    <button type="button" class="report-quick-btn" onclick="setRange('yearly')">
+                        <i class="fa-solid fa-calendar-plus"></i> 1 Yıl
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-danger w-100">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>Rapor Oluştur
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@if (Model.HasData)
+{
+    <!-- ??? Metric Cards ??? -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--red">
+                <div class="dash-metric__icon"><i class="fa-solid fa-turkish-lira-sign"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Toplam Gider</span>
+                    <span class="dash-metric__value">&#8378;@Model.TotalExpenses.ToString("N2")</span>
+                    <span class="dash-metric__subtext">@Model.Expenses.Count kayıt</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-money-bill-wave"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--orange">
+                <div class="dash-metric__icon"><i class="fa-solid fa-chart-line"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Aylık Ortalama</span>
+                    <span class="dash-metric__value">&#8378;@Model.MonthlyAverage.ToString("N2")</span>
+                    <span class="dash-metric__subtext">aylık</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-chart-line"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--purple">
+                <div class="dash-metric__icon"><i class="fa-solid fa-trophy"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">En Yüksek Kategori</span>
+                    <span class="dash-metric__value" style="font-size:1rem;">@Model.HighestCategoryName</span>
+                    <span class="dash-metric__subtext">&#8378;@Model.HighestCategoryAmount.ToString("N2")</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-trophy"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--blue">
+                <div class="dash-metric__icon"><i class="fa-solid fa-rotate"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Tekrarlayan Giderler</span>
+                    <span class="dash-metric__value">@Model.RecurringCount</span>
+                    <span class="dash-metric__subtext">adet</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-rotate"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ??? Charts Row 1: Pie + Line ??? -->
+    <div class="row g-3 mb-4">
+        <!-- Kategorilere Göre Dağılım (Pie) -->
+        <div class="col-lg-5">
+            <div class="dash-card">
+                <div class="dash-card__header">
+                    <h3><i class="fa-solid fa-chart-pie me-2"></i>Kategorilere Göre Dağılım</h3>
+                </div>
+                <div class="dash-card__body d-flex align-items-center justify-content-center" style="height:320px;">
+                    <canvas id="categoryPieChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Aylık Gider Trendi (Line) -->
+        <div class="col-lg-7">
+            <div class="dash-card">
+                <div class="dash-card__header">
+                    <h3><i class="fa-solid fa-chart-area me-2"></i>Aylık Gider Trendi</h3>
+                </div>
+                <div class="dash-card__body" style="height:320px;">
+                    <canvas id="monthlyTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ??? Charts Row 2: Bar ??? -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="dash-card">
+                <div class="dash-card__header">
+                    <h3><i class="fa-solid fa-chart-bar me-2"></i>Periyoda Göre Giderler</h3>
+                </div>
+                <div class="dash-card__body" style="height:280px;">
+                    <canvas id="periodBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="dash-card">
+                <div class="dash-card__header">
+                    <h3><i class="fa-solid fa-chart-column me-2"></i>Kategorilere Göre Tutar</h3>
+                </div>
+                <div class="dash-card__body" style="height:280px;">
+                    <canvas id="categoryBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ??? Recent Expenses Table ??? -->
+    <div class="table-card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fa-solid fa-clock-rotate-left me-2"></i>Son Giderler</span>
+            <span class="badge bg-danger bg-opacity-10 text-danger">@Math.Min(Model.Expenses.Count, 10) / @Model.Expenses.Count kayıt</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Tarih</th>
+                        <th>Kategori</th>
+                        <th class="text-end">Tutar (&#8378;)</th>
+                        <th class="text-center">Periyot</th>
+                        <th class="text-center">Tekrarlayan</th>
+                        <th>Açıklama</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Model.Expenses.OrderByDescending(x => x.ExpenseDate).Take(10))
+                    {
+                        <tr>
+                            <td>@e.ExpenseDate.ToString("dd.MM.yyyy")</td>
+                            <td class="fw-semibold">@e.CategoryDisplayName</td>
+                            <td class="text-end fw-semibold" style="color:#ef4444;">&#8378;@e.Amount.ToString("N2")</td>
+                            <td class="text-center">
+                                @{
+                                    var periodClass = e.Period switch
+                                    {
+                                        ExpensePeriod.Daily => "repair-badge--inspecting",
+                                        ExpensePeriod.Weekly => "repair-badge--pending",
+                                        ExpensePeriod.Monthly => "repair-badge--repaired",
+                                        ExpensePeriod.OneTime => "repair-badge--delivered",
+                                        _ => "repair-badge--pending"
+                                    };
+                                }
+                                <span class="repair-badge @periodClass">@e.PeriodDisplayName</span>
+                            </td>
+                            <td class="text-center">
+                                @if (e.IsRecurring)
+                                {
+                                    <i class="fa-solid fa-check-circle" style="color:#10b981;"></i>
+                                }
+                                else
+                                {
+                                    <i class="fa-solid fa-minus" style="color:#94a3b8;"></i>
+                                }
+                            </td>
+                            <td style="font-size:.775rem;">@(e.Description ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Export & Yazdır -->
+    <div class="report-export-bar mb-4">
+        <div class="report-export-bar__info">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <span>@Model.StartDate.ToString("dd.MM.yyyy") — @Model.EndDate.ToString("dd.MM.yyyy") tarih aralığı</span>
+        </div>
+        <div class="report-export-bar__actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print me-1"></i>Yazdır
+            </button>
+        </div>
+    </div>
+}
+else if (ViewContext.HttpContext.Request.Method == "POST")
+{
+    <div class="alert alert-info mt-3">
+        <i class="fa-solid fa-info-circle me-2"></i>Seçilen tarih aralığında gider bulunamadı.
+    </div>
+}
+
+@section Scripts {
+    <script>
+        function setRange(type) {
+            const today = new Date();
+            const format = (d) => {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+
+            let start = new Date(today);
+
+            if (type === 'monthly') {
+                start.setMonth(today.getMonth() - 1);
+            } else if (type === 'quarterly') {
+                start.setMonth(today.getMonth() - 3);
+            } else if (type === 'yearly') {
+                start.setFullYear(today.getFullYear() - 1);
+            }
+
+            document.getElementById('StartDate').value = format(start);
+            document.getElementById('EndDate').value = format(today);
+        }
+
+        @if (Model.HasData)
+        {
+            var catColors = new[] { "#dc2626", "#f97316", "#2563eb", "#a855f7", "#22c55e", "#ec4899", "#06b6d4", "#eab308" };
+            var categoryLabels = Model.CategoryBreakdown.Keys.ToList();
+            var categoryValues = Model.CategoryBreakdown.Values.ToList();
+            var monthLabels = Model.MonthlyTrend.Keys.ToList();
+            var monthValues = Model.MonthlyTrend.Values.ToList();
+            var periodLabels = Model.PeriodBreakdown.Keys.ToList();
+            var periodValues = Model.PeriodBreakdown.Values.ToList();
+
+            <text>
+            // ??? PIE CHART: Category Distribution ???
+            (function () {
+                var labels = [@Html.Raw(string.Join(",", categoryLabels.Select(l => $"'{l}'")))];
+                var data = [@Html.Raw(string.Join(",", categoryValues.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture))))];
+                var total = data.reduce((a, b) => a + b, 0);
+                function pct(v) { return total > 0 ? ((v / total) * 100).toFixed(0) : 0; }
+                var pctLabels = labels.map((l, i) => l + ' %' + pct(data[i]));
+                var colors = [@Html.Raw(string.Join(",", categoryLabels.Select((_, i) => $"'{catColors[i % catColors.Length]}'")))];
+
+                new Chart(document.getElementById('categoryPieChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: pctLabels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: colors,
+                            borderColor: '#fff',
+                            borderWidth: 3,
+                            hoverOffset: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { font: { family: 'Inter', size: 11.5 }, color: '#6b7280', padding: 14, usePointStyle: true, pointStyleWidth: 10 }
+                            },
+                            tooltip: {
+                                backgroundColor: '#1e293b', titleFont: { family: 'Inter', size: 12 }, bodyFont: { family: 'Inter', size: 12 }, padding: 10, cornerRadius: 8,
+                                callbacks: { label: function (ctx) { var t = ctx.dataset.data.reduce((a, b) => a + b, 0); var p = t > 0 ? ((ctx.parsed / t) * 100).toFixed(1) : 0; return ' \u20BA' + ctx.parsed.toLocaleString('tr-TR') + ' (%' + p + ')'; } }
+                            }
+                        }
+                    }
+                });
+            })();
+
+            // ??? LINE CHART: Monthly Trend ???
+            (function () {
+                var labels = [@Html.Raw(string.Join(",", monthLabels.Select(l => $"'{l}'")))];
+                var data = [@Html.Raw(string.Join(",", monthValues.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture))))];
+
+                new Chart(document.getElementById('monthlyTrendChart'), {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Gider',
+                            data: data,
+                            borderColor: '#dc2626',
+                            backgroundColor: 'rgba(220,38,38,0.08)',
+                            fill: true,
+                            tension: 0.35,
+                            pointBackgroundColor: '#dc2626',
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            borderWidth: 2.5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#1e293b', titleFont: { family: 'Inter', size: 12 }, bodyFont: { family: 'Inter', size: 12 }, padding: 10, cornerRadius: 8,
+                                callbacks: { label: function (ctx) { return ' \u20BA' + ctx.parsed.y.toLocaleString('tr-TR', { minimumFractionDigits: 2 }); } }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11.5 }, color: '#6b7280' } },
+                            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,.04)' }, ticks: { font: { family: 'Inter', size: 11 }, color: '#9ca3af', callback: function (v) { return '\u20BA' + v.toLocaleString('tr-TR'); } } }
+                        }
+                    }
+                });
+            })();
+
+            // ??? BAR CHART: Period Breakdown ???
+            (function () {
+                var labels = [@Html.Raw(string.Join(",", periodLabels.Select(l => $"'{l}'")))];
+                var data = [@Html.Raw(string.Join(",", periodValues.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture))))];
+                var colors = ['#f97316', '#2563eb', '#a855f7', '#22c55e'];
+
+                new Chart(document.getElementById('periodBarChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: colors.slice(0, labels.length),
+                            borderRadius: 8,
+                            borderSkipped: false,
+                            barPercentage: .55
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#1e293b', titleFont: { family: 'Inter', size: 12 }, bodyFont: { family: 'Inter', size: 12 }, padding: 10, cornerRadius: 8,
+                                callbacks: { label: function (ctx) { return ' \u20BA' + ctx.parsed.y.toLocaleString('tr-TR', { minimumFractionDigits: 2 }); } }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 12, weight: '600' }, color: '#6b7280' } },
+                            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,.04)' }, ticks: { font: { family: 'Inter', size: 11 }, color: '#9ca3af', callback: function (v) { return '\u20BA' + v.toLocaleString('tr-TR'); } } }
+                        }
+                    }
+                });
+            })();
+
+            // ??? BAR CHART: Category Amounts ???
+            (function () {
+                var labels = [@Html.Raw(string.Join(",", categoryLabels.Select(l => $"'{l}'")))];
+                var data = [@Html.Raw(string.Join(",", categoryValues.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture))))];
+                var colors = [@Html.Raw(string.Join(",", categoryLabels.Select((_, i) => $"'{catColors[i % catColors.Length]}'")))];
+
+                new Chart(document.getElementById('categoryBarChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: colors,
+                            borderRadius: 8,
+                            borderSkipped: false,
+                            barPercentage: .6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: 'y',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#1e293b', titleFont: { family: 'Inter', size: 12 }, bodyFont: { family: 'Inter', size: 12 }, padding: 10, cornerRadius: 8,
+                                callbacks: { label: function (ctx) { return ' \u20BA' + ctx.parsed.x.toLocaleString('tr-TR', { minimumFractionDigits: 2 }); } }
+                            }
+                        },
+                        scales: {
+                            y: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11.5, weight: '600' }, color: '#6b7280' } },
+                            x: { beginAtZero: true, grid: { color: 'rgba(0,0,0,.04)' }, ticks: { font: { family: 'Inter', size: 11 }, color: '#9ca3af', callback: function (v) { return '\u20BA' + v.toLocaleString('tr-TR'); } } }
+                        }
+                    }
+                });
+            })();
+            </text>
+        }
+    </script>
+}

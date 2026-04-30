@@ -1,0 +1,233 @@
+@model List<SmsPackageRequestReadDto>
+@{
+    ViewData["Title"] = "SMS Paketi";
+    ViewData["Breadcrumb"] = "SMS Paketi";
+    var hasPendingRequest = (bool)(ViewBag.HasPendingRequest ?? false);
+    var hasActivePackage = (bool)(ViewBag.HasActivePackage ?? false);
+    var currentPlan = (SubscriptionPlan)(ViewBag.CurrentPlan ?? SubscriptionPlan.Trial);
+    var smsIncludedInPlan = (bool)(ViewBag.SmsIncludedInPlan ?? false);
+    var smsStartDate = ViewBag.SmsPackageStartDate as DateTime?;
+    var smsEndDate = ViewBag.SmsPackageEndDate as DateTime?;
+    var iyzicoSmsRef = ViewBag.IyzicoSmsSubscriptionReferenceCode as string;
+    var isSmsCancelled = (bool)(ViewBag.IsSmsCancelled ?? false);
+}
+
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fa-solid fa-comment-sms me-2" style="color:var(--primary);"></i>SMS Paketi</h1>
+</div>
+
+@if (currentPlan == SubscriptionPlan.Solo || currentPlan == SubscriptionPlan.Trial)
+{
+    <!-- Solo/Trial: SMS kullan&#305;lamaz -->
+    <div class="form-card text-center py-5">
+        <div style="width:80px;height:80px;border-radius:50%;background:rgba(239,68,68,.1);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+            <i class="fa-solid fa-lock" style="font-size:2rem;color:#ef4444;"></i>
+        </div>
+        <h2 style="font-weight:800;color:var(--text-primary);margin-bottom:8px;">SMS Paketi Kullan&#305;lam&#305;yor</h2>
+        <p style="color:var(--text-secondary);max-width:480px;margin:0 auto 16px;font-size:.9rem;line-height:1.7;">
+            SMS paketi yaln&#305;zca <strong>Ekip</strong> ve <strong>Zincir</strong> paket abonelerine sunulmaktad&#305;r.
+            SMS &#246;zelli&#287;inden yararlanmak i&#231;in l&#252;tfen plan&#305;n&#305;z&#305; y&#252;kseltin.
+        </p>
+        <a href="@Url.Action("Renew", "Subscription")" class="btn btn-primary">
+            <i class="fa-solid fa-crown me-1"></i>Plan&#305;m&#305; Y&#252;kselt
+        </a>
+    </div>
+}
+else if (smsIncludedInPlan)
+{
+    <!-- Yeni aboneler: SMS aboneli&#287;e dahil -->
+    <div class="form-card text-center py-5">
+        <div style="width:80px;height:80px;border-radius:50%;background:rgba(16,185,129,.1);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+            <i class="fa-solid fa-check-circle" style="font-size:2rem;color:#10b981;"></i>
+        </div>
+        <h2 style="font-weight:800;color:var(--text-primary);margin-bottom:8px;">SMS &#214;zelli&#287;iniz Aktif</h2>
+        <p style="color:var(--text-secondary);max-width:520px;margin:0 auto 16px;font-size:.9rem;line-height:1.7;">
+            SMS g&#246;nderme &#246;zelli&#287;iniz aboneli&#287;inizle birlikte yenilenmektedir.
+            Tamiri tamamlanan i&#351;lemlerinizde m&#252;&#351;terilerinize otomatik SMS g&#246;nderilmektedir.
+        </p>
+        <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.15);">
+            <i class="fa-solid fa-infinity" style="color:#10b981;"></i>
+            <span style="font-size:.85rem;font-weight:600;color:#065f46;">Aboneli&#287;iniz aktif oldu&#287;u s&#252;rece SMS &#246;zelli&#287;i dahildir</span>
+        </div>
+    </div>
+}
+else if (hasActivePackage)
+{
+    <!-- Eski aboneler: Ayr&#305; SMS paketi aktif -->
+    <div class="form-card text-center py-5">
+        <div style="width:80px;height:80px;border-radius:50%;background:@(isSmsCancelled ? "rgba(239,68,68,.1)" : "rgba(16,185,129,.1)");display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+            <i class="fa-solid @(isSmsCancelled ? "fa-times-circle" : "fa-check-circle")" style="font-size:2rem;color:@(isSmsCancelled ? "#ef4444" : "#10b981");"></i>
+        </div>
+        <h2 style="font-weight:800;color:var(--text-primary);margin-bottom:8px;">@(isSmsCancelled ? "SMS Paketiniz \u0130ptal Edildi" : "SMS Paketiniz Aktif")</h2>
+        <p style="color:var(--text-secondary);max-width:480px;margin:0 auto 16px;font-size:.9rem;line-height:1.7;">
+            @if (isSmsCancelled)
+            {
+                <text>SMS paketiniz iptal edildi. Mevcut d&#246;nemin sonuna kadar kullanmaya devam edebilirsiniz.</text>
+            }
+            else
+            {
+                <text>SMS &#246;zelli&#287;iniz aktiftir. Her ay &#8378;400 KDV dahil otomatik olarak kart&#305;n&#305;zdan tahsil edilir.</text>
+            }
+        </p>
+        @if (smsStartDate.HasValue || smsEndDate.HasValue)
+        {
+            <div class="d-flex justify-content-center gap-3 flex-wrap mt-3">
+                @if (smsStartDate.HasValue)
+                {
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.12);">
+                        <i class="fa-solid fa-calendar-check" style="color:#3b82f6;font-size:.8rem;"></i>
+                        <span style="font-size:.8rem;color:var(--text-secondary);">Ba&#351;lang&#305;&#231;: <strong style="color:var(--text-primary);">@smsStartDate.Value.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR"))</strong></span>
+                    </div>
+                }
+                @if (smsEndDate.HasValue)
+                {
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.12);">
+                        <i class="fa-solid fa-calendar-xmark" style="color:#ef4444;font-size:.8rem;"></i>
+                        <span style="font-size:.8rem;color:var(--text-secondary);">@(isSmsCancelled ? "Biti\u015f" : "Sonraki Yenileme"): <strong style="color:var(--text-primary);">@smsEndDate.Value.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR"))</strong></span>
+                    </div>
+                }
+            </div>
+        }
+        @if (!isSmsCancelled && !string.IsNullOrEmpty(iyzicoSmsRef))
+        {
+            <div style="margin-top:1.5rem;border-top:1px solid var(--border-light);padding-top:1rem;">
+                <form asp-action="CancelSmsSubscription" method="post" style="display:inline;"
+                      onsubmit="return confirm('SMS paketinizi iptal etmek istedi\u011finize emin misiniz?\n\nMevcut d\u00f6nemin sonuna kadar kullanmaya devam edebilirsiniz.');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm" style="color:#dc2626;font-size:.8rem;font-weight:600;padding:.25rem .5rem;">
+                        <i class="fa-solid fa-times-circle me-1"></i>SMS Paketini \u0130ptal Et
+                    </button>
+                </form>
+            </div>
+        }
+        @if (isSmsCancelled)
+        {
+            <div style="margin-top:1.5rem;">
+                <a href="@Url.Action("SmsPackagePayment", "Subscription")" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-rotate me-1"></i>Yeniden Ba&#351;lat
+                </a>
+            </div>
+        }
+    </div>
+}
+else if (hasPendingRequest)
+{
+    <!-- Bekleyen talep var -->
+    <div class="form-card text-center py-5">
+        <div style="width:80px;height:80px;border-radius:50%;background:rgba(251,191,36,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+            <i class="fa-solid fa-clock" style="font-size:2rem;color:#f59e0b;"></i>
+        </div>
+        <h2 style="font-weight:800;color:var(--text-primary);margin-bottom:8px;">Bekleyen Talebiniz Var</h2>
+        <p style="color:var(--text-secondary);max-width:480px;margin:0 auto 16px;font-size:.9rem;line-height:1.7;">
+            Zaten onay bekleyen bir SMS paketi talebiniz bulunmaktad&#305;r.
+            Talebinizin onaylanmas&#305;n&#305; veya reddedilmesini beklemeniz gerekmektedir.
+        </p>
+    </div>
+}
+else
+{
+    <!-- Eski aboneler: SMS paketi sat&#305;n alma ekran&#305; (500&#8378;/ay KDV Dahil) -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8 mx-auto">
+            <div class="form-card">
+                <div class="text-center mb-4">
+                    <div style="width:64px;height:64px;border-radius:50%;background:rgba(99,102,241,.1);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+                        <i class="fa-solid fa-comment-sms" style="font-size:1.5rem;color:#6366f1;"></i>
+                    </div>
+                    <h3 style="font-weight:700;color:var(--text-primary);">SMS &#214;zelli&#287;i Al</h3>
+                    <p style="color:var(--text-secondary);font-size:.9rem;max-width:480px;margin:0 auto;">
+                        SMS paketi ile tamiri tamamlanan cihazlar i&#231;in m&#252;&#351;terilerinize otomatik bilgilendirme SMS&#39;i g&#246;nderilir.
+                    </p>
+                </div>
+
+                <div class="row g-3 mb-4 justify-content-center">
+                    <div class="col-md-5">
+                        <div class="p-4 rounded-3 text-center" style="background:rgba(99,102,241,.06);border:2px solid rgba(99,102,241,.2);">
+                            <div style="font-size:.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">Ayl&#305;k Paket</div>
+                            <div style="font-size:2rem;font-weight:800;color:var(--text-primary);margin:8px 0;">&#8378;400</div>
+                            <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px;">KDV Dahil &middot; Her ay otomatik yenilenir</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <a href="@Url.Action("SmsPackagePayment", "Subscription")" class="btn btn-primary btn-lg">
+                        <i class="fa-solid fa-credit-card me-1"></i>&#214;deme Yap
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.Any())
+{
+    <div class="table-card mt-4">
+        <h5 class="mb-3"><i class="fa-solid fa-history me-2"></i>SMS Paketi Taleplerim</h5>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Periyot</th>
+                        <th>Talep Tarihi</th>
+                        <th>Durum</th>
+                        <th>Detay</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td>
+                                <span class="badge-status" style="background:rgba(59,130,246,.1);color:#3b82f6;padding:.3em .7em;border-radius:1rem;">
+                                    @(r.BillingPeriod == BillingPeriod.Annual ? "Y\u0131ll\u0131k" : "Ayl\u0131k")
+                                </span>
+                            </td>
+                            <td>@r.RequestDate.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                @switch (r.RequestStatus)
+                                {
+                                    case RenewalRequestStatus.Pending:
+                                        <span class="badge badge-pending">
+                                            <i class="fa-solid fa-clock me-1"></i>Beklemede
+                                        </span>
+                                        break;
+                                    case RenewalRequestStatus.Approved:
+                                        <span class="badge badge-approved">
+                                            <i class="fa-solid fa-check me-1"></i>Onayland&#305;
+                                        </span>
+                                        break;
+                                    case RenewalRequestStatus.Rejected:
+                                        <span class="badge badge-rejected">
+                                            <i class="fa-solid fa-times me-1"></i>Reddedildi
+                                        </span>
+                                        break;
+                                }
+                            </td>
+                            <td>
+                                @if (r.RequestStatus == RenewalRequestStatus.Approved && r.ApprovedDate.HasValue)
+                                {
+                                    <span style="color:var(--success);font-size:.8rem;">
+                                        <i class="fa-solid fa-calendar-check me-1"></i>@r.ApprovedDate.Value.ToString("dd.MM.yyyy")
+                                    </span>
+                                }
+                                else if (r.RequestStatus == RenewalRequestStatus.Rejected && !string.IsNullOrEmpty(r.RejectedReason))
+                                {
+                                    <span style="color:var(--danger);font-size:.8rem;" title="@r.RejectedReason">
+                                        <i class="fa-solid fa-info-circle me-1"></i>@(r.RejectedReason.Length > 40 ? r.RejectedReason[..40] + "..." : r.RejectedReason)
+                                    </span>
+                                }
+                                else if (!string.IsNullOrEmpty(r.Notes))
+                                {
+                                    <span style="color:var(--text-muted);font-size:.8rem;" title="@r.Notes">
+                                        <i class="fa-solid fa-note-sticky me-1"></i>@(r.Notes.Length > 40 ? r.Notes[..40] + "..." : r.Notes)
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

@@ -1,0 +1,387 @@
+﻿@model List<DeviceReadDto>
+@using TT.Domain.Constants
+@{
+    Layout = null;
+    var companyName = ViewBag.CompanyName as string ?? "��letme";
+    var firstDevice = Model.FirstOrDefault();
+    var sellerName = firstDevice?.SellerName ?? "-";
+    var sellerPhone = firstDevice?.SellerPhone ?? "-";
+    var sellerIdNumber = firstDevice?.SellerIdNumber ?? "-";
+    var sellerAddress = firstDevice?.SellerAddress ?? "-";
+    var identityFrontUrl = firstDevice?.IdentityFrontPhotoUrl;
+    var identityBackUrl = firstDevice?.IdentityBackPhotoUrl;
+    var purchaseDate = firstDevice?.CreatedDate ?? DateTime.UtcNow;
+    var totalAmount = Model.Sum(d => d.PurchasePrice);
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2. El Cihaz Al&#305;m Tutana&#287;&#305;</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 13px;
+            color: #1a1a1a;
+            background: #f0f0f0;
+        }
+
+        .receipt-page {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 20px auto;
+            padding: 20mm 18mm;
+            background: #fff;
+            box-shadow: 0 2px 20px rgba(0,0,0,.15);
+            position: relative;
+        }
+
+        .receipt-header {
+            text-align: center;
+            margin-bottom: 24px;
+            border-bottom: 2px solid #222;
+            padding-bottom: 14px;
+        }
+
+        .receipt-header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .receipt-header .company-name {
+            font-size: 14px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .receipt-date {
+            text-align: right;
+            font-size: 12px;
+            margin-bottom: 16px;
+            color: #333;
+        }
+
+        .receipt-section {
+            margin-bottom: 18px;
+        }
+
+        .receipt-section h3 {
+            font-size: 14px;
+            font-weight: 700;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 4px;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            gap: 6px 12px;
+            font-size: 13px;
+        }
+
+        .info-grid .label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .info-grid .value {
+            color: #1a1a1a;
+            border-bottom: 1px dotted #ccc;
+            padding-bottom: 2px;
+        }
+
+        .device-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            font-size: 12px;
+        }
+
+        .device-table th {
+            background: #f5f5f5;
+            border: 1px solid #ccc;
+            padding: 6px 8px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 11px;
+        }
+
+        .device-table td {
+            border: 1px solid #ccc;
+            padding: 6px 8px;
+        }
+
+        .device-table tfoot td {
+            font-weight: 700;
+            background: #f9f9f9;
+        }
+
+        .beyan-box {
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            padding: 14px 16px;
+            margin-top: 12px;
+            background: #fafafa;
+            font-size: 12.5px;
+            line-height: 1.7;
+            text-align: justify;
+        }
+
+        .identity-section {
+            display: flex;
+            gap: 24px;
+            margin-top: 14px;
+            justify-content: center;
+        }
+
+        .identity-box {
+            text-align: center;
+            flex: 1;
+            max-width: 260px;
+        }
+
+        .identity-box .identity-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        .identity-box .identity-frame {
+            border: 2px dashed #bbb;
+            border-radius: 6px;
+            min-height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #fafafa;
+        }
+
+        .identity-box .identity-frame img {
+            max-width: 100%;
+            max-height: 160px;
+            object-fit: contain;
+        }
+
+        .identity-box .identity-frame .no-photo {
+            color: #bbb;
+            font-size: 12px;
+            font-style: italic;
+        }
+
+        .signature-section {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 40px;
+            padding-top: 10px;
+        }
+
+        .signature-box {
+            text-align: center;
+            width: 40%;
+        }
+
+        .signature-box .sig-line {
+            border-top: 1px solid #333;
+            margin-top: 50px;
+            padding-top: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .signature-box .sig-name {
+            font-size: 11px;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        .no-print-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #222;
+            padding: 12px 24px;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            z-index: 1000;
+        }
+
+        .no-print-bar button {
+            padding: 10px 28px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s;
+        }
+
+        .btn-print {
+            background: #3b82f6;
+            color: #fff;
+        }
+
+        .btn-print:hover {
+            background: #2563eb;
+        }
+
+        .btn-back {
+            background: #6b7280;
+            color: #fff;
+        }
+
+        .btn-back:hover {
+            background: #4b5563;
+        }
+
+        @@media print {
+            body { background: #fff; }
+            .receipt-page { margin: 0; box-shadow: none; padding: 15mm; }
+            .no-print-bar { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="receipt-page">
+        <!-- Header -->
+        <div class="receipt-header">
+            <h1>2. EL C&#304;HAZ ALIM TUTANA&#286;I</h1>
+            <div class="company-name">@Html.Raw(System.Net.WebUtility.HtmlEncode(companyName))</div>
+        </div>
+
+        <!-- Date -->
+        <div class="receipt-date">
+            <strong>Tarih:</strong> @purchaseDate.ToLocalTime().ToString("dd.MM.yyyy")
+            &nbsp;&nbsp;
+            <strong>Saat:</strong> @purchaseDate.ToLocalTime().ToString("HH:mm")
+        </div>
+
+        <!-- Seller Info -->
+        <div class="receipt-section">
+            <h3>Sat&#305;c&#305;n&#305;n Bilgileri</h3>
+            <div class="info-grid">
+                <span class="label">Ad Soyad:</span>
+                <span class="value">@Html.Raw(System.Net.WebUtility.HtmlEncode(sellerName))</span>
+                <span class="label">Telefon:</span>
+                <span class="value">@Html.Raw(System.Net.WebUtility.HtmlEncode(sellerPhone))</span>
+                <span class="label">TCK / Pasaport No:</span>
+                <span class="value">@Html.Raw(System.Net.WebUtility.HtmlEncode(sellerIdNumber))</span>
+                <span class="label">Adres:</span>
+                <span class="value">@Html.Raw(System.Net.WebUtility.HtmlEncode(sellerAddress))</span>
+            </div>
+        </div>
+
+        <!-- Device Info -->
+        <div class="receipt-section">
+            <h3>Cihaz Bilgileri</h3>
+            <table class="device-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Marka / Model</th>
+                        <th>IMEI</th>
+                        <th>Haf&#305;za</th>
+                        <th style="text-align:right;">Tutar (&#8378;)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int i = 0; i < Model.Count; i++)
+                    {
+                        var d = Model[i];
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td>@(d.BrandName ?? "-") @(d.ModelName ?? "")</td>
+                            <td>@(d.IMEI ?? "-")</td>
+                            <td>@(d.Storage ?? "-")</td>
+                            <td style="text-align:right;">@d.PurchasePrice.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4" style="text-align:right;">Toplam:</td>
+                        <td style="text-align:right;">@totalAmount.ToString("N2") &#8378;</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Beyan -->
+        <div class="receipt-section">
+            <h3>BEYAN</h3>
+            <div class="beyan-box">
+                Yukar&#305;da bilgileri yaz&#305;l&#305; cihaz&#305;, kendi r&#305;zamla, <strong>@Html.Raw(System.Net.WebUtility.HtmlEncode(companyName))</strong> ad&#305;na
+                <strong>@totalAmount.ToString("N2") &#8378;</strong> (T&#252;rkLiras&#305;) kar&#351;&#305;l&#305;&#287;&#305;nda satt&#305;m.
+                Cihaz m&#252;lkiyetinin &#351;ahs&#305;ma ait oldu&#287;unu, &#231;al&#305;nt&#305; veya su&#231; unsuru ta&#351;&#305;mad&#305;&#287;&#305;n&#305;,
+                cihazla ilgili do&#287;abilecek her t&#252;rl&#252; hukuki ve cezai sorumlulu&#287;u kabul ve beyan ederim.
+            </div>
+        </div>
+
+        <!-- Identity Photos -->
+        <div class="receipt-section">
+            <h3>Kimlik Foto&#287;raflar&#305;</h3>
+            <div class="identity-section">
+                <div class="identity-box">
+                    <div class="identity-label">Kimlik &#214;n Y&#252;z&#252;</div>
+                    <div class="identity-frame">
+                        @if (!string.IsNullOrEmpty(identityFrontUrl))
+                        {
+                            <img src="@identityFrontUrl" alt="Kimlik &#214;n Y&#252;z" />
+                        }
+                        else
+                        {
+                            <span class="no-photo">Foto&#287;raf y&#252;klenmedi</span>
+                        }
+                    </div>
+                </div>
+                <div class="identity-box">
+                    <div class="identity-label">Kimlik Arka Y&#252;z&#252;</div>
+                    <div class="identity-frame">
+                        @if (!string.IsNullOrEmpty(identityBackUrl))
+                        {
+                            <img src="@identityBackUrl" alt="Kimlik Arka Y&#252;z" />
+                        }
+                        else
+                        {
+                            <span class="no-photo">Foto&#287;raf y&#252;klenmedi</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Signatures -->
+        <div class="signature-section">
+            <div class="signature-box">
+                <div class="sig-line">Al&#305;c&#305; (&#304;&#351;letme)</div>
+                <div class="sig-name">@Html.Raw(System.Net.WebUtility.HtmlEncode(companyName))</div>
+            </div>
+            <div class="signature-box">
+                <div class="sig-line">Sat&#305;c&#305;</div>
+                <div class="sig-name">@Html.Raw(System.Net.WebUtility.HtmlEncode(sellerName))</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Bar -->
+    <div class="no-print-bar">
+        <button class="btn-print" onclick="window.print();">
+            <span>&#128424; Tutana&#287;&#305; Yazd&#305;r</span>
+        </button>
+        <button class="btn-back" onclick="window.location.href='@Url.Action("Create", "Purchase")';">
+            &#8592; Al&#305;m Sayfas&#305;na D&#246;n
+        </button>
+    </div>
+</body>
+</html>

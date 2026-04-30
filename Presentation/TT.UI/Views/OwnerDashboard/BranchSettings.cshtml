@@ -1,0 +1,150 @@
+@model List<TT.Application.Services.OwnerBranchSettingsDto>
+@{
+    Layout = "_OwnerLayout";
+    ViewData["Title"] = "\u015eube Ayarlar\u0131";
+    ViewData["Breadcrumb"] = "\u015eube Ayarlar\u0131";
+    ViewData["ActiveMenu"] = "BranchSettings";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-sliders me-2" style="color:var(--primary);"></i>&#350;ube Ayarlar&#305;</h1>
+</div>
+
+<div class="card border-0" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+        <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+            <i class="fa-solid fa-eye me-2" style="color:var(--primary);"></i>K&#226;r G&#246;r&#252;n&#252;rl&#252;&#287;&#252; Y&#246;netimi
+        </h6>
+    </div>
+    <div class="card-body">
+        <p class="text-muted mb-4" style="font-size:.85rem;">
+            <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+            Bu ayar, her &#351;ubedeki <strong>Y&#246;netici</strong> rol&#252;ne sahip kullan&#305;c&#305;lar&#305;n maliyet ve k&#226;r bilgilerini g&#246;r&#252;p g&#246;remeyece&#287;ini kontrol eder.
+            Kapal&#305; konuma getirdi&#287;inizde y&#246;neticiler sat&#305;&#351; maliyetini, k&#226;r marj&#305;n&#305; ve raporlar&#305; g&#246;remez.
+            <strong>Bu de&#287;i&#351;iklik an&#305;nda ge&#231;erli olur.</strong>
+        </p>
+
+        @if (Model.Count == 0)
+        {
+            <div class="text-center text-muted py-4">
+                <i class="fa-solid fa-store-slash fa-2x mb-2 d-block" style="opacity:.3;"></i>
+                Hen&#252;z &#351;ubeniz bulunmuyor.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" style="font-size:.85rem;">
+                    <thead>
+                        <tr style="background:var(--bg-secondary);">
+                            <th style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">&#350;ube</th>
+                            <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Y&#246;netici K&#226;r G&#246;rebilir</th>
+                            <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;width:100px;">Durum</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var branch in Model)
+                        {
+                            <tr>
+                                <td style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="fa-solid fa-store" style="color:var(--primary);font-size:.9rem;"></i>
+                                        <span style="font-weight:600;color:var(--text-primary);">@branch.CompanyName</span>
+                                    </div>
+                                </td>
+                                <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                    <div class="form-check form-switch d-flex justify-content-center mb-0">
+                                        <input class="form-check-input profit-toggle"
+                                               type="checkbox"
+                                               role="switch"
+                                               data-tenant-id="@branch.TenantId"
+                                               data-branch-name="@branch.CompanyName"
+                                               @(branch.ManagerCanViewProfit ? "checked" : "")
+                                               style="width:3rem;height:1.5rem;cursor:pointer;" />
+                                    </div>
+                                </td>
+                                <td class="text-center" style="padding:.75rem;border-color:var(--border);vertical-align:middle;">
+                                    <span class="badge profit-status-badge-@branch.TenantId @(branch.ManagerCanViewProfit ? "" : "bg-danger")"
+                                          style="@(branch.ManagerCanViewProfit ? "background:rgba(16,185,129,.12);color:#10b981;" : "")font-size:.8rem;padding:.35em .7em;border-radius:8px;">
+                                        @(branch.ManagerCanViewProfit ? "A\u00e7\u0131k" : "Kapal\u0131")
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function() {
+    document.querySelectorAll('.profit-toggle').forEach(function(toggle) {
+        toggle.addEventListener('change', function() {
+            var tenantId = parseInt(this.dataset.tenantId);
+            var branchName = this.dataset.branchName;
+            var canViewProfit = this.checked;
+            var toggleEl = this;
+
+            var actionText = canViewProfit
+                ? '<strong>' + branchName + '</strong> \u015fubesindeki y\u00f6neticiler k\u00e2r bilgilerini <span class="text-success fw-bold">g\u00f6rebilecek</span>.'
+                : '<strong>' + branchName + '</strong> \u015fubesindeki y\u00f6neticiler k\u00e2r bilgilerini <span class="text-danger fw-bold">g\u00f6remeyecek</span>.';
+
+            Swal.fire({
+                title: 'K\u00e2r G\u00f6r\u00fcn\u00fcrl\u00fc\u011f\u00fc',
+                html: actionText + '<br><small class="text-muted mt-2 d-block">Bu de\u011fi\u015fiklik an\u0131nda ge\u00e7erli olacakt\u0131r.</small>',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Onayla',
+                cancelButtonText: 'Vazge\u00e7',
+                confirmButtonColor: '#6366f1',
+                cancelButtonColor: '#94a3b8'
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    var token = document.querySelector('meta[name="RequestVerificationToken"]').getAttribute('content');
+                    fetch('@Url.Action("ToggleManagerCanViewProfit", "OwnerDashboard")', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': token
+                        },
+                        body: JSON.stringify({ tenantId: tenantId, canViewProfit: canViewProfit })
+                    })
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) {
+                        if (data.success) {
+                            var badge = document.querySelector('.profit-status-badge-' + tenantId);
+                            if (badge) {
+                                badge.textContent = canViewProfit ? 'A\u00e7\u0131k' : 'Kapal\u0131';
+                                badge.className = 'badge profit-status-badge-' + tenantId + (canViewProfit ? '' : ' bg-danger');
+                                badge.style.cssText = canViewProfit
+                                    ? 'background:rgba(16,185,129,.12);color:#10b981;font-size:.8rem;padding:.35em .7em;border-radius:8px;'
+                                    : 'font-size:.8rem;padding:.35em .7em;border-radius:8px;';
+                            }
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'G\u00fcncellendi',
+                                text: data.message,
+                                timer: 1500,
+                                showConfirmButton: false
+                            });
+                        } else {
+                            toggleEl.checked = !canViewProfit;
+                            Swal.fire('Hata', data.message, 'error');
+                        }
+                    })
+                    .catch(function() {
+                        toggleEl.checked = !canViewProfit;
+                        Swal.fire('Hata', 'Ba\u011flant\u0131 hatas\u0131 olu\u015ftu.', 'error');
+                    });
+                } else {
+                    toggleEl.checked = !canViewProfit;
+                }
+            });
+        });
+    });
+})();
+</script>
+}

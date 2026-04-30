@@ -1,0 +1,184 @@
+@using TT.Application.DTOs.Part
+@using TT.Application.DTOs.Accessory
+@{
+    var lowStockParts = (List<PartReadDto>)ViewBag.LowStockParts;
+    var lowStockAccessories = (List<AccessoryReadDto>)ViewBag.LowStockAccessories;
+    var totalCount = lowStockParts.Count + lowStockAccessories.Count;
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-triangle-exclamation me-2" style="color:#f59e0b;"></i>D&#252;&#351;&#252;k Stok</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i>Dashboard'a D&#246;n
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam D&#252;&#351;&#252;k Stok</div>
+                <div class="stat-value" style="color:#d97706;">@totalCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-microchip"></i>
+            </div>
+            <div>
+                <div class="stat-label">Yedek Par&#231;a</div>
+                <div class="stat-value">@lowStockParts.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-headphones"></i>
+            </div>
+            <div>
+                <div class="stat-label">Aksesuar</div>
+                <div class="stat-value">@lowStockAccessories.Count</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (lowStockParts.Any())
+{
+<div class="table-card mb-4">
+    <div class="card-header bg-transparent border-bottom py-3">
+        <h5 class="mb-0"><i class="fa-solid fa-microchip me-2 text-primary"></i>D&#252;&#351;&#252;k Stoklu Yedek Par&#231;alar <span class="badge bg-warning text-dark ms-2">@lowStockParts.Count</span></h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Par&#231;a Ad&#305;</th>
+                    <th>Kategori</th>
+                    <th class="text-center">Stok</th>
+                    <th class="text-center">Min. Stok</th>
+                    <th class="text-center">Durum</th>
+                    <th style="width:80px;">&#304;&#351;lem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in lowStockParts.OrderBy(x => x.StockQuantity))
+                {
+                    var rowClass = p.StockQuantity == 0 ? "part-row--danger" : "part-row--warning";
+                    <tr class="@rowClass">
+                        <td class="fw-semibold">@p.Name</td>
+                        <td>@p.CategoryName</td>
+                        <td class="text-center">
+                            <span class="d-inline-flex align-items-center gap-1">
+                                @p.StockQuantity
+                                @if (p.StockQuantity == 0)
+                                {
+                                    <i class="fa-solid fa-circle-xmark" style="color:var(--danger);font-size:.7rem;"></i>
+                                }
+                                else
+                                {
+                                    <i class="fa-solid fa-triangle-exclamation" style="color:var(--warning);font-size:.7rem;"></i>
+                                }
+                            </span>
+                        </td>
+                        <td class="text-center">@p.MinStockLevel</td>
+                        <td class="text-center">
+                            @if (p.StockQuantity == 0)
+                            {
+                                <span class="repair-badge repair-badge--unpaid"><i class="fa-solid fa-circle"></i> T&#252;kendi</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-circle"></i> D&#252;&#351;&#252;k</span>
+                            }
+                        </td>
+                        <td>
+                            <a asp-controller="Part" asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary" title="D&#252;zenle">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+}
+
+@if (lowStockAccessories.Any())
+{
+<div class="table-card mb-4">
+    <div class="card-header bg-transparent border-bottom py-3">
+        <h5 class="mb-0"><i class="fa-solid fa-headphones me-2" style="color:#10b981;"></i>D&#252;&#351;&#252;k Stoklu Aksesuarlar <span class="badge bg-warning text-dark ms-2">@lowStockAccessories.Count</span></h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Aksesuar Ad&#305;</th>
+                    <th>Kategori</th>
+                    <th class="text-center">Stok</th>
+                    <th class="text-center">Min. Stok</th>
+                    <th class="text-center">Durum</th>
+                    <th style="width:80px;">&#304;&#351;lem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in lowStockAccessories.OrderBy(x => x.StockQuantity))
+                {
+                    var rowClass = a.StockQuantity == 0 ? "part-row--danger" : "part-row--warning";
+                    <tr class="@rowClass">
+                        <td class="fw-semibold">@a.Name</td>
+                        <td>@a.CategoryName</td>
+                        <td class="text-center">
+                            <span class="d-inline-flex align-items-center gap-1">
+                                @a.StockQuantity
+                                @if (a.StockQuantity == 0)
+                                {
+                                    <i class="fa-solid fa-circle-xmark" style="color:var(--danger);font-size:.7rem;"></i>
+                                }
+                                else
+                                {
+                                    <i class="fa-solid fa-triangle-exclamation" style="color:var(--warning);font-size:.7rem;"></i>
+                                }
+                            </span>
+                        </td>
+                        <td class="text-center">@a.MinStockLevel</td>
+                        <td class="text-center">
+                            @if (a.StockQuantity == 0)
+                            {
+                                <span class="repair-badge repair-badge--unpaid"><i class="fa-solid fa-circle"></i> T&#252;kendi</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-circle"></i> D&#252;&#351;&#252;k</span>
+                            }
+                        </td>
+                        <td>
+                            <a asp-controller="Accessory" asp-action="Edit" asp-route-id="@a.Id" class="btn btn-sm btn-outline-primary" title="D&#252;zenle">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+}
+
+@if (!lowStockParts.Any() && !lowStockAccessories.Any())
+{
+<div class="table-card">
+    <div class="text-center text-muted py-5">
+        <i class="fa-solid fa-check-circle fa-2x mb-2 d-block" style="color:#10b981;opacity:.5;"></i>
+        T&#252;m stoklar yeterli seviyede. D&#252;&#351;&#252;k stoklu &#252;r&#252;n bulunmuyor.
+    </div>
+</div>
+}

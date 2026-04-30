@@ -1,0 +1,125 @@
+@model IEnumerable<DeviceBrandReadDto>
+
+@{
+    var modelCounts = ViewBag.ModelCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
+    var brands = Model.ToList();
+    var colors = new[] { "blue", "purple", "orange", "green" };
+    var icons = new[] { "fa-apple-whole", "fa-mobile-screen-button", "fa-tablet-screen-button", "fa-laptop", "fa-display", "fa-gamepad", "fa-headset", "fa-tv" };
+}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-copyright me-2" style="color:var(--primary);"></i>Cihaz Markaları</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Yeni Marka</a>
+</div>
+
+<!-- Summary + Search -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-copyright"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Marka</div>
+                <div class="stat-value">@brands.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(139,92,246,.1);color:#8b5cf6;">
+                <i class="fa-solid fa-tablet-screen-button"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Model</div>
+                <div class="stat-value">@modelCounts.Values.Sum()</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-12 col-xl-6">
+        <div class="stat-card d-flex align-items-center" style="height:100%;">
+            <div class="category-search-wrap w-100">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="brandSearch" class="form-control" placeholder="Marka ara...">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Brand Grid -->
+@if (brands.Any())
+{
+    <div class="row g-3" id="brandGrid">
+        @for (var i = 0; i < brands.Count; i++)
+        {
+            var b = brands[i];
+            var color = colors[i % colors.Length];
+            var icon = icons[i % icons.Length];
+            modelCounts.TryGetValue(b.Id, out var count);
+
+            <div class="col-sm-6 col-md-4 col-xl-3 brand-item" data-name="@b.Name.ToLower()">
+                <div class="category-card category-card--@color">
+                    <div class="category-card__icon">
+                        <i class="fa-solid @icon"></i>
+                    </div>
+                    <div class="category-card__body">
+                        <h6 class="category-card__name">@b.Name</h6>
+                        <span class="category-card__count">@count Model</span>
+                        <span class="category-card__date">@b.CreatedDate.ToString("dd.MM.yyyy")</span>
+                    </div>
+                    <div class="category-card__actions">
+                        <a asp-action="Edit" asp-route-id="@b.Id" class="btn btn-sm btn-outline-primary" title="Düzenle">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </a>
+                        <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Pasife Al">
+                                <i class="fa-solid fa-eye-slash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="detail-card">
+        <div class="detail-card__body text-center py-5">
+            <i class="fa-solid fa-inbox d-block mb-2" style="font-size:2rem;opacity:.25;"></i>
+            <span class="text-muted">Henüz marka eklenmemiş.</span>
+        </div>
+    </div>
+}
+
+<!-- No Results (hidden by default) -->
+<div class="detail-card d-none" id="noResults">
+    <div class="detail-card__body text-center py-4">
+        <i class="fa-solid fa-magnifying-glass d-block mb-2" style="font-size:1.5rem;opacity:.25;"></i>
+        <span class="text-muted">Aramanızla eşleşen marka bulunamadı.</span>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('brandSearch');
+    if (!search) return;
+    search.addEventListener('input', function () {
+        var q = this.value;
+        var items = document.querySelectorAll('.brand-item');
+        var visible = 0;
+        items.forEach(function (item) {
+            var match = TT.matches(item.dataset.name, q);
+            item.style.display = match ? '' : 'none';
+            if (match) visible++;
+        });
+        var noResults = document.getElementById('noResults');
+        if (noResults) {
+            noResults.classList.toggle('d-none', visible > 0);
+        }
+    });
+})();
+</script>
+}

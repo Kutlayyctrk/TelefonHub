@@ -1,0 +1,279 @@
+@model TT.Application.DTOs.Support.SupportConversationDetailDto
+@using TT.Domain.Enums
+@{
+    Layout = "_AdminLayout";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h1 class="mb-1"><i class="fa-solid fa-comments me-2" style="color:var(--primary);"></i>@Model.Subject</h1>
+        <small class="text-muted">
+            <strong>@(Model.TenantCompanyName ?? $"Tenant #{Model.TenantId}")</strong>
+            <span class="mx-1">&#183;</span>
+            @Model.CreatedByUserName
+            <span class="mx-1">&#183;</span>
+            @Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")
+            <span class="mx-2">
+                @switch (Model.ConversationStatus)
+                {
+                    case SupportConversationStatus.Open:
+                        <span class="badge bg-info">A&#231;&#305;k</span>
+                        break;
+                    case SupportConversationStatus.WaitingForAdmin:
+                        <span class="badge bg-warning text-dark">Yan&#305;t Bekleyen</span>
+                        break;
+                    case SupportConversationStatus.WaitingForTenant:
+                        <span class="badge bg-primary">Yan&#305;tland&#305;</span>
+                        break;
+                    case SupportConversationStatus.Closed:
+                        <span class="badge bg-secondary">Kapal&#305;</span>
+                        break;
+                }
+            </span>
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        @if (Model.ConversationStatus != SupportConversationStatus.Closed)
+        {
+            <form action="/Admin/SupportChat/Close" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="conversationId" value="@Model.Id" />
+                <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Bu konusmay&#305; kapatmak istediginize emin misiniz?');">
+                    <i class="fa-solid fa-lock me-1"></i>Kapat
+                </button>
+            </form>
+        }
+        else
+        {
+            <form action="/Admin/SupportChat/Reopen" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="conversationId" value="@Model.Id" />
+                <button type="submit" class="btn btn-outline-success btn-sm">
+                    <i class="fa-solid fa-lock-open me-1"></i>Yeniden A&#231;
+                </button>
+            </form>
+        }
+        <a href="/Admin/SupportChat" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Geri D&#246;n
+        </a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-exclamation-circle me-1"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card">
+            <div class="card-body p-0">
+                <!-- Mesaj Listesi -->
+                <div id="chatMessages" style="max-height:500px;overflow-y:auto;padding:1.25rem;">
+                    @foreach (var msg in Model.Messages)
+                    {
+                        <div class="d-flex mb-3 @(msg.IsFromAdmin ? "flex-row-reverse" : "")">
+                            <div style="max-width:75%;min-width:200px;">
+                                <div class="rounded-3 p-3 @(msg.IsFromAdmin ? "" : "bg-light border")"
+                                     style="@(msg.IsFromAdmin ? "background:var(--primary);color:#fff;" : "")">
+                                    <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:.75rem;opacity:.7;">
+                                        <strong>@msg.SenderName</strong>
+                                        <span class="ms-2">@msg.CreatedDate.ToString("HH:mm")</span>
+                                    </div>
+                                    <div style="white-space:pre-wrap;word-break:break-word;font-size:.875rem;">@msg.Message</div>
+                                </div>
+                                <div class="text-muted mt-1" style="font-size:.7rem;">
+                                    @msg.CreatedDate.ToString("dd.MM.yyyy HH:mm")
+                                    @if (msg.IsRead)
+                                    {
+                                        <i class="fa-solid fa-check-double ms-1" style="color:#10b981;" title="Okundu"></i>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Mesaj G&#246;nder -->
+                @if (Model.ConversationStatus != SupportConversationStatus.Closed)
+                {
+                    <div class="border-top p-3">
+                        <div class="d-flex gap-2">
+                            <textarea id="messageInput" class="form-control" rows="2" placeholder="Yan&#305;t yaz&#305;n..." maxlength="2000" style="resize:none;"></textarea>
+                            <button id="sendBtn" class="btn btn-primary align-self-end" style="min-width:80px;">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <div class="form-text text-end mt-1"><span id="charCount">0</span> / 2000</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="border-top p-3 text-center text-muted">
+                        <i class="fa-solid fa-lock me-1"></i>Bu konusma kapat&#305;lm&#305;st&#305;r. Yeniden a&#231;mak i&#231;in &#252;st k&#305;s&#305;mdaki butonu kullan&#305;n.
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+<script>
+        (function () {
+            const conversationId = @Model.Id;
+            const isClosed = @(Model.ConversationStatus == SupportConversationStatus.Closed ? "true" : "false");
+            const chatBox = document.getElementById('chatMessages');
+            const messageInput = document.getElementById('messageInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const charCounter = document.getElementById('charCount');
+            let lastMessageId = @(Model.Messages.Count > 0 ? Model.Messages.Last().Id : 0);
+            const token = document.querySelector('meta[name="RequestVerificationToken"]')?.getAttribute('content');
+
+            function scrollToBottom() {
+                if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+            }
+            scrollToBottom();
+
+            if (messageInput && charCounter) {
+                messageInput.addEventListener('input', function () {
+                    charCounter.textContent = this.value.length;
+                });
+            }
+
+            if (sendBtn && messageInput) {
+                async function sendMessage() {
+                    const text = messageInput.value.trim();
+                    if (!text) return;
+
+                    sendBtn.disabled = true;
+                    try {
+                        const resp = await fetch('/Admin/SupportChat/SendMessage', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': token
+                            },
+                            body: JSON.stringify({ conversationId: conversationId, message: text })
+                        });
+                        const data = await resp.json();
+                        if (data.success) {
+                            messageInput.value = '';
+                            if (charCounter) charCounter.textContent = '0';
+                            await pollMessages();
+                        } else {
+                            alert(data.message || 'Mesaj g\u00f6nderilemedi.');
+                        }
+                    } catch {
+                        alert('Bir hata olustu.');
+                    } finally {
+                        sendBtn.disabled = false;
+                        messageInput.focus();
+                    }
+                }
+
+                sendBtn.addEventListener('click', sendMessage);
+                messageInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendMessage();
+                    }
+                });
+            }
+
+            async function pollMessages() {
+                try {
+                    const resp = await fetch(`/Admin/SupportChat/PollMessages?conversationId=${conversationId}&lastMessageId=${lastMessageId}`);
+                    const data = await resp.json();
+                    if (data.messages && data.messages.length > 0) {
+                        data.messages.forEach(function (msg) {
+                            const isAdmin = msg.isFromAdmin;
+                            const div = document.createElement('div');
+                            div.className = 'd-flex mb-3 ' + (isAdmin ? 'flex-row-reverse' : '');
+                            div.innerHTML =
+                                '<div style="max-width:75%;min-width:200px;">' +
+                                    '<div class="rounded-3 p-3 ' + (isAdmin ? '' : 'bg-light border') + '"' +
+                                        ' style="' + (isAdmin ? 'background:var(--primary);color:#fff;' : '') + '">' +
+                                        '<div class="d-flex justify-content-between align-items-center mb-1" style="font-size:.75rem;opacity:.7;">' +
+                                            '<strong>' + escapeHtml(msg.senderName) + '</strong>' +
+                                            '<span class="ms-2">' + formatTime(msg.createdDate) + '</span>' +
+                                        '</div>' +
+                                        '<div style="white-space:pre-wrap;word-break:break-word;font-size:.875rem;">' + escapeHtml(msg.message) + '</div>' +
+                                    '</div>' +
+                                    '<div class="text-muted mt-1" style="font-size:.7rem;">' + formatDate(msg.createdDate) + '</div>' +
+                                '</div>';
+                            chatBox.appendChild(div);
+                            if (msg.id > lastMessageId) lastMessageId = msg.id;
+                        });
+                        scrollToBottom();
+                    }
+                } catch { }
+            }
+
+            function escapeHtml(text) {
+                var d = document.createElement('div');
+                d.textContent = text;
+                return d.innerHTML;
+            }
+
+            function formatTime(dateStr) {
+                var d = new Date(dateStr);
+                return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+            }
+
+            function formatDate(dateStr) {
+                var d = new Date(dateStr);
+                return d.getDate().toString().padStart(2, '0') + '.' +
+                       (d.getMonth() + 1).toString().padStart(2, '0') + '.' +
+                       d.getFullYear() + ' ' + formatTime(dateStr);
+            }
+
+            if (!isClosed) {
+                var adminConnection = new signalR.HubConnectionBuilder()
+                    .withUrl('/hubs/support-chat')
+                    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+                    .build();
+
+                adminConnection.on('ReceiveMessage', function(msg){
+                    if(msg.id > lastMessageId){
+                        const isAdmin = msg.isFromAdmin;
+                        const div = document.createElement('div');
+                        div.className = 'd-flex mb-3 ' + (isAdmin ? 'flex-row-reverse' : '');
+                        div.innerHTML =
+                            '<div style="max-width:75%;min-width:200px;">' +
+                                '<div class="rounded-3 p-3 ' + (isAdmin ? '' : 'bg-light border') + '"' +
+                                    ' style="' + (isAdmin ? 'background:var(--primary);color:#fff;' : '') + '">' +
+                                    '<div class="d-flex justify-content-between align-items-center mb-1" style="font-size:.75rem;opacity:.7;">' +
+                                        '<strong>' + escapeHtml(msg.senderName) + '</strong>' +
+                                        '<span class="ms-2">' + formatTime(msg.createdDate) + '</span>' +
+                                    '</div>' +
+                                    '<div style="white-space:pre-wrap;word-break:break-word;font-size:.875rem;">' + escapeHtml(msg.message) + '</div>' +
+                                '</div>' +
+                                '<div class="text-muted mt-1" style="font-size:.7rem;">' + formatDate(msg.createdDate) + '</div>' +
+                            '</div>';
+                        chatBox.appendChild(div);
+                        lastMessageId = msg.id;
+                        scrollToBottom();
+                    }
+                });
+
+                adminConnection.start().then(function(){
+                    adminConnection.invoke('JoinConversation', conversationId).catch(function(){});
+                }).catch(function(){
+                    setInterval(pollMessages, 8000);
+                });
+            }
+        })();
+    </script>
+}

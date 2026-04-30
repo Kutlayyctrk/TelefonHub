@@ -1,0 +1,409 @@
+﻿@model TeamManageViewModel
+@using TT.Domain.Enums
+@using TT.Application.Services
+@using TT.UI.Helpers
+@{
+    ViewData["Title"] = "Ekip Y\u00f6netimi";
+    ViewData["Breadcrumb"] = "Ekip Y\u00f6netimi";
+    var currentUserId = (int)ViewBag.CurrentUserId;
+    var featureSummary = (TenantFeatureSummaryDto)ViewBag.FeatureSummary;
+    bool canAddUser = (bool)ViewBag.CanAddUser;
+}
+
+<style>
+    .bg-purple { background-color: #7c3aed !important; color: white; }
+    .role-badge { font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 0.375rem; }
+    .role-checkbox-group { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .role-checkbox-group .form-check { margin: 0; }
+    .role-checkbox-group .form-check-label { font-size: 0.875rem; cursor: pointer; }
+</style>
+
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0"><i class="fa-solid fa-users-gear me-2"></i>Ekip Y&#246;netimi</h4>
+    </div>
+
+    <!-- Add Staff Form Card -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <h5 class="card-title mb-0"><i class="fa-solid fa-user-plus me-2"></i>Yeni Personel Ekle</h5>
+        </div>
+        <div class="card-body">
+            @if (!canAddUser)
+            {
+                <div class="alert alert-warning mb-0">
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i>
+                    Kullan&#305;c&#305; limitinize ula&#351;t&#305;n&#305;z (@featureSummary?.CurrentUsers / @featureSummary?.MaxUsers).
+                    <a href="@Url.Action("Renew", "Subscription")" class="alert-link">Plan&#305;n&#305;z&#305; y&#252;kseltin.</a>
+                </div>
+            }
+            else
+            {
+            <form asp-controller="Team" asp-action="AddStaff" method="post" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Ad Soyad</label>
+                    <input type="text" name="FullName" class="form-control" placeholder="Ad Soyad" required />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">E-posta Adresi</label>
+                    <input type="email" name="Email" class="form-control" placeholder="ornek@@email.com" required />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">&#350;ifre</label>
+                    <input type="text" name="Password" class="form-control" placeholder="Min. 6 karakter" required minlength="6" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Roller</label>
+                    <div class="role-checkbox-group">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.Yonetici)" id="addRoleYonetici">
+                            <label class="form-check-label" for="addRoleYonetici">Y&#246;netici</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.Teknisyen)" id="addRoleTeknisyen">
+                            <label class="form-check-label" for="addRoleTeknisyen">Teknisyen</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.Kasiyer)" id="addRoleKasiyer">
+                            <label class="form-check-label" for="addRoleKasiyer">Kasiyer</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.SatisPersoneli)" id="addRoleSatis">
+                            <label class="form-check-label" for="addRoleSatis">Sat&#305;&#351; Personeli</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fa-solid fa-user-plus me-1"></i> Personel Ekle
+                    </button>
+                </div>
+            </form>
+            }
+        </div>
+    </div>
+
+    <!-- Staff Table -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <h5 class="card-title mb-0"><i class="fa-solid fa-user-check me-2"></i>Personel Listesi</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ad Soyad</th>
+                            <th>Personel No</th>
+                            <th>E-posta</th>
+                            <th>Rol</th>
+                            <th>Doğrudan Satış</th>
+                            <th>Eklenme Tarihi</th>
+                            <th>Son Giriş</th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var member in Model.Members)
+                        {
+                            <tr>
+                                <td class="fw-medium">@member.FullName</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(member.StaffNumber))
+                                    {
+                                        <span class="badge bg-secondary" style="font-size:.75rem;">@member.StaffNumber</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&#8212;</span>
+                                    }
+                                </td>
+                                <td>@member.Email</td>
+                                <td>
+                                    @foreach (var role in member.TenantRole.GetIndividualRoles())
+                                    {
+                                        <span class="badge role-badge @role.BadgeClass me-1">@role.DisplayName</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (member.TenantRole.HasFlag(TenantRole.SatisPersoneli) && member.UserId != currentUserId)
+                                    {
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input direct-sale-toggle" type="checkbox" role="switch"
+                                                   data-userid="@member.UserId"
+                                                   @(member.CanMakeDirectSale ? "checked" : "") />
+                                        </div>
+                                    }
+                                    else if (member.TenantRole.HasFlag(TenantRole.SatisPersoneli))
+                                    {
+                                        <span class="badge @(member.CanMakeDirectSale ? "bg-success" : "bg-secondary")" style="font-size:.7rem;">@(member.CanMakeDirectSale ? "Aktif" : "Pasif")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&mdash;</span>
+                                    }
+                                </td>
+                                <td>@member.CreatedDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    @if (member.LastLoginDate.HasValue)
+                                    {
+                                        @member.LastLoginDate.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&#8212;</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (member.UserId == currentUserId)
+                                    {
+                                        <span class="text-muted small">(Siz)</span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                                data-bs-toggle="modal" data-bs-target="#changeRoleModal"
+                                                data-userid="@member.UserId"
+                                                data-username="@member.FullName"
+                                                data-currentroles="@((int)member.TenantRole)">
+                                            <i class="fa-solid fa-user-pen"></i> Rol De&#287;i&#351;tir
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-bs-toggle="modal" data-bs-target="#removeUserModal"
+                                                data-userid="@member.UserId"
+                                                data-username="@member.FullName"
+                                                data-userrole="@member.TenantRole.ToDisplayString()">
+                                            <i class="fa-solid fa-user-minus"></i> Sil
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Change Role Modal -->
+<div class="modal fade" id="changeRoleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-controller="Team" asp-action="ChangeRole" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fa-solid fa-user-pen me-2"></i>Rol De&#287;i&#351;tir</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Kullan&#305;c&#305;: <strong id="changeRoleUserName"></strong></p>
+                    <input type="hidden" name="UserId" id="changeRoleUserId" />
+                    <div class="mb-3">
+                        <label class="form-label">Roller</label>
+                        <div class="role-checkbox-group">
+                            <div class="form-check">
+                                <input class="form-check-input change-role-cb" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.Yonetici)" id="changeRoleYonetici">
+                                <label class="form-check-label" for="changeRoleYonetici">Y&#246;netici</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input change-role-cb" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.Teknisyen)" id="changeRoleTeknisyen">
+                                <label class="form-check-label" for="changeRoleTeknisyen">Teknisyen</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input change-role-cb" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.Kasiyer)" id="changeRoleKasiyer">
+                                <label class="form-check-label" for="changeRoleKasiyer">Kasiyer</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input change-role-cb" type="checkbox" name="SelectedRoles" value="@((int)TenantRole.SatisPersoneli)" id="changeRoleSatis">
+                                <label class="form-check-label" for="changeRoleSatis">Sat&#305;&#351; Personeli</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">&#304;ptal</button>
+                    <button type="submit" class="btn btn-primary">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Remove User Modal -->
+<div class="modal fade" id="removeUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-controller="Team" asp-action="RemoveUser" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i>Personeli Sil</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Bu personeli silmek istedi&#287;inize emin misiniz?</p>
+                    <p><strong id="removeUserName"></strong> &#8212; <span id="removeUserRole" class="badge role-badge"></span></p>
+                    <p class="text-danger small"><i class="fa-solid fa-circle-exclamation me-1"></i>Bu personel art&#305;k giri&#351; yapamayacak.</p>
+                    <input type="hidden" name="userId" id="removeUserId" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">&#304;ptal</button>
+                    <button type="submit" class="btn btn-danger">Evet, Sil</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Role hierarchy constants (must match TenantRole enum values)
+        var ROLE_YONETICI = @((int)TenantRole.Yonetici);
+        var ROLE_TEKNISYEN = @((int)TenantRole.Teknisyen);
+        var ROLE_KASIYER = @((int)TenantRole.Kasiyer);
+        var ROLE_SATIS = @((int)TenantRole.SatisPersoneli);
+
+        var exclusiveRoles = [ROLE_YONETICI, ROLE_SATIS];
+        var compatibleRoles = [ROLE_TEKNISYEN, ROLE_KASIYER];
+
+        function applyRoleConstraints(container) {
+            var checkboxes = container.querySelectorAll('input[type="checkbox"][name="SelectedRoles"]');
+            var checkedValues = [];
+            checkboxes.forEach(function (cb) {
+                if (cb.checked) checkedValues.push(parseInt(cb.value));
+            });
+
+            var hasExclusive = checkedValues.some(function (v) { return exclusiveRoles.indexOf(v) !== -1; });
+            var hasCompatible = checkedValues.some(function (v) { return compatibleRoles.indexOf(v) !== -1; });
+
+            checkboxes.forEach(function (cb) {
+                var val = parseInt(cb.value);
+                var isExclusive = exclusiveRoles.indexOf(val) !== -1;
+                var isCompatible = compatibleRoles.indexOf(val) !== -1;
+
+                if (cb.checked) {
+                    cb.disabled = false;
+                    return;
+                }
+
+                if (hasExclusive) {
+                    // An exclusive role is checked: disable everything else
+                    cb.disabled = true;
+                } else if (hasCompatible) {
+                    // A compatible role is checked: disable exclusive roles only
+                    cb.disabled = isExclusive;
+                } else {
+                    // Nothing checked: enable all
+                    cb.disabled = false;
+                }
+            });
+        }
+
+        // --- Add Staff Form ---
+        var addStaffForm = document.querySelector('form[action*="AddStaff"]');
+        if (addStaffForm) {
+            var addCheckboxes = addStaffForm.querySelectorAll('input[type="checkbox"][name="SelectedRoles"]');
+            addCheckboxes.forEach(function (cb) {
+                cb.addEventListener('change', function () {
+                    var val = parseInt(this.value);
+                    // If an exclusive role is checked, uncheck all others
+                    if (this.checked && exclusiveRoles.indexOf(val) !== -1) {
+                        addCheckboxes.forEach(function (other) {
+                            if (other !== cb) other.checked = false;
+                        });
+                    }
+                    // If a compatible role is checked, uncheck exclusive roles
+                    if (this.checked && compatibleRoles.indexOf(val) !== -1) {
+                        addCheckboxes.forEach(function (other) {
+                            if (exclusiveRoles.indexOf(parseInt(other.value)) !== -1) other.checked = false;
+                        });
+                    }
+                    applyRoleConstraints(addStaffForm);
+                });
+            });
+            applyRoleConstraints(addStaffForm);
+        }
+
+        // --- Change Role Modal ---
+        var changeRoleModal = document.getElementById('changeRoleModal');
+        if (changeRoleModal) {
+            changeRoleModal.addEventListener('show.bs.modal', function (event) {
+                var button = event.relatedTarget;
+                document.getElementById('changeRoleUserId').value = button.getAttribute('data-userid');
+                document.getElementById('changeRoleUserName').textContent = button.getAttribute('data-username');
+                var currentRoles = parseInt(button.getAttribute('data-currentroles')) || 0;
+
+                var cbs = changeRoleModal.querySelectorAll('.change-role-cb');
+                cbs.forEach(function (cb) {
+                    var val = parseInt(cb.value);
+                    cb.checked = (currentRoles & val) !== 0;
+                    cb.disabled = false;
+                });
+
+                applyRoleConstraints(changeRoleModal.querySelector('.role-checkbox-group'));
+            });
+
+            var changeCbs = changeRoleModal.querySelectorAll('.change-role-cb');
+            changeCbs.forEach(function (cb) {
+                cb.addEventListener('change', function () {
+                    var val = parseInt(this.value);
+                    if (this.checked && exclusiveRoles.indexOf(val) !== -1) {
+                        changeCbs.forEach(function (other) {
+                            if (other !== cb) other.checked = false;
+                        });
+                    }
+                    if (this.checked && compatibleRoles.indexOf(val) !== -1) {
+                        changeCbs.forEach(function (other) {
+                            if (exclusiveRoles.indexOf(parseInt(other.value)) !== -1) other.checked = false;
+                        });
+                    }
+                    applyRoleConstraints(changeRoleModal.querySelector('.role-checkbox-group'));
+                });
+            });
+        }
+
+        // Remove User Modal
+        var removeUserModal = document.getElementById('removeUserModal');
+        if (removeUserModal) {
+            removeUserModal.addEventListener('show.bs.modal', function (event) {
+                var button = event.relatedTarget;
+                document.getElementById('removeUserId').value = button.getAttribute('data-userid');
+                document.getElementById('removeUserName').textContent = button.getAttribute('data-username');
+                document.getElementById('removeUserRole').textContent = button.getAttribute('data-userrole');
+            });
+        }
+
+        // Direct Sale Toggle
+        document.querySelectorAll('.direct-sale-toggle').forEach(function (toggle) {
+            toggle.addEventListener('change', function () {
+                var cb = this;
+                var userId = cb.getAttribute('data-userid');
+                cb.disabled = true;
+                var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+                fetch('@Url.Action("ToggleDirectSale", "Team")', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
+                    body: 'userId=' + encodeURIComponent(userId)
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        cb.checked = data.newValue;
+                    } else {
+                        cb.checked = !cb.checked;
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({ icon: 'error', title: 'Hata', text: data.message || 'Bir hata olu\u015ftu.' });
+                        } else {
+                            alert(data.message || 'Bir hata olu\u015ftu.');
+                        }
+                    }
+                })
+                .catch(function () {
+                    cb.checked = !cb.checked;
+                    alert('Ba\u011flant\u0131 hatas\u0131, l\u00fctfen tekrar deneyin.');
+                })
+                .finally(function () { cb.disabled = false; });
+            });
+        });
+    </script>
+}

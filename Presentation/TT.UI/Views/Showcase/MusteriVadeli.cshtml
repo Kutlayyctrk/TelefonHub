@@ -1,0 +1,125 @@
+@{
+    Layout = "_ShowcaseLayout";
+    ViewData["Title"] = "Müşteri & Vadeli İşlemler";
+}
+
+<div class="showcase-hero">
+    <div class="container">
+        <span class="badge bg-warning text-dark mb-3 px-3 py-2" style="border-radius: 20px; font-weight: 600;">SADIK MÜŞTERİLER</span>
+        <h1 class="showcase-hero-title">Alım ve Cari Süreçlerinizi<br>Kontrol Altına Alın</h1>
+        <p class="showcase-hero-subtitle">
+            2. El cihaz alımlarından parça tedariğine kadar tüm süreçleri "Vadeli Alım" ve detaylı ekspertiz seçenekleriyle kurumsal düzeyde yönetin.
+        </p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="showcase-visual">
+    <div class="mockup-container d-flex">
+        <!-- Sidebar Sidebar -->
+        <div class="mockup-sidebar d-none d-md-flex">
+            <div class="mockup-sidebar-brand"><i class="fa-solid fa-mobile-screen"></i> TelefonHub</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-gauge"></i> Dashboard</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-cart-shopping"></i> Satış</div>
+            <div class="mockup-sidebar-item active"><i class="fa-solid fa-hand-holding-dollar"></i> Alım</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-users"></i> Müşteriler</div>
+        </div>
+        <!-- Main Content -->
+        <div class="mockup-main">
+            <div class="mockup-topbar">
+                <div class="text-muted small">TelefonHub / Alım</div>
+                <div class="mockup-badge bg-soft-blue text-white">Deneme: 3 gün kaldı</div>
+            </div>
+            <div class="mockup-content p-2">
+                <div class="mockup-card-title text-dark mb-2"><i class="fa-solid fa-cart-plus text-primary"></i> 2. El Cihaz Alımı</div>
+                
+                <div class="row g-2">
+                    <!-- Left Column: Device Info -->
+                    <div class="col-7">
+                        <div class="mockup-card p-2 mb-2">
+                            <div style="font-size: 10px; font-weight: 700;" class="mb-1 text-muted">SATICİ BİLGİLERİ</div>
+                            <div class="p-2 border rounded bg-light small mb-2 text-muted">Müşteri ara (Ad soyad veya telefon)...</div>
+                            
+                            <div style="font-size: 10px; font-weight: 700;" class="mb-1 text-muted">CİHAZ BİLGİLERİ</div>
+                            <div class="row g-1 mb-2">
+                                <div class="col-6"><div class="p-1 border rounded bg-white small">Apple</div></div>
+                                <div class="col-6"><div class="p-1 border rounded bg-white small">iPhone 13 Pro</div></div>
+                            </div>
+                            <div class="p-2 border rounded bg-white small mb-2 text-muted">IMEI numarası...</div>
+                        </div>
+                        <div class="mockup-card p-2">
+                            <div style="font-size: 10px; font-weight: 700;" class="mb-1 text-muted">KİMLİK FOTOĞRAFLARI</div>
+                            <div class="row g-1">
+                                <div class="col-6"><div class="p-3 border rounded bg-light text-center"><i class="fa-solid fa-id-card text-muted"></i></div></div>
+                                <div class="col-6"><div class="p-3 border rounded bg-light text-center"><i class="fa-solid fa-id-card text-muted"></i></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Right Column: Price & Vadeli -->
+                    <div class="col-5">
+                        <div class="mockup-card p-2 h-100">
+                            <div style="font-size: 10px; font-weight: 700;" class="mb-1 text-muted">FİYAT & DETAYLAR</div>
+                            <div class="p-2 border rounded bg-white fw-bold mb-2">₺ 14.500,00</div>
+                            
+                            <div class="mockup-list-item">
+                                <span class="small">Fatura</span>
+                                <span class="text-success small">VAR</span>
+                            </div>
+                            <div class="mockup-list-item">
+                                <span class="small">Pil Sağlığı (%)</span>
+                                <span class="fw-bold small">88</span>
+                            </div>
+                            
+                            <!-- Vadeli Toggle Highlight -->
+                            <div class="p-2 rounded mt-3" style="background: rgba(245, 158, 11, 0.1); border: 1px dashed #f59e0b;">
+                                <div class="form-check form-switch d-flex justify-content-between align-items-center p-0">
+                                    <label class="small fw-bold text-dark">Vadeli Alım</label>
+                                    <div style="width: 30px; height: 15px; border-radius: 10px; background: #f59e0b; position: relative;">
+                                        <div style="width: 12px; height: 12px; border-radius: 50%; background: #fff; position: absolute; right: 2px; top: 1.5px;"></div>
+                                    </div>
+                                </div>
+                                <div style="font-size: 9px;" class="text-orange mt-1">Ödemeyi daha sonra yapmak için aktif.</div>
+                            </div>
+
+                            <div class="btn btn-primary w-100 mt-4 py-1" style="font-size: 11px;">Alımı Tamamla</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div class="showcase-features-grid">
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(16, 185, 129, 0.1); color: #34d399;">
+                <i class="fa-solid fa-address-book"></i>
+            </div>
+            <h4 class="fw-bold">Profesyonel Cari Yönetimi</h4>
+            <p class="text-muted mb-0">Tedarikçi ve kurumsal müşteri bilgilerini, tüm alışveriş geçmişini ve güncel bakiye durumlarını tek bir merkezden yönetin.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(245, 158, 11, 0.1); color: #fbbf24;">
+                <i class="fa-solid fa-handshake"></i>
+            </div>
+            <h4 class="fw-bold">Esnek Vadeli Alım</h4>
+            <p class="text-muted mb-0">2. El cihaz veya yedek parça alımlarında "Vadeli Alım" seçeneğiyle ödemelerinizi planlayın, işletme nakit akışınızı koruyun.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(59, 130, 246, 0.1); color: #60a5fa;">
+                <i class="fa-solid fa-camera-retro"></i>
+            </div>
+            <h4 class="fw-bold">Dijital Alım Sözleşmesi</h4>
+            <p class="text-muted mb-0">Alım sırasında IMEI kontrolü, pil sağlığı ve kimlik fotoğraflarını sisteme kaydederek ticaretinizi güvenli ve yasal bir zemine oturtun.</p>
+        </div>
+    </div>
+</div>
+
+<div class="showcase-cta">
+    <div class="container">
+        <h2 class="fw-bold mb-4">Müşteri Sadakatini Tasarlamaya Bugün Başlayın</h2>
+        <a href="/Account/Register" class="showcase-btn">
+            Hemen Ücretsiz Katılın <i class="fa-solid fa-arrow-right"></i>
+        </a>
+    </div>
+</div>

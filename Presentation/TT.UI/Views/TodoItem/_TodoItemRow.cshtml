@@ -1,0 +1,50 @@
+@model TodoItemReadDto
+
+@{
+    var isOverdue = !Model.IsCompleted && Model.DueDate.HasValue && Model.DueDate.Value.Date < DateTime.UtcNow.Date;
+    var borderClass = Model.IsCompleted ? "border-start border-4 border-success" : isOverdue ? "border-start border-4 border-danger" : "border-start border-4 border-primary";
+    var dueDateFormatted = Model.DueDate.HasValue ? Model.DueDate.Value.ToString("dd.MM.yyyy") : "";
+    var dueDateInput = Model.DueDate.HasValue ? Model.DueDate.Value.ToString("yyyy-MM-dd") : "";
+    var descJs = (Model.Description ?? "").Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "").Replace("\n", "\\n");
+    var titleJs = Model.Title.Replace("\\", "\\\\").Replace("'", "\\'");
+}
+
+<div class="list-group-item @borderClass d-flex align-items-start gap-3 py-3">
+    <div class="pt-1">
+        <button class="btn btn-sm p-0" onclick="toggleTodo(@Model.Id)" title="@(Model.IsCompleted ? "Geri al" : "Tamamla")" style="font-size:1.25rem;line-height:1;color:@(Model.IsCompleted ? "#10b981" : "#cbd5e1");">
+            <i class="fa-solid @(Model.IsCompleted ? "fa-circle-check" : "fa-circle")"></i>
+        </button>
+    </div>
+    <div class="flex-grow-1">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span style="font-weight:600;font-size:.95rem;@(Model.IsCompleted ? "text-decoration:line-through;color:#94a3b8;" : "")">@Model.Title</span>
+            @if (isOverdue)
+            {
+                <span class="badge bg-danger" style="font-size:.65rem;">Gecikmi&#351;</span>
+            }
+            @if (Model.IsCompleted)
+            {
+                <span class="badge bg-success" style="font-size:.65rem;">Tamamland&#305;</span>
+            }
+        </div>
+        @if (!string.IsNullOrEmpty(Model.Description))
+        {
+            <p class="mb-0 mt-1" style="font-size:.825rem;color:#64748b;@(Model.IsCompleted ? "text-decoration:line-through;" : "")">@Model.Description</p>
+        }
+        <div class="d-flex align-items-center gap-3 mt-1" style="font-size:.75rem;color:#94a3b8;">
+            @if (Model.DueDate.HasValue)
+            {
+                <span><i class="fa-regular fa-calendar me-1"></i>@dueDateFormatted</span>
+            }
+            <span><i class="fa-regular fa-clock me-1"></i>@Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")</span>
+        </div>
+    </div>
+    <div class="d-flex gap-1">
+        <button class="btn btn-sm btn-outline-secondary" onclick="editTodo(@Model.Id, '@titleJs', '@descJs', '@dueDateInput', '@Model.IsCompleted')" title="D&#252;zenle">
+            <i class="fa-solid fa-pen-to-square"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="deleteTodo(@Model.Id)" title="Sil">
+            <i class="fa-solid fa-trash"></i>
+        </button>
+    </div>
+</div>

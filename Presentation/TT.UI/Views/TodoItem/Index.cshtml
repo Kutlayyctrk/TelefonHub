@@ -1,0 +1,223 @@
+@model IEnumerable<TodoItemReadDto>
+
+@{
+    var items = Model.ToList();
+    var pendingCount = items.Count(x => !x.IsCompleted);
+    var completedCount = items.Count(x => x.IsCompleted);
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-list-check me-2" style="color:var(--primary);"></i>Yap&#305;lacaklar</h1>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addTodoModal">
+        <i class="fa-solid fa-plus me-1"></i>Yeni G&#246;rev
+    </button>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-clock"></i>
+            </div>
+            <div>
+                <div class="stat-label">Bekleyen</div>
+                <div class="stat-value" id="pendingCount">@pendingCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div>
+                <div class="stat-label">Tamamlanan</div>
+                <div class="stat-value" id="completedCount">@completedCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-3" id="todoTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pendingPane" type="button" role="tab">
+            <i class="fa-solid fa-clock me-1"></i>Bekleyenler <span class="badge bg-primary ms-1">@pendingCount</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="completed-tab" data-bs-toggle="tab" data-bs-target="#completedPane" type="button" role="tab">
+            <i class="fa-solid fa-circle-check me-1"></i>Tamamlananlar <span class="badge bg-success ms-1">@completedCount</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="all-tab" data-bs-toggle="tab" data-bs-target="#allPane" type="button" role="tab">
+            <i class="fa-solid fa-list me-1"></i>T&#252;m&#252; <span class="badge bg-secondary ms-1">@items.Count</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="todoTabContent">
+    <div class="tab-pane fade show active" id="pendingPane" role="tabpanel">
+        @if (items.Any(x => !x.IsCompleted))
+        {
+            <div class="list-group">
+                @foreach (var item in items.Where(x => !x.IsCompleted).OrderByDescending(x => x.CreatedDate))
+                {
+                    @await Html.PartialAsync("_TodoItemRow", item)
+                }
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5" style="color:#94a3b8;">
+                <i class="fa-solid fa-clipboard-check fa-3x mb-3" style="opacity:.3;"></i>
+                <p>T&#252;m g&#246;revler tamamland&#305;!</p>
+            </div>
+        }
+    </div>
+    <div class="tab-pane fade" id="completedPane" role="tabpanel">
+        @if (items.Any(x => x.IsCompleted))
+        {
+            <div class="list-group">
+                @foreach (var item in items.Where(x => x.IsCompleted).OrderByDescending(x => x.CreatedDate))
+                {
+                    @await Html.PartialAsync("_TodoItemRow", item)
+                }
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5" style="color:#94a3b8;">
+                <i class="fa-solid fa-hourglass-half fa-3x mb-3" style="opacity:.3;"></i>
+                <p>Hen&#252;z tamamlanan g&#246;rev yok.</p>
+            </div>
+        }
+    </div>
+    <div class="tab-pane fade" id="allPane" role="tabpanel">
+        @if (items.Any())
+        {
+            <div class="list-group">
+                @foreach (var item in items.OrderByDescending(x => x.CreatedDate))
+                {
+                    @await Html.PartialAsync("_TodoItemRow", item)
+                }
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5" style="color:#94a3b8;">
+                <i class="fa-solid fa-clipboard fa-3x mb-3" style="opacity:.3;"></i>
+                <p>Hen&#252;z g&#246;rev eklenmemi&#351;. &#304;lk g&#246;revinizi ekleyin!</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal fade" id="addTodoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-plus me-2"></i>Yeni G&#246;rev</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Ba&#351;l&#305;k <span class="text-danger">*</span></label>
+                    <input type="text" id="newTodoTitle" class="form-control" maxlength="250" placeholder="G&#246;rev ba&#351;l&#305;&#287;&#305;..." />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">A&#231;&#305;klama</label>
+                    <textarea id="newTodoDescription" class="form-control" rows="3" maxlength="1000" placeholder="Detay ekleyin..."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Biti&#351; Tarihi</label>
+                    <input type="date" id="newTodoDueDate" class="form-control" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">&#304;ptal</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveTodo"><i class="fa-solid fa-save me-1"></i>Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editTodoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-pen me-2"></i>G&#246;revi D&#252;zenle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editTodoId" />
+                <div class="mb-3">
+                    <label class="form-label">Ba&#351;l&#305;k <span class="text-danger">*</span></label>
+                    <input type="text" id="editTodoTitle" class="form-control" maxlength="250" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">A&#231;&#305;klama</label>
+                    <textarea id="editTodoDescription" class="form-control" rows="3" maxlength="1000"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Biti&#351; Tarihi</label>
+                    <input type="date" id="editTodoDueDate" class="form-control" />
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="editTodoIsCompleted" />
+                    <label class="form-check-label" for="editTodoIsCompleted">Tamamland&#305;</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">&#304;ptal</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnUpdateTodo"><i class="fa-solid fa-save me-1"></i>G&#252;ncelle</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    var token = document.querySelector('meta[name="RequestVerificationToken"]');
+    var hdrs = { 'Content-Type': 'application/json', 'RequestVerificationToken': token ? token.content : '' };
+
+    document.getElementById('btnSaveTodo').addEventListener('click', function () {
+        var title = document.getElementById('newTodoTitle').value.trim();
+        if (!title) { Swal.fire('Uyari', 'Baslik zorunludur.', 'warning'); return; }
+        fetch('@Url.Action("Create", "TodoItem")', {
+            method: 'POST', headers: hdrs,
+            body: JSON.stringify({ title: title, description: document.getElementById('newTodoDescription').value.trim() || null, dueDate: document.getElementById('newTodoDueDate').value || null })
+        }).then(function(r){ return r.json(); }).then(function(j){ if(j.success) location.reload(); else Swal.fire('Hata', j.message||'Hata','error'); });
+    });
+
+    function toggleTodo(id) {
+        fetch('@Url.Action("ToggleComplete", "TodoItem")', { method:'POST', headers:hdrs, body:JSON.stringify({id:id}) })
+            .then(function(r){return r.json();}).then(function(j){if(j.success)location.reload();else Swal.fire('Hata',j.message||'Hata','error');});
+    }
+
+    function editTodo(id, title, description, dueDate, isCompleted) {
+        document.getElementById('editTodoId').value = id;
+        document.getElementById('editTodoTitle').value = title;
+        document.getElementById('editTodoDescription').value = description || '';
+        document.getElementById('editTodoDueDate').value = dueDate || '';
+        document.getElementById('editTodoIsCompleted').checked = (isCompleted === 'True' || isCompleted === 'true' || isCompleted === true);
+        new bootstrap.Modal(document.getElementById('editTodoModal')).show();
+    }
+
+    document.getElementById('btnUpdateTodo').addEventListener('click', function () {
+        var title = document.getElementById('editTodoTitle').value.trim();
+        if (!title) { Swal.fire('Uyari', 'Baslik zorunludur.', 'warning'); return; }
+        fetch('@Url.Action("Update", "TodoItem")', {
+            method:'POST', headers:hdrs,
+            body:JSON.stringify({ id: parseInt(document.getElementById('editTodoId').value), title: title, description: document.getElementById('editTodoDescription').value.trim() || null, dueDate: document.getElementById('editTodoDueDate').value || null, isCompleted: document.getElementById('editTodoIsCompleted').checked })
+        }).then(function(r){return r.json();}).then(function(j){if(j.success)location.reload();else Swal.fire('Hata',j.message||'Hata','error');});
+    });
+
+    function deleteTodo(id) {
+        Swal.fire({ title:'Emin misiniz?', text:'Bu gorev silinecektir.', icon:'warning', showCancelButton:true, confirmButtonColor:'#ef4444', cancelButtonText:'Iptal', confirmButtonText:'Sil' })
+            .then(function(result){ if(result.isConfirmed){ fetch('@Url.Action("Delete", "TodoItem")',{method:'POST',headers:hdrs,body:JSON.stringify({id:id})}).then(function(r){return r.json();}).then(function(j){if(j.success)location.reload();else Swal.fire('Hata',j.message||'Hata','error');}); } });
+    }
+</script>
+}

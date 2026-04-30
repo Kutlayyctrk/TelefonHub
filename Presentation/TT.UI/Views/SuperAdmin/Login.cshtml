@@ -1,0 +1,64 @@
+﻿@{
+    Layout = null;
+    ViewData["Title"] = "Super Admin Giriş";
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Super Admin - Giriş</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body>
+    <div class="admin-login-page">
+        <div class="admin-login-card">
+            <div class="text-center mb-4">
+                <div style="width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#6366f1,#4f46e5);display:inline-flex;align-items:center;justify-content:center;margin-bottom:1rem;">
+                    <i class="fa-solid fa-shield-halved" style="font-size:1.5rem;color:#fff;"></i>
+                </div>
+                <h2>Super Admin Panel</h2>
+                <p>Platform yönetim paneline giriş yapın</p>
+            </div>
+
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert alert-danger py-2 px-3" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#fca5a5;border-radius:8px;">
+                    <i class="fa-solid fa-circle-exclamation me-2"></i>@ViewBag.Error
+                </div>
+            }
+
+            <form method="post" action="/Admin/Login">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label">E-posta</label>
+                    <div class="position-relative">
+                        <input type="email" name="email" class="form-control" placeholder="admin@yourdomain.com" required autofocus />
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label">Şifre</label>
+                    <div class="position-relative">
+                        <input type="password" name="password" class="form-control" placeholder="••••••" required />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-admin-primary w-100 py-2">
+                    <i class="fa-solid fa-right-to-bracket me-2"></i>Giriş Yap
+                </button>
+            </form>
+
+            <div class="text-center mt-4">
+                <a href="/" style="color:#64748b;text-decoration:none;font-size:0.85rem;">
+                    <i class="fa-solid fa-arrow-left me-1"></i>Ana sayfaya dön
+                </a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

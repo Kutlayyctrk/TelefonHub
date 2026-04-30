@@ -1,0 +1,213 @@
+@using TT.Domain.Utilities
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-chart-pie me-2" style="color:var(--primary);"></i>Raporlar</h1>
+    <span class="text-muted" style="font-size:.8rem;">
+        <i class="fa-regular fa-calendar me-1"></i>@TTDateTime.Now.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR"))
+    </span>
+</div>
+
+@if (ViewBag.HasUnpaidDeferredPurchases == true)
+{
+    <div class="alert alert-warning border-0 shadow-sm mb-4 d-flex align-items-center gap-3">
+        <div class="flex-shrink-0 bg-warning bg-opacity-10 p-2 rounded">
+            <i class="fa-solid fa-triangle-exclamation text-warning fs-4"></i>
+        </div>
+        <div>
+            <h6 class="alert-heading fw-bold mb-1">Maliyet Hesaplaması Eksik!</h6>
+            <p class="mb-0 text-muted" style="font-size:.85rem;">
+                Ödenmemiş vadeli alımlarınız bulunmaktadır. İlgili alımların maliyeti henüz kesinleşmediği için raporlara tam olarak yansımamış olabilir. 
+                Finansal doğruluğu sağlamak için <strong>Alım Geçmişi</strong> ekranından ödemeleri onaylamanız önerilir.
+            </p>
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <!-- Genel Gelir Gider Raporu -->
+    <div class="col-md-4">
+        <a asp-action="Sales" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--green">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Genel Gelir Gider Raporu</h5>
+                    <p class="report-hub-card__desc">Tüm gelir ve giderleri tek ekranda görüntüleyin. İşçilik, aksesuar, parça ve cihaz bazlı kâr analizi.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-coins"></i> Gelir</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-receipt"></i> Gider</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-chart-line"></i> Kâr</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Tamir Tamamlanma Raporu -->
+    <div class="col-md-4">
+        <a asp-action="RepairCompletion" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--blue">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Tamir Tamamlanma Raporu</h5>
+                    <p class="report-hub-card__desc">Tamamlanan tamirler, gelir, maliyet ve kâr bilgilerini tarih aralığına göre inceleyin.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-coins"></i> Gelir</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-receipt"></i> Maliyet</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-chart-line"></i> Kâr</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Envanter Sayım Raporu -->
+    <div class="col-md-4">
+        <a asp-action="InventoryCount" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--orange">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Envanter Sayım Raporu</h5>
+                    <p class="report-hub-card__desc">Fiziksel sayım sonuçlarını girin, sistem stokuyla karşılaştırın. Fark ve maliyet etkisini görün.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-scale-balanced"></i> Sayım</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-not-equal"></i> Fark</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-turkish-lira-sign"></i> Etki</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Gider Raporları -->
+    <div class="col-md-4">
+        <a asp-action="Expenses" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--red">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-money-bill-trend-up"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Gider Raporları</h5>
+                    <p class="report-hub-card__desc">Kategori, periyot ve aylık bazda gider analizi. Trend grafikleri ve detaylı dökümler.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-chart-pie"></i> Kategori</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-chart-line"></i> Trend</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-rotate"></i> Periyot</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Kâr Analizi Raporu -->
+    <div class="col-md-4">
+        <a asp-action="ProfitAnalysis" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--green">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-arrow-trend-up"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Kâr Analizi Raporu</h5>
+                    <p class="report-hub-card__desc">En çok kâr eden ve en çok satılan ürünlerin analizi. Kategori bazlı kâr performansını inceleyin.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-arrow-trend-up"></i> Kâr</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Dönem Karşılaştırma Raporu -->
+    <div class="col-md-4">
+        <a asp-action="PeriodComparison" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--orange">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-code-compare"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Dönem Karşılaştırma Raporu</h5>
+                    <p class="report-hub-card__desc">İki dönemi yan yana karşılaştırın. Gelir, kâr ve satış adetlerindeki değişimi analiz edin.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-calendar-days"></i> Dönem</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-percent"></i> Fark</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-chart-line"></i> Trend</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Stok Hızı Analizi Raporu -->
+    <div class="col-md-4">
+        <a asp-action="StockTurnover" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--purple">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-gauge-high"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Stok Hızı Analizi Raporu</h5>
+                    <p class="report-hub-card__desc">Ürünlerin stok devir hızlarını analiz edin. Hızlı ve yavaş hareket eden ürünleri belirleyin.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-gauge-high"></i> Stok Hızı</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Tüm Envanter Değer Raporu -->
+    <div class="col-md-4">
+        <a asp-action="TotalInventoryValue" class="text-decoration-none">
+            <div class="report-hub-card report-hub-card--blue">
+                <div class="report-hub-card__glow"></div>
+                <div class="report-hub-card__icon">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+                <div class="report-hub-card__body">
+                    <h5 class="report-hub-card__title">Tüm Envanter Değer Raporu</h5>
+                    <p class="report-hub-card__desc">Mevcut stokların alış maliyetlerini ve potansiyel satış değerlerini kategori bazlı listeleyin.</p>
+                    <div class="report-hub-card__tags">
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-coins"></i> Maliyet</span>
+                        <span class="report-hub-card__tag"><i class="fa-solid fa-tags"></i> Satış Değeri</span>
+                    </div>
+                </div>
+                <div class="report-hub-card__arrow">
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+</div>

@@ -1,0 +1,26 @@
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);overflow:hidden;">
+            <div class="modal-header" style="background:#fefce8;border-bottom:1px solid #fde68a;">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#92400e;">
+                    <i class="fa-solid fa-eye-slash me-2" style="color:#f59e0b;"></i>
+                    Pasife Alma Onayı
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0" id="deleteConfirmMessage">Bu kaydı pasife almak istediğinize emin misiniz?</p>
+                <p class="text-muted small mt-2 mb-0"><i class="fa-solid fa-circle-info me-1"></i>Pasife alınan veriler silinmez, yalnızca gizlenir. Yönetici tarafından tekrar aktif edilebilir.</p>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid var(--border-light);">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i>İptal
+                </button>
+                <button type="button" class="btn btn-warning btn-sm" id="deleteConfirmBtn">
+                    <i class="fa-solid fa-eye-slash me-1"></i>Evet, Pasife Al
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

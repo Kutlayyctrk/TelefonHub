@@ -1,0 +1,225 @@
+@model SmsPackageRequestsDashboardDto
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "SMS Paketi Talepleri";
+    ViewData["Breadcrumb"] = "SMS Paketi Talepleri";
+    ViewData["ActiveMenu"] = "SmsPackageRequests";
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-comment-sms me-2" style="color:#6366f1;"></i>SMS Paketi Talepleri
+</h4>
+
+<!-- Metric Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-4 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Bekleyen Talepler</div>
+                    <div class="card-value">@Model.PendingCount</div>
+                </div>
+                <div class="card-icon card-icon-orange">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Bu Ay Onaylanan</div>
+                    <div class="card-value">@Model.ApprovedThisMonth</div>
+                </div>
+                <div class="card-icon card-icon-green">
+                    <i class="fa-solid fa-check-circle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Bu Ay Reddedilen</div>
+                    <div class="card-value">@Model.RejectedThisMonth</div>
+                </div>
+                <div class="card-icon card-icon-red">
+                    <i class="fa-solid fa-times-circle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Requests Table -->
+<div class="admin-chart-card">
+    <h6><i class="fa-solid fa-list me-2"></i>Talepler</h6>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>Abone</th>
+                    <th>E-posta</th>
+                    <th>Periyot</th>
+                    <th>Talep Tarihi</th>
+                    <th>Dekont</th>
+                    <th>Durum</th>
+                    <th>&#304;&#351;lemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    <tr>
+                        <td>@r.TenantCompanyName</td>
+                        <td>@r.TenantEmail</td>
+                        <td>
+                            <span class="badge badge-trial">
+                                @(r.BillingPeriod == BillingPeriod.Annual ? "Y\u0131ll\u0131k" : "Ayl\u0131k")
+                            </span>
+                        </td>
+                        <td>@r.RequestDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(r.ReceiptFilePath))
+                            {
+                                <a href="@r.ReceiptFilePath" target="_blank" class="btn btn-sm btn-admin-outline">
+                                    <i class="fa-solid fa-file-image"></i> G&#246;r&#252;nt&#252;le
+                                </a>
+                            }
+                            else
+                            {
+                                <span style="color:#64748b;">Yok</span>
+                            }
+                        </td>
+                        <td>
+                            @switch (r.RequestStatus)
+                            {
+                                case RenewalRequestStatus.Pending:
+                                    <span class="badge badge-suspended">Beklemede</span>
+                                    break;
+                                case RenewalRequestStatus.Approved:
+                                    <span class="badge badge-active">Onayland&#305;</span>
+                                    break;
+                                case RenewalRequestStatus.Rejected:
+                                    <span class="badge badge-expired">Reddedildi</span>
+                                    break;
+                            }
+                        </td>
+                        <td>
+                            @if (r.RequestStatus == RenewalRequestStatus.Pending)
+                            {
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <form action="/Admin/SmsPackageRequests/Approve" method="post" style="display:inline;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@r.Id" />
+                                        <button type="submit" class="btn btn-sm btn-admin-success" onclick="return confirm('Bu SMS paketi talebini onaylamak istedi&#287;inize emin misiniz?');" title="Onayla">
+                                            <i class="fa-solid fa-check me-1"></i>Onayla
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-admin-danger" data-bs-toggle="modal" data-bs-target="#rejectModal-@r.Id" title="Reddet">
+                                        <i class="fa-solid fa-times me-1"></i>Reddet
+                                    </button>
+                                </div>
+                            }
+                            else if (r.RequestStatus == RenewalRequestStatus.Approved)
+                            {
+                                <div class="d-flex flex-column gap-1">
+                                    <span style="color:#86efac;font-size:.75rem;">
+                                        <i class="fa-solid fa-check-circle me-1"></i>@(r.ApprovedDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")
+                                    </span>
+                                    <button type="button" class="btn btn-sm btn-admin-danger mt-1" data-bs-toggle="modal" data-bs-target="#revokeModal-@r.TenantId" title="SMS Paketini &#304;ptal Et" style="font-size:.7rem;padding:.2rem .5rem;">
+                                        <i class="fa-solid fa-ban me-1"></i>SMS &#304;ptal Et
+                                    </button>
+                                </div>
+                            }
+                            else if (r.RequestStatus == RenewalRequestStatus.Rejected)
+                            {
+                                <div class="d-flex flex-column gap-1">
+                                    <span style="color:#fca5a5;font-size:.75rem;">
+                                        <i class="fa-solid fa-times-circle me-1"></i>@(r.RejectedDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")
+                                    </span>
+                                    @if (!string.IsNullOrEmpty(r.RejectedReason))
+                                    {
+                                        <span style="color:#94a3b8;font-size:.7rem;" title="@r.RejectedReason">
+                                            <i class="fa-solid fa-info-circle me-1"></i>@(r.RejectedReason.Length > 40 ? r.RejectedReason[..40] + "..." : r.RejectedReason)
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+
+                    @if (r.RequestStatus == RenewalRequestStatus.Pending)
+                    {
+                        <!-- Reject Modal -->
+                        <div class="modal fade" id="rejectModal-@r.Id" tabindex="-1">
+                            <div class="modal-dialog">
+                                <div class="modal-content" style="background:#1a1d29;border:1px solid rgba(99,102,241,.2);">
+                                    <div class="modal-header" style="border-bottom-color:rgba(99,102,241,.12);">
+                                        <h5 class="modal-title" style="color:#e2e8f0;">SMS Paketi Talebini Reddet</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <form action="/Admin/SmsPackageRequests/Reject" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@r.Id" />
+                                        <div class="modal-body">
+                                            <label class="form-label" style="color:#94a3b8;">Red Sebebi</label>
+                                            <textarea name="reason" class="form-control" rows="3" required placeholder="Red sebebini yaz&#305;n..."
+                                                      style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;"></textarea>
+                                        </div>
+                                        <div class="modal-footer" style="border-top-color:rgba(99,102,241,.12);">
+                                            <button type="button" class="btn btn-admin-outline" data-bs-dismiss="modal">&#304;ptal</button>
+                                            <button type="submit" class="btn btn-admin-danger">Reddet</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    @if (r.RequestStatus == RenewalRequestStatus.Approved)
+                    {
+                        <!-- Revoke SMS Package Modal -->
+                        <div class="modal fade" id="revokeModal-@r.TenantId" tabindex="-1">
+                            <div class="modal-dialog">
+                                <div class="modal-content" style="background:#1a1d29;border:1px solid rgba(239,68,68,.3);">
+                                    <div class="modal-header" style="border-bottom-color:rgba(239,68,68,.15);">
+                                        <h5 class="modal-title" style="color:#fca5a5;">
+                                            <i class="fa-solid fa-ban me-2"></i>SMS Paketini &#304;ptal Et
+                                        </h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <form action="/Admin/SmsPackageRequests/Revoke" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="tenantId" value="@r.TenantId" />
+                                        <div class="modal-body">
+                                            <p style="color:#e2e8f0;font-size:.9rem;">
+                                                <strong>@r.TenantCompanyName</strong> i&#351;letmesinin SMS paketini iptal etmek istedi&#287;inize emin misiniz?
+                                            </p>
+                                            <div class="p-2 rounded" style="background:rgba(239,68,68,.08);font-size:.8rem;color:#fca5a5;">
+                                                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                                Bu i&#351;lem ile i&#351;letmenin SMS g&#246;nderme &#246;zelli&#287;i devre d&#305;&#351;&#305; b&#305;rak&#305;lacakt&#305;r.
+                                                &#304;&#351;letme tekrar SMS &#246;zelli&#287;inden yararlanmak i&#231;in yeni bir SMS paketi sat&#305;n almak zorunda kalacakt&#305;r.
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer" style="border-top-color:rgba(239,68,68,.15);">
+                                            <button type="button" class="btn btn-admin-outline" data-bs-dismiss="modal">Vazge&#231;</button>
+                                            <button type="submit" class="btn btn-admin-danger">
+                                                <i class="fa-solid fa-ban me-1"></i>&#304;ptal Et
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                @if (!Model.Requests.Any())
+                {
+                    <tr><td colspan="7" class="text-center" style="color:#64748b;">Hen&#252;z SMS paketi talebi yok</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

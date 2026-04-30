@@ -1,0 +1,173 @@
+@model AccessorySellDto
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-cart-shopping me-2" style="color:var(--success);"></i>Aksesuar Satışı</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Geri</a>
+</div>
+
+<form asp-action="Sell" method="post">
+    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+    <div class="row g-3">
+        <!-- ?? Left Column ?? -->
+        <div class="col-lg-7">
+
+            <!-- 1. Aksesuar Seçimi Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-bag-shopping"></i>
+                    </div>
+                    <h6 class="detail-card__title">Aksesuar Seçimi</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label class="form-label">Kategori</label>
+                        <select id="categorySelect" class="form-select">
+                            <option value="">Kategori seçiniz</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="AccessoryId" class="form-label">Aksesuar</label>
+                        <select asp-for="AccessoryId" id="accessorySelect" class="form-select">
+                            <option value="">Önce kategori seçiniz</option>
+                        </select>
+                        <span asp-validation-for="AccessoryId" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Stock info banner (hidden initially) -->
+                    <div id="accessoryInfo" class="d-none p-2 rounded mb-3" style="background:rgba(59,130,246,.05);">
+                        <div class="d-flex gap-4" style="font-size:.8125rem;">
+                            <span class="text-muted"><i class="fa-solid fa-box me-1"></i>Mevcut Stok: <strong id="infoStock" class="text-body"></strong></span>
+                            <span class="text-muted"><i class="fa-solid fa-tag me-1"></i>Birim Fiyat: <strong id="infoPrice" class="text-body"></strong> ?</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-0">
+                        <label asp-for="Quantity" class="form-label">Satış Miktarı</label>
+                        <input asp-for="Quantity" class="form-control" type="number" min="1" id="sellQuantity" />
+                        <span asp-validation-for="Quantity" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ?? Right Column ?? -->
+        <div class="col-lg-5">
+
+            <!-- 2. Fiyat Özeti Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-calculator"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fiyat Özeti</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div id="priceSummaryEmpty" class="text-center py-4">
+                        <i class="fa-solid fa-receipt d-block mb-2" style="font-size:1.5rem;opacity:.2;"></i>
+                        <span class="text-muted" style="font-size:.8125rem;">Aksesuar seçildiğinde fiyat bilgisi burada görünecek.</span>
+                    </div>
+                    <div id="priceSummaryContent" class="d-none">
+                        <div class="d-flex justify-content-between mb-2" style="font-size:.8125rem;">
+                            <span class="text-muted">Birim Fiyat</span>
+                            <span class="fw-semibold"><span id="summaryUnitPrice">0.00</span> ?</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-3" style="font-size:.8125rem;">
+                            <span class="text-muted">Miktar</span>
+                            <span class="fw-semibold" id="summaryQty">1</span>
+                        </div>
+                        <hr class="my-2" style="border-color:var(--border-light);">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold" style="font-size:.875rem;">Toplam</span>
+                            <span class="fw-bold" style="font-size:1.5rem;color:var(--success);" id="summaryTotal">0.00 ?</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stock Warning (hidden initially) -->
+            <div id="stockWarning" class="d-none mt-2 p-2 rounded" style="background:rgba(239,68,68,.06);font-size:.75rem;color:#dc2626;">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                <span id="stockWarningText"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ??? Action Buttons ??? -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-success"><i class="fa-solid fa-cart-shopping me-1"></i>Satışı Onayla</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script type="application/json" id="categoriesJsonData">@Html.Raw(ViewBag.CategoriesJson)</script>
+    <script type="application/json" id="accessoriesJsonData">@Html.Raw(ViewBag.AccessoriesJson)</script>
+    <script>
+        $(function () {
+            var categories = JSON.parse(document.getElementById('categoriesJsonData').textContent);
+            var accessories = JSON.parse(document.getElementById('accessoriesJsonData').textContent);
+            var selectedAcc = null;
+
+            $.each(categories, function (i, c) {
+                $('#categorySelect').append($('<option>').val(c.id).text(c.name));
+            });
+
+            function updateSummary() {
+                var qty = parseInt($('#sellQuantity').val()) || 0;
+                var warn = $('#stockWarning');
+                warn.addClass('d-none');
+
+                if (!selectedAcc || qty < 1) {
+                    $('#priceSummaryEmpty').removeClass('d-none');
+                    $('#priceSummaryContent').addClass('d-none');
+                    return;
+                }
+
+                $('#priceSummaryEmpty').addClass('d-none');
+                $('#priceSummaryContent').removeClass('d-none');
+                $('#summaryUnitPrice').text(selectedAcc.salePrice.toFixed(2));
+                $('#summaryQty').text(qty);
+                $('#summaryTotal').text((selectedAcc.salePrice * qty).toFixed(2) + ' ?');
+
+                if (qty > selectedAcc.stockQuantity) {
+                    $('#stockWarningText').text('Stokta yalnızca ' + selectedAcc.stockQuantity + ' adet mevcut!');
+                    warn.removeClass('d-none');
+                }
+            }
+
+            $('#categorySelect').on('change', function () {
+                var catId = parseInt($(this).val());
+                var $acc = $('#accessorySelect').empty().append('<option value="">Aksesuar seçiniz</option>');
+                $('#accessoryInfo').addClass('d-none');
+                selectedAcc = null;
+                updateSummary();
+                if (!catId) return;
+                var filtered = accessories.filter(function (a) { return a.categoryId === catId && a.stockQuantity > 0; });
+                $.each(filtered, function (i, a) {
+                    $acc.append($('<option>').val(a.id).text(a.name + ' (Stok: ' + a.stockQuantity + ')'));
+                });
+            });
+
+            $('#accessorySelect').on('change', function () {
+                var accId = parseInt($(this).val());
+                var info = $('#accessoryInfo');
+                if (!accId) { info.addClass('d-none'); selectedAcc = null; updateSummary(); return; }
+                selectedAcc = accessories.find(function (a) { return a.id === accId; });
+                if (selectedAcc) {
+                    $('#infoStock').text(selectedAcc.stockQuantity);
+                    $('#infoPrice').text(selectedAcc.salePrice.toFixed(2));
+                    info.removeClass('d-none');
+                }
+                updateSummary();
+            });
+
+            $('#sellQuantity').on('input', updateSummary);
+        });
+    </script>
+}

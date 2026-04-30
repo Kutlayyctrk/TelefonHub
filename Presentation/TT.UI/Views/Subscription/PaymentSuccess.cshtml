@@ -1,0 +1,36 @@
+@{
+    ViewData["Title"] = "Ödeme Baþarýlý";
+    ViewData["Breadcrumb"] = "Ödeme Baþarýlý";
+}
+
+<div style="text-align:center;padding:64px 24px;">
+    <div style="width:90px;height:90px;border-radius:50%;background:rgba(16,185,129,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+        <i class="fa-solid fa-check-circle" style="font-size:2.5rem;color:#059669;"></i>
+    </div>
+
+    <h1 style="font-size:1.75rem;font-weight:800;color:var(--text-primary);margin-bottom:12px;">
+        Ödemeniz Baþarýyla Tamamlandý!
+    </h1>
+
+    <p style="color:var(--text-secondary);max-width:480px;margin:0 auto 24px;font-size:.95rem;line-height:1.7;">
+        Aboneliðiniz aktif edildi. Artýk tüm özellikleri kullanmaya baþlayabilirsiniz.
+        Aboneliðiniz her ay otomatik olarak yenilenecektir.
+    </p>
+
+    @if (TempData["Success"] != null)
+    {
+        <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(16,185,129,.08);color:#059669;font-size:.85rem;font-weight:600;padding:.6rem 1.25rem;border-radius:2rem;margin-bottom:24px;">
+            <i class="fa-solid fa-sparkles" style="font-size:.75rem;"></i>
+            @TempData["Success"]
+        </div>
+    }
+
+    <div class="d-flex justify-content-center gap-3 flex-wrap" style="margin-top:16px;">
+        <a href="@Url.Action("Index", "Home")" class="btn btn-primary" style="padding:.7rem 2rem;font-weight:600;">
+            <i class="fa-solid fa-home me-2"></i>Ana Sayfaya Git
+        </a>
+        <a href="@Url.Action("MyRequests", "Subscription")" class="btn btn-outline-secondary" style="padding:.7rem 1.5rem;">
+            <i class="fa-solid fa-file-invoice me-2"></i>Abonelik Taleplerim
+        </a>
+    </div>
+</div>

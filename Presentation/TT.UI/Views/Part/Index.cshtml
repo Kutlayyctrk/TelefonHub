@@ -1,0 +1,263 @@
+@model IReadOnlyList<PartReadDto>
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+
+    var parts = Model.OrderByDescending(x => x.Id).ToList();
+    var totalCount = parts.Count;
+    var lowStockCount = parts.Count(p => p.IsLowStock && p.StockQuantity > 0);
+    var outOfStockCount = parts.Count(p => p.TrackStock && p.StockQuantity == 0);
+    var totalValue = parts.Sum(p => p.SalePrice * p.StockQuantity);
+    var categoryCount = parts.Select(p => p.CategoryId).Distinct().Count();
+}
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-microchip me-2" style="color:var(--primary);"></i>Parçalar</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Yeni Parça</a>
+</div>
+
+<!-- ??? Summary Cards ??? -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-microchip"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Parça</div>
+                <div class="stat-value">@totalCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <div class="stat-label">Düşük Stok</div>
+                <div class="stat-value" style="@(lowStockCount + outOfStockCount > 0 ? "color:#d97706;" : "")">@(lowStockCount + outOfStockCount)</div>
+            </div>
+        </div>
+    </div>
+    @if (isYonetici)
+    {
+    <div class="col-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-coins"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Değer</div>
+                <div class="stat-value" style="font-size:1.25rem;">@totalValue.ToString("C")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(139,92,246,.1);color:#8b5cf6;">
+                <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <div>
+                <div class="stat-label">Bu Ay Kullanılan Yedek Parça</div>
+                <div class="stat-value">@ViewBag.UsedPartsThisMonth</div>
+            </div>
+        </div>
+    </div>
+    }
+</div>
+
+<!-- ??? Filters ??? -->
+<div class="part-filters mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5 col-lg-4">
+            <div class="category-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="partSearch" class="form-control" placeholder="Parça ara...">
+            </div>
+        </div>
+        <div class="col-md-3 col-lg-3">
+            <select id="partCategoryFilter" class="form-select">
+                <option value="">Tüm Kategoriler</option>
+                @if (ViewBag.Categories != null)
+                {
+                    @foreach (SelectListItem item in (SelectList)ViewBag.Categories)
+                    {
+                        <option value="@item.Value">@item.Text</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-3 col-lg-3">
+            <select id="partStockFilter" class="form-select">
+                <option value="">Tüm Stok Durumları</option>
+                <option value="ok">Yeterli</option>
+                <option value="low">Düşük Stok</option>
+                <option value="out">Tükendi</option>
+            </select>
+        </div>
+        <div class="col-md-1 col-lg-2 text-end">
+            <span class="text-muted" style="font-size:.75rem;" id="partResultCount">@totalCount sonuç</span>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Table ??? -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table part-table" id="partTable">
+            <thead>
+                <tr>
+                    <th class="sortable" data-col="0">Parça Adı <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable" data-col="1">Kategori <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable text-center" data-col="2">Stok <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable text-end" data-col="3" title="Ağırlıklı ortalama maliyet — otomatik hesaplanır">Alış (&#8378;) <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable text-end" data-col="4">Satış (&#8378;) <i class="fa-solid fa-sort"></i></th>
+                    <th class="text-center">Durum</th>
+                    <th style="width:100px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in parts)
+                {
+                    var rowClass = !p.TrackStock ? "" : p.StockQuantity == 0 ? "part-row--danger" : p.IsLowStock ? "part-row--warning" : "";
+                    var stockStatus = !p.TrackStock ? "ok" : p.StockQuantity == 0 ? "out" : p.IsLowStock ? "low" : "ok";
+                    <tr class="part-row @rowClass" data-name="@p.Name" data-category="@p.CategoryId" data-stock="@stockStatus">
+                        <td class="fw-semibold">@p.Name</td>
+                        <td>@p.CategoryName</td>
+                        <td class="text-center">
+                            <span class="d-inline-flex align-items-center gap-1">
+                                @p.StockQuantity
+                                @if (p.TrackStock && p.StockQuantity == 0)
+                                {
+                                    <i class="fa-solid fa-circle-xmark" style="color:var(--danger);font-size:.7rem;" title="Tükendi"></i>
+                                }
+                                else if (p.IsLowStock)
+                                {
+                                    <i class="fa-solid fa-triangle-exclamation" style="color:var(--warning);font-size:.7rem;" title="Düşük stok"></i>
+                                }
+                            </span>
+                        </td>
+                        <td class="text-end">@p.PurchasePrice.ToString("N2")</td>
+                        <td class="text-end">@p.SalePrice.ToString("N2")</td>
+                        <td class="text-center">
+                            @if (!p.TrackStock)
+                            {
+                                <span class="repair-badge" style="background:rgba(148,163,184,.1);color:#94a3b8;"><i class="fa-solid fa-circle"></i> Takip Kapalı</span>
+                            }
+                            else if (p.StockQuantity == 0)
+                            {
+                                <span class="repair-badge repair-badge--unpaid"><i class="fa-solid fa-circle"></i> Tükendi</span>
+                            }
+                            else if (p.IsLowStock)
+                            {
+                                <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-circle"></i> Düşük</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-circle"></i> Yeterli</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Bu parçayı pasife almak istediğinize emin misiniz?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Pasife Al"><i class="fa-solid fa-eye-slash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!parts.Any())
+                {
+                    <tr id="emptyRow"><td colspan="7" class="text-center text-muted py-4">Henüz parça eklenmemiş.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Server-side Pagination -->
+@if (ViewBag.PagedResult != null)
+{
+    @await Html.PartialAsync("_Pagination", (object)ViewBag.PagedResult)
+}
+
+<!-- ??? No Results ??? -->
+<div class="detail-card d-none mt-3" id="noResults">
+    <div class="detail-card__body text-center py-4">
+        <i class="fa-solid fa-magnifying-glass d-block mb-2" style="font-size:1.5rem;opacity:.25;"></i>
+        <span class="text-muted">Aramanızla eşleşen parça bulunamadı.</span>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('partSearch');
+    var catFilter = document.getElementById('partCategoryFilter');
+    var stockFilter = document.getElementById('partStockFilter');
+    var rows = document.querySelectorAll('.part-row');
+    var noResults = document.getElementById('noResults');
+    var countEl = document.getElementById('partResultCount');
+
+    function applyFilters() {
+        var q = search.value.toLowerCase().trim();
+        var cat = catFilter.value;
+        var stock = stockFilter.value;
+        var visible = 0;
+
+        rows.forEach(function (row) {
+            var matchSearch = TT.matches(row.dataset.name, q);
+            var matchCat = !cat || row.dataset.category === cat;
+            var matchStock = !stock || row.dataset.stock === stock;
+            var show = matchSearch && matchCat && matchStock;
+            row.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+
+        if (noResults) noResults.classList.toggle('d-none', visible > 0 || rows.length === 0);
+        if (countEl) countEl.textContent = visible + ' sonuç';
+    }
+
+    if (search) search.addEventListener('input', applyFilters);
+    if (catFilter) catFilter.addEventListener('change', applyFilters);
+    if (stockFilter) stockFilter.addEventListener('change', applyFilters);
+
+    // Filter by category if coming from category card
+    var selectedCat = '@ViewBag.SelectedCategoryId';
+    if (selectedCat) {
+        catFilter.value = selectedCat;
+        applyFilters();
+    }
+
+    // Simple column sorting
+    document.querySelectorAll('.sortable').forEach(function (th) {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', function () {
+            var col = parseInt(th.dataset.col);
+            var tbody = document.querySelector('#partTable tbody');
+            var arr = Array.from(rows);
+            var asc = th.dataset.asc !== 'true';
+            th.dataset.asc = asc;
+
+            arr.sort(function (a, b) {
+                var aVal = a.children[col].textContent.trim();
+                var bVal = b.children[col].textContent.trim();
+                var aNum = parseFloat(aVal.replace(/[^\d.,-]/g, '').replace(',', '.'));
+                var bNum = parseFloat(bVal.replace(/[^\d.,-]/g, '').replace(',', '.'));
+                if (!isNaN(aNum) && !isNaN(bNum)) return asc ? aNum - bNum : bNum - aNum;
+                return asc ? aVal.localeCompare(bVal, 'tr') : bVal.localeCompare(aVal, 'tr');
+            });
+
+            arr.forEach(function (r) { tbody.appendChild(r); });
+        });
+    });
+})();
+</script>
+}

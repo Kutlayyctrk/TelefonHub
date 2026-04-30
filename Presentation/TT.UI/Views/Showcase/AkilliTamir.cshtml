@@ -1,0 +1,143 @@
+@{
+    Layout = "_ShowcaseLayout";
+    ViewData["Title"] = "Akıllı Tamir Sistemi";
+}
+
+<div class="showcase-hero">
+    <div class="container">
+        <span class="badge bg-primary mb-3 px-3 py-2" style="border-radius: 20px; font-weight: 600;">PROFESYONEL SERVİS</span>
+        <h1 class="showcase-hero-title">Tamir Süreçlerinizi<br>Daha Hızlı ve Şeffaf Yönetin</h1>
+        <p class="showcase-hero-subtitle">
+            Cihaz kabulünden teslimata kadar tüm aşamaları (İnceleme, Tamir, Ödeme) tek panelden yönetin. Arıza detaylarını ve servis fotoğraflarını dijitalleştirin.
+        </p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="showcase-visual">
+    <div class="mockup-container d-flex">
+        <!-- Sidebar -->
+        <div class="mockup-sidebar d-none d-md-flex">
+            <div class="mockup-sidebar-brand"><i class="fa-solid fa-mobile-screen"></i> TelefonHub</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-gauge"></i> Dashboard</div>
+            <div class="mockup-sidebar-item active"><i class="fa-solid fa-screwdriver-wrench"></i> Tamirler</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-users"></i> Müşteriler</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-boxes-stacked"></i> Stok</div>
+        </div>
+        <!-- Main Content -->
+        <div class="mockup-main">
+            <div class="mockup-topbar">
+                <div class="text-muted small">TelefonHub / Tamirler</div>
+                <div class="btn btn-sm btn-primary py-0" style="font-size: 10px;">+ Yeni Tamir</div>
+            </div>
+            <div class="mockup-content">
+                <!-- Status Cards Row (Mini) -->
+                <div class="row g-2 mb-3">
+                    <div class="col">
+                        <div class="p-2 border rounded bg-white text-center">
+                            <div style="font-size: 9px; color: #fbbf24; font-weight: 700;">İNCELEME BEKLEYEN</div>
+                            <div class="fw-bold h6 mb-0">1</div>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="p-2 border rounded bg-white text-center opacity-50">
+                            <div style="font-size: 9px; color: #3b82f6; font-weight: 700;">İNCELENEN</div>
+                            <div class="fw-bold h6 mb-0">0</div>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="p-2 border rounded bg-white text-center">
+                            <div style="font-size: 9px; color: #10b981; font-weight: 700;">TAMAMLANAN</div>
+                            <div class="fw-bold h6 mb-0">2</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Repair List Card -->
+                <div class="mockup-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="mockup-card-title mb-0"><i class="fa-solid fa-list-check text-primary"></i> Aktif Tamir Listesi</div>
+                    </div>
+                    <table class="mockup-table">
+                        <thead>
+                            <tr>
+                                <th>Müşteri</th>
+                                <th>Cihaz</th>
+                                <th>Arıza</th>
+                                <th>Ödeme</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">Hakan Aksay</div>
+                                    <div class="small text-muted">0539 555 1234</div>
+                                </td>
+                                <td>iPhone 13 Pro</td>
+                                <td class="small">Ana kart değişecek</td>
+                                <td><span class="mockup-badge bg-soft-red text-white">Ödenmedi</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">Merve Yılmaz</div>
+                                    <div class="small text-muted">0542 000 0001</div>
+                                </td>
+                                <td>Samsung Note 20</td>
+                                <td class="small">Ekran değişimi</td>
+                                <td><span class="mockup-badge bg-soft-green text-white">Ödendi</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div class="showcase-features-grid">
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(59, 130, 246, 0.1); color: #60a5fa;">
+                <i class="fa-solid fa-spinner"></i>
+            </div>
+            <h4 class="fw-bold">Uçtan Uca Takip</h4>
+            <p class="text-muted mb-0">"İnceleme Bekleyen"den "Teslim Edilenler"e kadar 5 kademeli dinamik durum yönetimi ile her cihazın aşamasını anlık görün.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(16, 185, 129, 0.1); color: #34d399;">
+                <i class="fa-solid fa-money-bill-transfer"></i>
+            </div>
+            <h4 class="fw-bold">Ödeme & Teslimat Kontrolü</h4>
+            <p class="text-muted mb-0">Tamiri biten cihazların ödeme durumlarını (Ödenmedi/Ödendi) ve teslim sürelerini liste üzerinden kolayca yönetin, hataya yer bırakmayın.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(245, 158, 11, 0.1); color: #fbbf24;">
+                <i class="fa-solid fa-bell"></i>
+            </div>
+            <h4 class="fw-bold">Akıllı Teslimat Uyarıları</h4>
+            <p class="text-muted mb-0">Teslim süresi yaklaşan veya teknik inceleme bekleyen cihazlar için sistem sizi Dashboard üzerinden uyarsın.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(99, 102, 241, 0.1); color: #818cf8;">
+                <i class="fa-solid fa-clipboard-list"></i>
+            </div>
+            <h4 class="fw-bold">Hızlı Arıza Kaydı</h4>
+            <p class="text-muted mb-0">Müşteri şikayeti, cihaz şifresi ve fiziksel durum notlarını saniyeler içinde kaydedin, her kaydı dijital ortamda saklayın.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(34, 197, 94, 0.1); color: #4ade80;">
+                <i class="fa-solid fa-microchip"></i>
+            </div>
+            <h4 class="fw-bold">Entegre Parça Kullanımı</h4>
+            <p class="text-muted mb-0">Tamir sırasında kullanılan parçaları stoktan otomatik düşün. Maliyet ve kâr hesaplamasını sisteme bırakın.</p>
+        </div>
+    </div>
+</div>
+
+<div class="showcase-cta">
+    <div class="container">
+        <h2 class="fw-bold mb-4">Servis Kalitenizi Standartların Üzerine Taşıyın</h2>
+        <a href="/Account/Register" class="showcase-btn">
+            Ücretsiz Kayıt Ol <i class="fa-solid fa-arrow-right"></i>
+        </a>
+    </div>
+</div>

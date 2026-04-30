@@ -1,0 +1,148 @@
+@model SmsPackageRequestReadDto
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "SMS Paketi Talep Detayý";
+    ViewData["Breadcrumb"] = "SMS Paketi Talep Detayý";
+    ViewData["ActiveMenu"] = "SmsPackageRequests";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="admin-section-header mb-0">
+        <i class="fa-solid fa-comment-sms me-2" style="color:#6366f1;"></i>SMS Paketi Talep Detayý
+    </h4>
+    <a href="/Admin/SmsPackageRequests" class="btn btn-admin-outline">
+        <i class="fa-solid fa-arrow-left me-1"></i> Geri Dön
+    </a>
+</div>
+
+<div class="row g-4">
+    <!-- Tenant Info -->
+    <div class="col-lg-6">
+        <div class="admin-detail-card">
+            <h5><i class="fa-solid fa-building me-2" style="color:#a5b4fc;"></i>Kiracý Bilgileri</h5>
+            <div class="row g-3 mt-2">
+                <div class="col-6">
+                    <div class="detail-label">Ýþletme Adý</div>
+                    <div class="detail-value">@Model.TenantCompanyName</div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">E-posta</div>
+                    <div class="detail-value">@Model.TenantEmail</div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">Kiracý ID</div>
+                    <div class="detail-value">@Model.TenantId</div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">Talep Tarihi</div>
+                    <div class="detail-value">@Model.RequestDate.ToString("dd.MM.yyyy HH:mm")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Request Info -->
+    <div class="col-lg-6">
+        <div class="admin-detail-card">
+            <h5><i class="fa-solid fa-comment-sms me-2" style="color:#a5b4fc;"></i>Talep Bilgileri</h5>
+            <div class="row g-3 mt-2">
+                <div class="col-6">
+                    <div class="detail-label">Ödeme Periyodu</div>
+                    <div class="detail-value">
+                        <span class="badge badge-trial" style="font-size:.85rem;padding:.4em .8em;">
+                            @(Model.BillingPeriod == BillingPeriod.Annual ? "Yýllýk" : "Aylýk")
+                        </span>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">Durum</div>
+                    <div class="detail-value">
+                        @switch (Model.RequestStatus)
+                        {
+                            case RenewalRequestStatus.Pending:
+                                <span class="badge badge-suspended" style="font-size:.85rem;padding:.4em .8em;">
+                                    <i class="fa-solid fa-clock me-1"></i>Beklemede
+                                </span>
+                                break;
+                            case RenewalRequestStatus.Approved:
+                                <span class="badge badge-active" style="font-size:.85rem;padding:.4em .8em;">
+                                    <i class="fa-solid fa-check me-1"></i>Onaylandý
+                                </span>
+                                break;
+                            case RenewalRequestStatus.Rejected:
+                                <span class="badge badge-expired" style="font-size:.85rem;padding:.4em .8em;">
+                                    <i class="fa-solid fa-times me-1"></i>Reddedildi
+                                </span>
+                                break;
+                        }
+                    </div>
+                </div>
+                @if (Model.ApprovedDate.HasValue)
+                {
+                    <div class="col-6">
+                        <div class="detail-label">Onay Tarihi</div>
+                        <div class="detail-value">@Model.ApprovedDate.Value.ToString("dd.MM.yyyy HH:mm")</div>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(Model.RejectedReason))
+                {
+                    <div class="col-12">
+                        <div class="detail-label">Red Sebebi</div>
+                        <div class="detail-value" style="color:#fca5a5;">@Model.RejectedReason</div>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(Model.Notes))
+                {
+                    <div class="col-12">
+                        <div class="detail-label">Kiracý Notlarý</div>
+                        <div class="detail-value">@Model.Notes</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.RequestStatus == RenewalRequestStatus.Pending)
+{
+    <div class="row g-3 mt-3">
+        <div class="col-auto">
+            <form action="/Admin/SmsPackageRequests/Approve" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="requestId" value="@Model.Id" />
+                <button type="submit" class="btn btn-admin-success" onclick="return confirm('Bu SMS paketi talebini onaylamak istediðinize emin misiniz?');">
+                    <i class="fa-solid fa-check me-1"></i>Onayla
+                </button>
+            </form>
+        </div>
+        <div class="col-auto">
+            <button type="button" class="btn btn-admin-danger" data-bs-toggle="modal" data-bs-target="#rejectDetailModal">
+                <i class="fa-solid fa-times me-1"></i>Reddet
+            </button>
+        </div>
+    </div>
+
+    <div class="modal fade" id="rejectDetailModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content" style="background:#1a1d29;border:1px solid rgba(99,102,241,.2);">
+                <div class="modal-header" style="border-bottom-color:rgba(99,102,241,.12);">
+                    <h5 class="modal-title" style="color:#e2e8f0;">SMS Paketi Talebini Reddet</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/Admin/SmsPackageRequests/Reject" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="requestId" value="@Model.Id" />
+                    <div class="modal-body">
+                        <label class="form-label" style="color:#94a3b8;">Red Sebebi</label>
+                        <textarea name="reason" class="form-control" rows="3" required placeholder="Red sebebini yazýn..."
+                                  style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;"></textarea>
+                    </div>
+                    <div class="modal-footer" style="border-top-color:rgba(99,102,241,.12);">
+                        <button type="button" class="btn btn-admin-outline" data-bs-dismiss="modal">Ýptal</button>
+                        <button type="submit" class="btn btn-admin-danger">Reddet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

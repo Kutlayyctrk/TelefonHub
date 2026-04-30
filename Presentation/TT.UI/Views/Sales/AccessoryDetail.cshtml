@@ -1,0 +1,208 @@
+﻿@model AccessoryReadDto
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-receipt me-2" style="color:var(--success);"></i>Aksesuar Satış Detayı</h1>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+
+        <!-- Aksesuar Bilgileri -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--orange">
+                    <i class="fa-solid fa-headphones"></i>
+                </div>
+                <h6 class="detail-card__title">Aksesuar Bilgileri</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Aksesuar Adı</span>
+                            <span class="detail-field__value fw-semibold">@Model.Name</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Kategori</span>
+                            <span class="detail-field__value">@(Model.CategoryName ?? "-")</span>
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.Description))
+                    {
+                        <div class="col-sm-12">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Açıklama</span>
+                                <span class="detail-field__value">@Model.Description</span>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.BarcodeNumber))
+                    {
+                        <div class="col-sm-6">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Barkod</span>
+                                <span class="detail-field__value" style="font-family:monospace;">@Model.BarcodeNumber</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Stok Bilgileri -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--blue">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+                <h6 class="detail-card__title">Stok Bilgileri</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="row g-2">
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Mevcut Stok</span>
+                            <span class="detail-field__value fw-semibold">@Model.StockQuantity</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Toplam Satılan</span>
+                            <span class="detail-field__value fw-semibold" style="color:var(--success);">@Model.TotalSoldQuantity adet</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Min. Stok Seviyesi</span>
+                            <span class="detail-field__value">@Model.MinStockLevel</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <!-- Satış Özeti -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--green">
+                    <i class="fa-solid fa-coins"></i>
+                </div>
+                <h6 class="detail-card__title">Satış Özeti</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="d-flex flex-column gap-2">
+                    @if (Model.LastSoldDate.HasValue)
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                            <span class="text-muted"><i class="fa-regular fa-calendar me-1"></i>Son Satış Tarihi</span>
+                            <span class="fw-semibold">@Model.LastSoldDate.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                    }
+
+                    <hr style="margin:0;border-color:var(--border-light);" />
+
+                    <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                        <span class="text-muted">Toplam Satılan Adet</span>
+                        <span class="fw-semibold">@Model.TotalSoldQuantity</span>
+                    </div>
+
+                    @if (canViewProfit)
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                            <span class="text-muted">Birim Alış Fiyatı</span>
+                            <span style="color:var(--warning);">&#8378;@Model.PurchasePrice.ToString("N2")</span>
+                        </div>
+                    }
+
+                    <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                        <span class="text-muted">Birim Satış Fiyatı</span>
+                        <span class="fw-semibold">&#8378;@Model.SalePrice.ToString("N2")</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                        <span class="text-muted">Toplam Satış Geliri</span>
+                        <span class="fw-bold" style="color:var(--success);">&#8378;@Model.TotalSoldRevenue.ToString("N2")</span>
+                    </div>
+
+                    @if (canViewProfit)
+                    {
+                        <hr style="margin:0;border-color:var(--border-light);" />
+
+                        var totalCost = Model.PurchasePrice * Model.TotalSoldQuantity;
+                        var profit = Model.TotalSoldRevenue - totalCost;
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold" style="font-size:.9rem;">Toplam Kâr</span>
+                            <span class="fw-bold" style="font-size:1.25rem;color:@(profit >= 0 ? "var(--success)" : "var(--danger)");">&#8378;@profit.ToString("N2")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Durum -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--blue">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h6 class="detail-card__title">Durum</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="p-2 rounded d-flex align-items-center gap-2" style="background:rgba(16,185,129,.06);font-size:.8125rem;">
+                    <i class="fa-solid fa-circle-check" style="color:var(--success);"></i>
+                    <span>Bu aksesuardan toplam <strong>@Model.TotalSoldQuantity adet</strong> satılmıştır.</span>
+                </div>
+                <div class="d-flex flex-column gap-1 mt-3">
+                    <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                        <span class="text-muted"><i class="fa-regular fa-calendar me-1"></i>Kayıt Tarihi</span>
+                        <span>@Model.CreatedDate.ToString("dd.MM.yyyy")</span>
+                    </div>
+                    @if (Model.LastSoldDate.HasValue)
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                            <span class="text-muted"><i class="fa-solid fa-handshake me-1"></i>Son Satış Tarihi</span>
+                            <span>@Model.LastSoldDate.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (isYonetici)
+        {
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon" style="background:rgba(239,68,68,.1);color:#ef4444;">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </div>
+                    <h6 class="detail-card__title">Satış İptal</h6>
+                </div>
+                <div class="detail-card__body">
+                    <p style="font-size:.8125rem;color:var(--text-muted);margin-bottom:.75rem;">
+                        <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                        Aksesuar satışını iptal etmek için Aksesuar düzenleme sayfasını kullanabilirsiniz.
+                    </p>
+                    <a asp-controller="Accessory" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary w-100">
+                        <i class="fa-solid fa-pen-to-square me-1"></i>Aksesuar Düzenle
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,227 @@
+@model PassiveRecordsDashboardDto
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Pasif Veriler";
+    ViewData["Breadcrumb"] = "Pasif Veriler";
+    ViewData["ActiveMenu"] = "PassiveRecords";
+
+    var grouped = Model.Records.GroupBy(r => r.EntityType).OrderBy(g => g.Key).ToList();
+    var totalCount = Model.Records.Count;
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-trash-can me-2" style="color:#ef4444;"></i>Pasif Veriler
+    <span class="badge badge-expired ms-2" style="font-size:.7rem;">@totalCount kayıt</span>
+</h4>
+
+<!-- Filter -->
+<div class="admin-filter-card">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <input type="text" id="searchInput" class="form-control" placeholder="İsim veya işletme ara..." />
+        </div>
+        <div class="col-md-3">
+            <select id="typeFilter" class="form-select">
+                <option value="">Tüm Türler</option>
+                @foreach (var g in grouped)
+                {
+                    <option value="@g.Key">@g.Key (@g.Count())</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-5 text-end">
+            <span id="resultCount" style="color:#94a3b8;font-size:.8rem;">@totalCount kayıt gösteriliyor</span>
+        </div>
+    </div>
+</div>
+
+@if (totalCount == 0)
+{
+    <div class="admin-chart-card text-center py-5">
+        <i class="fa-solid fa-check-circle fa-3x mb-3" style="color:#22c55e;opacity:.5;"></i>
+        <p style="color:#94a3b8;font-size:.9rem;">Pasif veri bulunmuyor. Tüm kayıtlar aktif durumda.</p>
+    </div>
+}
+else
+{
+    @foreach (var group in grouped)
+    {
+        <div class="admin-chart-card mb-3 entity-group" data-type="@group.Key">
+            <h6 style="color:#e2e8f0;font-weight:700;margin-bottom:1rem;">
+                @switch (group.Key)
+                {
+                    case "Müşteri":
+                        <i class="fa-solid fa-users me-2" style="color:#3b82f6;"></i>
+                        break;
+                    case "Tedarikçi":
+                        <i class="fa-solid fa-truck-field me-2" style="color:#f59e0b;"></i>
+                        break;
+                    case "Yedek Parça":
+                        <i class="fa-solid fa-microchip me-2" style="color:#8b5cf6;"></i>
+                        break;
+                    case "Aksesuar":
+                        <i class="fa-solid fa-headphones me-2" style="color:#06b6d4;"></i>
+                        break;
+                    case "Personel":
+                        <i class="fa-solid fa-user-gear me-2" style="color:#f97316;"></i>
+                        break;
+                    case "Tamir":
+                        <i class="fa-solid fa-screwdriver-wrench me-2" style="color:#10b981;"></i>
+                        break;
+                    case "Cihaz":
+                        <i class="fa-solid fa-mobile-screen-button me-2" style="color:#ec4899;"></i>
+                        break;
+                    default:
+                        <i class="fa-solid fa-database me-2" style="color:#64748b;"></i>
+                        break;
+                }
+                @group.Key
+                <span class="badge badge-expired ms-2" style="font-size:.65rem;">@group.Count()</span>
+            </h6>
+            <div class="table-responsive">
+                <table class="table admin-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Ad / Tanımlayıcı</th>
+                            <th>İşletme</th>
+                            <th>Pasif Tarihi</th>
+                            <th style="width:120px;">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var record in group.OrderByDescending(r => r.PassiveDate))
+                        {
+                            <tr class="passive-row" data-name="@record.DisplayName.ToLower()" data-tenant="@record.TenantName.ToLower()">
+                                <td>#@record.Id</td>
+                                <td><strong>@record.DisplayName</strong></td>
+                                <td>@record.TenantName</td>
+                                <td>@(record.PassiveDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")</td>
+                                <td>
+                                    <form action="/Admin/PassiveRecords/HardDelete" method="post" class="d-inline" data-delete-confirm>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="entityType" value="@record.EntityType" />
+                                        <input type="hidden" name="id" value="@record.Id" />
+                                        <button type="submit" class="btn btn-sm btn-admin-danger" title="Kalıcı Sil">
+                                            <i class="fa-solid fa-trash me-1"></i>Kalıcı Sil
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+<!-- Hard Delete Confirmation Modal -->
+<div class="modal fade" id="hardDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background:#1a1d29;border:1px solid rgba(239,68,68,0.3);border-radius:12px;">
+            <div class="modal-header" style="border-bottom:1px solid rgba(239,68,68,0.15);">
+                <h5 class="modal-title" style="color:#fca5a5;font-weight:700;">
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i>Kalıcı Silme Onayı
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="color:#e2e8f0;">
+                <p id="hardDeleteMessage">Bu kaydı kalıcı olarak silmek istediğinize emin misiniz?</p>
+                <div class="alert" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:#fca5a5;font-size:.8rem;">
+                    <i class="fa-solid fa-exclamation-circle me-1"></i>
+                    <strong>Uyarı:</strong> Bu işlem geri alınamaz. Kayıt veritabanından kalıcı olarak silinecektir.
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid rgba(239,68,68,0.15);">
+                <button type="button" class="btn btn-admin-outline btn-sm" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-admin-danger btn-sm" id="hardDeleteConfirmBtn">
+                    <i class="fa-solid fa-trash me-1"></i>Kalıcı Sil
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    var searchInput = document.getElementById('searchInput');
+    var typeFilter = document.getElementById('typeFilter');
+    var resultCount = document.getElementById('resultCount');
+
+    function filterRecords() {
+        var search = searchInput.value.toLowerCase();
+        var type = typeFilter.value;
+        var groups = document.querySelectorAll('.entity-group');
+        var total = 0;
+
+        groups.forEach(function (group) {
+            var groupType = group.getAttribute('data-type');
+            if (type && groupType !== type) {
+                group.style.display = 'none';
+                return;
+            }
+            group.style.display = '';
+
+            var rows = group.querySelectorAll('.passive-row');
+            var visibleInGroup = 0;
+            rows.forEach(function (row) {
+                var name = row.getAttribute('data-name');
+                var tenant = row.getAttribute('data-tenant');
+                var match = !search || name.indexOf(search) !== -1 || tenant.indexOf(search) !== -1;
+                row.style.display = match ? '' : 'none';
+                if (match) visibleInGroup++;
+            });
+            total += visibleInGroup;
+            if (visibleInGroup === 0 && search) group.style.display = 'none';
+        });
+
+        resultCount.textContent = total + ' kayıt gösteriliyor';
+    }
+
+    searchInput.addEventListener('input', filterRecords);
+    typeFilter.addEventListener('change', filterRecords);
+
+    // Hard delete confirmation
+    (function () {
+        var pendingForm = null;
+        var modal = document.getElementById('hardDeleteModal');
+        var confirmBtn = document.getElementById('hardDeleteConfirmBtn');
+        var messageEl = document.getElementById('hardDeleteMessage');
+        var bsModal = new bootstrap.Modal(modal);
+
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('form[data-delete-confirm] button[type="submit"]');
+            if (!btn) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            var form = btn.closest('form');
+            pendingForm = form;
+
+            var row = form.closest('tr');
+            var name = row ? row.querySelector('strong')?.textContent || '' : '';
+            if (name) {
+                messageEl.innerHTML = '<strong>' + name + '</strong> kaydını kalıcı olarak silmek istediğinize emin misiniz?';
+            } else {
+                messageEl.textContent = 'Bu kaydı kalıcı olarak silmek istediğinize emin misiniz?';
+            }
+
+            bsModal.show();
+        });
+
+        confirmBtn.addEventListener('click', function () {
+            if (pendingForm) {
+                bsModal.hide();
+                pendingForm.submit();
+                pendingForm = null;
+            }
+        });
+
+        modal.addEventListener('hidden.bs.modal', function () {
+            pendingForm = null;
+        });
+    })();
+</script>
+}

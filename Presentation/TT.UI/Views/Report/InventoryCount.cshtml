@@ -1,0 +1,816 @@
+@model InventoryCountReportViewModel
+
+@{
+    var tenantName = User.FindFirst(ClaimConstants.CompanyName)?.Value ?? "";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-boxes-stacked me-2" style="color:var(--warning);"></i>Envanter Sayım Raporu</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+@if (Model.HasData)
+{
+    <!-- Özet Kartları -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--blue">
+                <div class="dash-metric__icon"><i class="fa-solid fa-microchip"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Toplam Parça Türü</span>
+                    <span class="dash-metric__value">@Model.Parts.Count</span>
+                    <span class="dash-metric__subtext">farklı parça</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-microchip"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--purple">
+                <div class="dash-metric__icon"><i class="fa-solid fa-headphones"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Toplam Aksesuar Türü</span>
+                    <span class="dash-metric__value">@Model.Accessories.Count</span>
+                    <span class="dash-metric__subtext">farklı aksesuar</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-headphones"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric @(Model.Parts.Count(x => x.Difference < 0) + Model.Accessories.Count(x => x.Difference < 0) + Model.SecondHandDevices.Count(x => x.Difference < 0) + Model.NewDevices.Count(x => x.Difference < 0) > 0 ? "dash-metric--orange dash-metric--pulse" : "dash-metric--green")">
+                <div class="dash-metric__icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Eksik Kalem</span>
+                    <span class="dash-metric__value">@(Model.Parts.Count(x => x.Difference < 0) + Model.Accessories.Count(x => x.Difference < 0) + Model.SecondHandDevices.Count(x => x.Difference < 0) + Model.NewDevices.Count(x => x.Difference < 0))</span>
+                    <span class="dash-metric__subtext">ürün eksik sayılmış</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-arrow-down"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--green">
+                <div class="dash-metric__icon"><i class="fa-solid fa-arrow-up"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Fazla Kalem</span>
+                    <span class="dash-metric__value">@(Model.Parts.Count(x => x.Difference > 0) + Model.Accessories.Count(x => x.Difference > 0) + Model.SecondHandDevices.Count(x => x.Difference > 0) + Model.NewDevices.Count(x => x.Difference > 0))</span>
+                    <span class="dash-metric__subtext">ürün fazla sayılmış</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-arrow-up"></i></div>
+            </div>
+        </div>
+    </div>
+}
+
+<form method="post" asp-action="InventoryCount">
+    <!-- Yedek Parçalar -->
+    @if (Model.Parts.Count > 0)
+    {
+        <div class="table-card mb-4 inventory-section" id="sectionParts">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-microchip me-2"></i>Yedek Parçalar — Sayım Girişi</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary bg-opacity-10 text-primary">@Model.Parts.Count kalem</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm btn-print-section no-print" data-section="sectionParts" title="Bu kategoriyi yazdır">
+                        <i class="fa-solid fa-print me-1"></i>Yazdır
+                    </button>
+                </div>
+            </div>
+            <!-- Print Header -->
+            <div class="print-section-header">
+                <div style="font-size:14px;font-weight:700;text-align:center;">Yedek Parçalar — Sayım Listesi</div>
+                <div style="font-size:11px;text-align:center;margin-top:4px;">İşletme: @tenantName &nbsp;|&nbsp; Tarih: @DateTime.Today.ToString("dd.MM.yyyy") &nbsp;|&nbsp; Sayan: ____________</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Parça Adı</th>
+                            <th>Kategori</th>
+                            <th class="print-col-barcode">Barkod</th>
+                            <th class="text-end">Sistem Stok</th>
+                            <th class="text-center no-print" style="width:140px;">Sayılan Adet</th>
+                            <th class="text-center print-only-col">Sayılan Adet</th>
+                            <th class="text-end no-print">Fark</th>
+                            <th class="text-center print-only-col">Fark</th>
+                            <th class="text-end no-print">Alış (&#8378;)</th>
+                            <th class="text-end no-print">Satış (&#8378;)</th>
+                            <th class="text-end no-print">Maliyet Etkisi (&#8378;)</th>
+                            <th class="text-end no-print">Satış Etkisi (&#8378;)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.Parts.Count; i++)
+                        {
+                            <input type="hidden" name="Parts[@i].PartId" value="@Model.Parts[i].PartId" />
+                            <input type="hidden" name="Parts[@i].Name" value="@Model.Parts[i].Name" />
+                            <input type="hidden" name="Parts[@i].CategoryName" value="@Model.Parts[i].CategoryName" />
+                            <input type="hidden" name="Parts[@i].SystemQuantity" value="@Model.Parts[i].SystemQuantity" />
+                            <input type="hidden" name="Parts[@i].PurchasePrice" value="@Model.Parts[i].PurchasePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <input type="hidden" name="Parts[@i].SalePrice" value="@Model.Parts[i].SalePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <tr class="@(Model.Parts[i].Difference != 0 ? (Model.Parts[i].Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage") : "")">
+                                <td class="fw-semibold">@Model.Parts[i].Name</td>
+                                <td><span class="badge bg-secondary bg-opacity-10 text-secondary badge-status">@Model.Parts[i].CategoryName</span></td>
+                                <td class="print-col-barcode" style="font-family:monospace;font-size:.8rem;">@(Model.Parts[i].BarcodeNumber ?? "-")</td>
+                                <td class="text-end">@Model.Parts[i].SystemQuantity</td>
+                                <td class="text-center no-print">
+                                    <input type="number" name="Parts[@i].CountedQuantity" value="@(Model.IsSubmitted ? Model.Parts[i].CountedQuantity : null)"
+                                           class="form-control form-control-sm text-center counted-input" min="0" placeholder="?" />
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.Parts[i].Difference > 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--surplus">+@Model.Parts[i].Difference</span>
+                                    }
+                                    else if (Model.Parts[i].Difference < 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--shortage">@Model.Parts[i].Difference</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--ok"><i class="fa-solid fa-check"></i></span>
+                                    }
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print">@Model.Parts[i].PurchasePrice.ToString("N2")</td>
+                                <td class="text-end no-print">@Model.Parts[i].SalePrice.ToString("N2")</td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.Parts[i].DifferenceCostImpact > 0)
+                                    {
+                                        <span class="text-success">+@Model.Parts[i].DifferenceCostImpact.ToString("N2")</span>
+                                    }
+                                    else if (Model.Parts[i].DifferenceCostImpact < 0)
+                                    {
+                                        <span class="text-danger">@Model.Parts[i].DifferenceCostImpact.ToString("N2")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0,00</span>
+                                    }
+                                </td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.Parts[i].DifferenceSaleImpact > 0)
+                                    {
+                                        <span class="text-success">+@Model.Parts[i].DifferenceSaleImpact.ToString("N2")</span>
+                                    }
+                                    else if (Model.Parts[i].DifferenceSaleImpact < 0)
+                                    {
+                                        <span class="text-danger">@Model.Parts[i].DifferenceSaleImpact.ToString("N2")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0,00</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="no-print">
+                        <tr class="fw-bold">
+                            <td colspan="7">Parça Fazlası Toplam</td>
+                            <td class="text-end text-success" colspan="2">+@Model.TotalPartSurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success" colspan="2">+@Model.TotalPartSurplusSaleValue.ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                        <tr class="fw-bold">
+                            <td colspan="7">Parça Eksiği Toplam</td>
+                            <td class="text-end text-danger" colspan="2">-@Model.TotalPartShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger" colspan="2">-@Model.TotalPartShortageSaleValue.ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Aksesuarlar -->
+    @if (Model.Accessories.Count > 0)
+    {
+        <div class="table-card mb-4 inventory-section" id="sectionAccessories">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-headphones me-2"></i>Aksesuarlar — Sayım Girişi</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-success bg-opacity-10 text-success">@Model.Accessories.Count kalem</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm btn-print-section no-print" data-section="sectionAccessories" title="Bu kategoriyi yazdır">
+                        <i class="fa-solid fa-print me-1"></i>Yazdır
+                    </button>
+                </div>
+            </div>
+            <!-- Print Header -->
+            <div class="print-section-header">
+                <div style="font-size:14px;font-weight:700;text-align:center;">Aksesuarlar — Sayım Listesi</div>
+                <div style="font-size:11px;text-align:center;margin-top:4px;">İşletme: @tenantName &nbsp;|&nbsp; Tarih: @DateTime.Today.ToString("dd.MM.yyyy") &nbsp;|&nbsp; Sayan: ____________</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Aksesuar Adı</th>
+                            <th>Kategori</th>
+                            <th class="print-col-barcode">Barkod</th>
+                            <th class="text-end">Sistem Stok</th>
+                            <th class="text-center no-print" style="width:140px;">Sayılan Adet</th>
+                            <th class="text-center print-only-col">Sayılan Adet</th>
+                            <th class="text-end no-print">Fark</th>
+                            <th class="text-center print-only-col">Fark</th>
+                            <th class="text-end no-print">Alış (&#8378;)</th>
+                            <th class="text-end no-print">Satış (&#8378;)</th>
+                            <th class="text-end no-print">Maliyet Etkisi (&#8378;)</th>
+                            <th class="text-end no-print">Satış Etkisi (&#8378;)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.Accessories.Count; i++)
+                        {
+                            <input type="hidden" name="Accessories[@i].AccessoryId" value="@Model.Accessories[i].AccessoryId" />
+                            <input type="hidden" name="Accessories[@i].Name" value="@Model.Accessories[i].Name" />
+                            <input type="hidden" name="Accessories[@i].CategoryName" value="@Model.Accessories[i].CategoryName" />
+                            <input type="hidden" name="Accessories[@i].SystemQuantity" value="@Model.Accessories[i].SystemQuantity" />
+                            <input type="hidden" name="Accessories[@i].PurchasePrice" value="@Model.Accessories[i].PurchasePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <input type="hidden" name="Accessories[@i].SalePrice" value="@Model.Accessories[i].SalePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <tr class="@(Model.Accessories[i].Difference != 0 ? (Model.Accessories[i].Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage") : "")">
+                                <td class="fw-semibold">@Model.Accessories[i].Name</td>
+                                <td><span class="badge bg-secondary bg-opacity-10 text-secondary badge-status">@Model.Accessories[i].CategoryName</span></td>
+                                <td class="print-col-barcode" style="font-family:monospace;font-size:.8rem;">@(Model.Accessories[i].BarcodeNumber ?? "-")</td>
+                                <td class="text-end">@Model.Accessories[i].SystemQuantity</td>
+                                <td class="text-center no-print">
+                                    <input type="number" name="Accessories[@i].CountedQuantity" value="@(Model.IsSubmitted ? Model.Accessories[i].CountedQuantity : null)"
+                                           class="form-control form-control-sm text-center counted-input" min="0" placeholder="?" />
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.Accessories[i].Difference > 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--surplus">+@Model.Accessories[i].Difference</span>
+                                    }
+                                    else if (Model.Accessories[i].Difference < 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--shortage">@Model.Accessories[i].Difference</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--ok"><i class="fa-solid fa-check"></i></span>
+                                    }
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print">@Model.Accessories[i].PurchasePrice.ToString("N2")</td>
+                                <td class="text-end no-print">@Model.Accessories[i].SalePrice.ToString("N2")</td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.Accessories[i].DifferenceCostImpact > 0)
+                                    {
+                                        <span class="text-success">+@Model.Accessories[i].DifferenceCostImpact.ToString("N2")</span>
+                                    }
+                                    else if (Model.Accessories[i].DifferenceCostImpact < 0)
+                                    {
+                                        <span class="text-danger">@Model.Accessories[i].DifferenceCostImpact.ToString("N2")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0,00</span>
+                                    }
+                                </td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.Accessories[i].DifferenceSaleImpact > 0)
+                                    {
+                                        <span class="text-success">+@Model.Accessories[i].DifferenceSaleImpact.ToString("N2")</span>
+                                    }
+                                    else if (Model.Accessories[i].DifferenceSaleImpact < 0)
+                                    {
+                                        <span class="text-danger">@Model.Accessories[i].DifferenceSaleImpact.ToString("N2")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0,00</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="no-print">
+                        <tr class="fw-bold">
+                            <td colspan="7">Aksesuar Fazlası Toplam</td>
+                            <td class="text-end text-success" colspan="2">+@Model.TotalAccessorySurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success" colspan="2">+@Model.TotalAccessorySurplusSaleValue.ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                        <tr class="fw-bold">
+                            <td colspan="7">Aksesuar Eksiği Toplam</td>
+                            <td class="text-end text-danger" colspan="2">-@Model.TotalAccessoryShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger" colspan="2">-@Model.TotalAccessoryShortageSaleValue.ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- 2. El Cihazlar -->
+    @if (Model.SecondHandDevices.Count > 0)
+    {
+        <div class="table-card mb-4 inventory-section" id="sectionSecondHand">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-mobile-screen me-2"></i>2. El Cihazlar — Sayım Girişi</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning bg-opacity-10 text-warning">@Model.SecondHandDevices.Count kalem</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm btn-print-section no-print" data-section="sectionSecondHand" title="Bu kategoriyi yazdır">
+                        <i class="fa-solid fa-print me-1"></i>Yazdır
+                    </button>
+                </div>
+            </div>
+            <!-- Print Header -->
+            <div class="print-section-header">
+                <div style="font-size:14px;font-weight:700;text-align:center;">2. El Cihazlar — Sayım Listesi</div>
+                <div style="font-size:11px;text-align:center;margin-top:4px;">İşletme: @tenantName &nbsp;|&nbsp; Tarih: @DateTime.Today.ToString("dd.MM.yyyy") &nbsp;|&nbsp; Sayan: ____________</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Cihaz Adı</th>
+                            <th>IMEI</th>
+                            <th class="text-end">Sistem Stok</th>
+                            <th class="text-center no-print" style="width:140px;">Sayılan Adet</th>
+                            <th class="text-center print-only-col">Sayılan Adet</th>
+                            <th class="text-end no-print">Fark</th>
+                            <th class="text-center print-only-col">Fark</th>
+                            <th class="text-end no-print">Alış (&#8378;)</th>
+                            <th class="text-end no-print">Satış (&#8378;)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.SecondHandDevices.Count; i++)
+                        {
+                            <input type="hidden" name="SecondHandDevices[@i].DeviceId" value="@Model.SecondHandDevices[i].DeviceId" />
+                            <input type="hidden" name="SecondHandDevices[@i].Name" value="@Model.SecondHandDevices[i].Name" />
+                            <input type="hidden" name="SecondHandDevices[@i].IMEI" value="@Model.SecondHandDevices[i].IMEI" />
+                            <input type="hidden" name="SecondHandDevices[@i].SystemQuantity" value="@Model.SecondHandDevices[i].SystemQuantity" />
+                            <input type="hidden" name="SecondHandDevices[@i].PurchasePrice" value="@Model.SecondHandDevices[i].PurchasePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <input type="hidden" name="SecondHandDevices[@i].SalePrice" value="@Model.SecondHandDevices[i].SalePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <tr class="@(Model.SecondHandDevices[i].Difference != 0 ? (Model.SecondHandDevices[i].Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage") : "")">
+                                <td class="fw-semibold">@Model.SecondHandDevices[i].Name</td>
+                                <td>@Model.SecondHandDevices[i].IMEI</td>
+                                <td class="text-end">@Model.SecondHandDevices[i].SystemQuantity</td>
+                                <td class="text-center no-print">
+                                    <input type="number" name="SecondHandDevices[@i].CountedQuantity" value="@(Model.IsSubmitted ? Model.SecondHandDevices[i].CountedQuantity : null)"
+                                           class="form-control form-control-sm text-center counted-input" min="0" placeholder="?" />
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.SecondHandDevices[i].Difference > 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--surplus">+@Model.SecondHandDevices[i].Difference</span>
+                                    }
+                                    else if (Model.SecondHandDevices[i].Difference < 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--shortage">@Model.SecondHandDevices[i].Difference</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--ok"><i class="fa-solid fa-check"></i></span>
+                                    }
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print">@Model.SecondHandDevices[i].PurchasePrice.ToString("N2")</td>
+                                <td class="text-end no-print">@Model.SecondHandDevices[i].SalePrice.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="no-print">
+                        <tr class="fw-bold">
+                            <td colspan="5">2. El Cihaz Fazlası Toplam (Alış)</td>
+                            <td class="text-end text-success">+@Model.TotalSecondHandDeviceSurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success" colspan="3">+@Model.TotalSecondHandDeviceSurplusSaleValue.ToString("N2")</td>
+                        </tr>
+                        <tr class="fw-bold">
+                            <td colspan="5">2. El Cihaz Eksiği Toplam (Alış)</td>
+                            <td class="text-end text-danger">-@Model.TotalSecondHandDeviceShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger" colspan="3">-@Model.TotalSecondHandDeviceShortageSaleValue.ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Sıfır Cihazlar -->
+    @if (Model.NewDevices.Count > 0)
+    {
+        <div class="table-card mb-4 inventory-section" id="sectionNewDevices">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-mobile me-2"></i>Sıfır Cihazlar — Sayım Girişi</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-info bg-opacity-10 text-info">@Model.NewDevices.Count kalem</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm btn-print-section no-print" data-section="sectionNewDevices" title="Bu kategoriyi yazdır">
+                        <i class="fa-solid fa-print me-1"></i>Yazdır
+                    </button>
+                </div>
+            </div>
+            <!-- Print Header -->
+            <div class="print-section-header">
+                <div style="font-size:14px;font-weight:700;text-align:center;">Sıfır Cihazlar — Sayım Listesi</div>
+                <div style="font-size:11px;text-align:center;margin-top:4px;">İşletme: @tenantName &nbsp;|&nbsp; Tarih: @DateTime.Today.ToString("dd.MM.yyyy") &nbsp;|&nbsp; Sayan: ____________</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Cihaz Adı</th>
+                            <th>IMEI</th>
+                            <th class="text-end">Sistem Stok</th>
+                            <th class="text-center no-print" style="width:140px;">Sayılan Adet</th>
+                            <th class="text-center print-only-col">Sayılan Adet</th>
+                            <th class="text-end no-print">Fark</th>
+                            <th class="text-center print-only-col">Fark</th>
+                            <th class="text-end no-print">Alış (&#8378;)</th>
+                            <th class="text-end no-print">Satış (&#8378;)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.NewDevices.Count; i++)
+                        {
+                            <input type="hidden" name="NewDevices[@i].DeviceId" value="@Model.NewDevices[i].DeviceId" />
+                            <input type="hidden" name="NewDevices[@i].Name" value="@Model.NewDevices[i].Name" />
+                            <input type="hidden" name="NewDevices[@i].IMEI" value="@Model.NewDevices[i].IMEI" />
+                            <input type="hidden" name="NewDevices[@i].SystemQuantity" value="@Model.NewDevices[i].SystemQuantity" />
+                            <input type="hidden" name="NewDevices[@i].PurchasePrice" value="@Model.NewDevices[i].PurchasePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <input type="hidden" name="NewDevices[@i].SalePrice" value="@Model.NewDevices[i].SalePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <tr class="@(Model.NewDevices[i].Difference != 0 ? (Model.NewDevices[i].Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage") : "")">
+                                <td class="fw-semibold">@Model.NewDevices[i].Name</td>
+                                <td>@Model.NewDevices[i].IMEI</td>
+                                <td class="text-end">@Model.NewDevices[i].SystemQuantity</td>
+                                <td class="text-center no-print">
+                                    <input type="number" name="NewDevices[@i].CountedQuantity" value="@(Model.IsSubmitted ? Model.NewDevices[i].CountedQuantity : null)"
+                                           class="form-control form-control-sm text-center counted-input" min="0" placeholder="?" />
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print fw-semibold">
+                                    @if (Model.NewDevices[i].Difference > 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--surplus">+@Model.NewDevices[i].Difference</span>
+                                    }
+                                    else if (Model.NewDevices[i].Difference < 0)
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--shortage">@Model.NewDevices[i].Difference</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inventory-diff-badge inventory-diff-badge--ok"><i class="fa-solid fa-check"></i></span>
+                                    }
+                                </td>
+                                <td class="text-center print-only-col print-blank-line"></td>
+                                <td class="text-end no-print">@Model.NewDevices[i].PurchasePrice.ToString("N2")</td>
+                                <td class="text-end no-print">@Model.NewDevices[i].SalePrice.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="no-print">
+                        <tr class="fw-bold">
+                            <td colspan="5">Sıfır Cihaz Fazlası Toplam (Alış)</td>
+                            <td class="text-end text-success">+@Model.TotalNewDeviceSurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success" colspan="3">+@Model.TotalNewDeviceSurplusSaleValue.ToString("N2")</td>
+                        </tr>
+                        <tr class="fw-bold">
+                            <td colspan="5">Sıfır Cihaz Eksiği Toplam (Alış)</td>
+                            <td class="text-end text-danger">-@Model.TotalNewDeviceShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger" colspan="3">-@Model.TotalNewDeviceShortageSaleValue.ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Karşılaştır & Yazdır -->
+    <div class="report-export-bar mb-4">
+        <div class="report-export-bar__actions" style="width:100%; display:flex; justify-content:space-between;">
+            <button type="submit" class="btn btn-warning">
+                <i class="fa-solid fa-scale-balanced me-1"></i>Sayımı Karşılaştır
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrintAll">
+                <i class="fa-solid fa-print me-1"></i>Yazdır
+            </button>
+        </div>
+    </div>
+</form>
+
+<!-- Fark Özeti -->
+@if (Model.HasDiscrepancies)
+{
+    <div class="dash-card mb-4">
+        <div class="dash-card__header">
+            <h3><i class="fa-solid fa-triangle-exclamation me-2 text-warning"></i>Sayım Fark Özeti</h3>
+        </div>
+        <div class="dash-card__body dash-card__body--flush">
+            <div class="table-responsive">
+                <table class="table mb-0 report-summary-table">
+                    <thead>
+                        <tr>
+                            <th>Kategori</th>
+                            <th class="text-end">Fazla (Al&#305;&#351; &#8378;)</th>
+                            <th class="text-end">Fazla (Sat&#305;&#351; &#8378;)</th>
+                            <th class="text-end">Eksik (Al&#305;&#351; &#8378;)</th>
+                            <th class="text-end">Eksik (Sat&#305;&#351; &#8378;)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="report-cat-dot report-cat-dot--blue"></span>Yedek Parçalar</td>
+                            <td class="text-end text-success fw-semibold">+@Model.TotalPartSurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success">+@Model.TotalPartSurplusSaleValue.ToString("N2")</td>
+                            <td class="text-end text-danger fw-semibold">-@Model.TotalPartShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger">-@Model.TotalPartShortageSaleValue.ToString("N2")</td>
+                        </tr>
+                        <tr>
+                            <td><span class="report-cat-dot report-cat-dot--green"></span>Aksesuarlar</td>
+                            <td class="text-end text-success fw-semibold">+@Model.TotalAccessorySurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success">+@Model.TotalAccessorySurplusSaleValue.ToString("N2")</td>
+                            <td class="text-end text-danger fw-semibold">-@Model.TotalAccessoryShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger">-@Model.TotalAccessoryShortageSaleValue.ToString("N2")</td>
+                        </tr>
+                        <tr>
+                            <td><span class="report-cat-dot report-cat-dot--orange"></span>2. El Cihazlar</td>
+                            <td class="text-end text-success fw-semibold">+@Model.TotalSecondHandDeviceSurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success">+@Model.TotalSecondHandDeviceSurplusSaleValue.ToString("N2")</td>
+                            <td class="text-end text-danger fw-semibold">-@Model.TotalSecondHandDeviceShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger">-@Model.TotalSecondHandDeviceShortageSaleValue.ToString("N2")</td>
+                        </tr>
+                        <tr>
+                            <td><span class="report-cat-dot report-cat-dot--cyan"></span>Sıfır Cihazlar</td>
+                            <td class="text-end text-success fw-semibold">+@Model.TotalNewDeviceSurplusCost.ToString("N2")</td>
+                            <td class="text-end text-success">+@Model.TotalNewDeviceSurplusSaleValue.ToString("N2")</td>
+                            <td class="text-end text-danger fw-semibold">-@Model.TotalNewDeviceShortageCost.ToString("N2")</td>
+                            <td class="text-end text-danger">-@Model.TotalNewDeviceShortageSaleValue.ToString("N2")</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold report-summary-total">
+                            <td>TOPLAM</td>
+                            <td class="text-end text-success">+@((Model.TotalPartSurplusCost + Model.TotalAccessorySurplusCost + Model.TotalSecondHandDeviceSurplusCost + Model.TotalNewDeviceSurplusCost).ToString("N2"))</td>
+                            <td class="text-end text-success">+@((Model.TotalPartSurplusSaleValue + Model.TotalAccessorySurplusSaleValue + Model.TotalSecondHandDeviceSurplusSaleValue + Model.TotalNewDeviceSurplusSaleValue).ToString("N2"))</td>
+                            <td class="text-end text-danger">-@((Model.TotalPartShortageCost + Model.TotalAccessoryShortageCost + Model.TotalSecondHandDeviceShortageCost + Model.TotalNewDeviceShortageCost).ToString("N2"))</td>
+                            <td class="text-end text-danger">-@((Model.TotalPartShortageSaleValue + Model.TotalAccessoryShortageSaleValue + Model.TotalSecondHandDeviceShortageSaleValue + Model.TotalNewDeviceShortageSaleValue).ToString("N2"))</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fark Bulunan Kalemler -->
+    <div class="table-card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fa-solid fa-not-equal me-2"></i>Fark Bulunan Kalemler</span>
+            <span class="badge bg-warning bg-opacity-10 text-warning">@(Model.Parts.Count(x => x.Difference != 0) + Model.Accessories.Count(x => x.Difference != 0) + Model.SecondHandDevices.Count(x => x.Difference != 0) + Model.NewDevices.Count(x => x.Difference != 0)) kalem</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Tür</th>
+                        <th>Ürün Adı</th>
+                        <th>Kategori</th>
+                        <th class="text-end">Sistem</th>
+                        <th class="text-end">Sayılan</th>
+                        <th class="text-end">Fark</th>
+                        <th class="text-end">Maliyet Etkisi (&#8378;)</th>
+                        <th class="text-end">Satış Etkisi (&#8378;)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Parts.Where(x => x.Difference != 0))
+                    {
+                        <tr class="@(p.Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage")">
+                            <td><span class="badge bg-info badge-status">Parça</span></td>
+                            <td class="fw-semibold">@p.Name</td>
+                            <td>@p.CategoryName</td>
+                            <td class="text-end">@p.SystemQuantity</td>
+                            <td class="text-end">@p.CountedQuantity</td>
+                            <td class="text-end fw-semibold">
+                                @if (p.Difference > 0)
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--surplus">+@p.Difference</span>
+                                }
+                                else
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--shortage">@p.Difference</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (p.DifferenceCostImpact > 0) { <span class="text-success">+@p.DifferenceCostImpact.ToString("N2")</span> } else { <span class="text-danger">@p.DifferenceCostImpact.ToString("N2")</span> }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (p.DifferenceSaleImpact > 0) { <span class="text-success">+@p.DifferenceSaleImpact.ToString("N2")</span> } else { <span class="text-danger">@p.DifferenceSaleImpact.ToString("N2")</span> }
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var a in Model.Accessories.Where(x => x.Difference != 0))
+                    {
+                        <tr class="@(a.Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage")">
+                            <td><span class="badge bg-warning text-dark badge-status">Aksesuar</span></td>
+                            <td class="fw-semibold">@a.Name</td>
+                            <td>@a.CategoryName</td>
+                            <td class="text-end">@a.SystemQuantity</td>
+                            <td class="text-end">@a.CountedQuantity</td>
+                            <td class="text-end fw-semibold">
+                                @if (a.Difference > 0)
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--surplus">+@a.Difference</span>
+                                }
+                                else
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--shortage">@a.Difference</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (a.DifferenceCostImpact > 0) { <span class="text-success">+@a.DifferenceCostImpact.ToString("N2")</span> } else { <span class="text-danger">@a.DifferenceCostImpact.ToString("N2")</span> }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (a.DifferenceSaleImpact > 0) { <span class="text-success">+@a.DifferenceSaleImpact.ToString("N2")</span> } else { <span class="text-danger">@a.DifferenceSaleImpact.ToString("N2")</span> }
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var d in Model.SecondHandDevices.Where(x => x.Difference != 0))
+                    {
+                        <tr class="@(d.Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage")">
+                            <td><span class="badge bg-secondary badge-status">2. El Cihaz</span></td>
+                            <td class="fw-semibold">@d.Name</td>
+                            <td>@d.IMEI</td>
+                            <td class="text-end">@d.SystemQuantity</td>
+                            <td class="text-end">@d.CountedQuantity</td>
+                            <td class="text-end fw-semibold">
+                                @if (d.Difference > 0)
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--surplus">+@d.Difference</span>
+                                }
+                                else
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--shortage">@d.Difference</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (d.DifferenceCostImpact > 0) { <span class="text-success">+@d.DifferenceCostImpact.ToString("N2")</span> } else { <span class="text-danger">@d.DifferenceCostImpact.ToString("N2")</span> }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (d.DifferenceSaleImpact > 0) { <span class="text-success">+@d.DifferenceSaleImpact.ToString("N2")</span> } else { <span class="text-danger">@d.DifferenceSaleImpact.ToString("N2")</span> }
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var d in Model.NewDevices.Where(x => x.Difference != 0))
+                    {
+                        <tr class="@(d.Difference > 0 ? "inventory-row--surplus" : "inventory-row--shortage")">
+                            <td><span class="badge bg-info badge-status">Sıfır Cihaz</span></td>
+                            <td class="fw-semibold">@d.Name</td>
+                            <td>@d.IMEI</td>
+                            <td class="text-end">@d.SystemQuantity</td>
+                            <td class="text-end">@d.CountedQuantity</td>
+                            <td class="text-end fw-semibold">
+                                @if (d.Difference > 0)
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--surplus">+@d.Difference</span>
+                                }
+                                else
+                                {
+                                    <span class="inventory-diff-badge inventory-diff-badge--shortage">@d.Difference</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (d.DifferenceCostImpact > 0) { <span class="text-success">+@d.DifferenceCostImpact.ToString("N2")</span> } else { <span class="text-danger">@d.DifferenceCostImpact.ToString("N2")</span> }
+                            </td>
+                            <td class="text-end fw-semibold">
+                                @if (d.DifferenceSaleImpact > 0) { <span class="text-success">+@d.DifferenceSaleImpact.ToString("N2")</span> } else { <span class="text-danger">@d.DifferenceSaleImpact.ToString("N2")</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else if (!Model.HasData)
+{
+    <div class="alert alert-info mt-3">
+        <i class="fa-solid fa-info-circle me-2"></i>Stokta ürün bulunamadı.
+    </div>
+}
+
+<style>
+    /* Print-only and no-print column visibility (screen) */
+    .print-only-col { display: none; }
+    .print-section-header { display: none; }
+    .print-col-barcode { display: none; }
+
+    @@media print {
+        /* Page setup */
+        @@page { size: A4 portrait; margin: 10mm; }
+
+        /* Show print-only columns, hide screen-only columns */
+        .print-only-col { display: table-cell !important; }
+        .print-col-barcode { display: table-cell !important; }
+        .no-print { display: none !important; }
+
+        /* Hide global page elements */
+        .page-header, .row.g-3.mb-4, .dash-metric, .report-export-bar,
+        .dash-card, .table-card:not(.inventory-section),
+        nav, .sidebar, .navbar, footer, .breadcrumb { display: none !important; }
+
+        /* Blank line styling for Sayılan Adet / Fark print cells */
+        .print-blank-line::after {
+            content: "________";
+            font-size: 10px;
+            color: #999;
+        }
+
+        /* === Per-category print mode (body.print-category) === */
+        body.print-category * { visibility: hidden; }
+        body.print-category .inventory-section.print-active,
+        body.print-category .inventory-section.print-active * { visibility: visible; }
+        body.print-category .inventory-section.print-active { position: absolute; top: 0; left: 0; width: 100%; }
+
+        body.print-category .inventory-section.print-active .print-section-header {
+            display: block !important;
+            margin-bottom: 10px;
+            padding: 8px 0;
+        }
+
+        body.print-category .inventory-section:not(.print-active) { display: none !important; }
+
+        body.print-category .inventory-section.print-active table { font-size: 10px; width: 100%; border-collapse: collapse; }
+        body.print-category .inventory-section.print-active table th,
+        body.print-category .inventory-section.print-active table td { padding: 3px 6px; border: 1px solid #ccc; }
+        body.print-category .inventory-section.print-active table th {
+            background: #f0f0f0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            font-weight: 700;
+        }
+        body.print-category .inventory-section.print-active .badge { font-size: 9px; }
+        body.print-category .inventory-section.print-active .card-header {
+            display: none !important;
+        }
+
+        /* === Full report print mode (body.print-all) === */
+        body.print-all .inventory-section .print-section-header {
+            display: block !important;
+            margin-bottom: 10px;
+            padding: 8px 0;
+        }
+
+        body.print-all .inventory-section { page-break-inside: auto; margin-bottom: 12px; }
+        body.print-all .inventory-section .card-header { display: none !important; }
+
+        body.print-all .inventory-section table { font-size: 10px; width: 100%; border-collapse: collapse; }
+        body.print-all .inventory-section table th,
+        body.print-all .inventory-section table td { padding: 3px 6px; border: 1px solid #ccc; }
+        body.print-all .inventory-section table th {
+            background: #f0f0f0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            font-weight: 700;
+        }
+        body.print-all .inventory-section .badge { font-size: 9px; }
+    }
+</style>
+
+@section Scripts {
+<script>
+(function () {
+    function cleanupPrint() {
+        document.body.classList.remove('print-all', 'print-category');
+        document.querySelectorAll('.inventory-section').forEach(function (s) {
+            s.classList.remove('print-active');
+        });
+    }
+
+    // Per-category print buttons
+    document.querySelectorAll('.btn-print-section').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var sectionId = btn.dataset.section;
+            var section = document.getElementById(sectionId);
+            if (!section) return;
+
+            cleanupPrint();
+            document.body.classList.add('print-category');
+            section.classList.add('print-active');
+
+            window.print();
+
+            setTimeout(cleanupPrint, 500);
+        });
+    });
+
+    // Full report print button
+    var btnAll = document.getElementById('btnPrintAll');
+    if (btnAll) {
+        btnAll.addEventListener('click', function () {
+            cleanupPrint();
+            document.body.classList.add('print-all');
+
+            window.print();
+
+            setTimeout(cleanupPrint, 500);
+        });
+    }
+})();
+</script>
+}

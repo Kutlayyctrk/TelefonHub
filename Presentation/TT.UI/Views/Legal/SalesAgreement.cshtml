@@ -1,0 +1,181 @@
+﻿@{
+Layout = "_Layout";
+    ViewData["Title"] = "Mesafeli Satış Sözleşmesi";
+
+    var productType = (string)(ViewBag.ProductType ?? "subscription");
+    var planName = (string?)ViewBag.PlanName;
+    var isSms = string.Equals(productType, "sms", StringComparison.OrdinalIgnoreCase);
+
+    var soloBase = (decimal)(ViewBag.SoloMonthlyPrice ?? 750m);
+    var ekipBase = (decimal)(ViewBag.EkipMonthlyPrice ?? 900m);
+    var zincirBase = (decimal)(ViewBag.ZincirMonthlyPrice ?? 2000m);
+    var smsPrice = (decimal)(ViewBag.SmsPackagePrice ?? 500m);
+
+    var kdvRate = 0.20m;
+    var soloTotal = Math.Round(soloBase * (1 + kdvRate), 0);
+    var ekipTotal = Math.Round(ekipBase * (1 + kdvRate), 0);
+    var zincirTotal = Math.Round(zincirBase * (1 + kdvRate), 0);
+}
+
+<div class="container py-5" style="max-width:900px;">
+    <div class="card shadow-sm border-0 p-4">
+        <h1 class="mb-4 text-primary">Mesafeli Satış Sözleşmesi</h1>
+
+        <section class="mb-4">
+            <h5 class="fw-bold">1. Taraflar</h5>
+            <div class="row">
+                <div class="col-md-6">
+                    <p class="fw-semibold mb-1">SATICI:</p>
+                    <ul class="list-unstyled ms-2">
+                        <li><strong>Ad-Soyad / Ünvan:</strong> [Sahibi] Yücetürk</li>
+                        <li><strong>Adres:</strong> Cumhuriyet Mahallesi, İstiklal Cad. No: 5 D İç Kapı No: 58 Beylikdüzü/İstanbul</li>
+                        <li><strong>E-posta:</strong> <a href="mailto:info@yourdomain.com">info@yourdomain.com</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <p class="fw-semibold mb-1">ALICI:</p>
+                    <ul class="list-unstyled ms-2">
+                        <li><strong>Ad-Soyad:</strong> Sistemdeki Kullanıcı Adı/Soyadı</li>
+                        <li><strong>Adres:</strong> Sistemdeki Kullanıcı Adresi</li>
+                        <li><strong>E-posta:</strong> Sistemdeki Kullanıcı E-postası</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section class="mb-4">
+            <h5 class="fw-bold">2. Konu</h5>
+            <p>
+                İşbu Sözleşme, ALICI'nın, SATICI'ya ait yourdomain.com internet sitesi üzerinden elektronik ortamda siparişini verdiği,
+                nitelikleri ve satış fiyatı belirtilen Yazılım Hizmetinin (SaaS) satışı ve ifası ile ilgili olarak 6502 sayılı Kanun ve
+                Mesafeli Sözleşmeler Yönetmeliği hükümleri gereğince tarafların hak ve yükümlülüklerini düzenler.
+            </p>
+        </section>
+
+        <section class="mb-4">
+            <h5 class="fw-bold">3. Sözleşme Konusu Hizmet ve Ödeme Bilgileri</h5>
+            <ul>
+                @if (isSms)
+                {
+                    <li><strong>Hizmetin Tanımı:</strong> TamirTown SMS Bilgilendirme Paketi (Aylık).</li>
+                }
+                else
+                {
+                    <li><strong>Hizmetin Tanımı:</strong> TamirTown Teknik Servis Yönetim Yazılımı Abonelik Paketi.</li>
+                }
+                <li><strong>Ödeme Şekli:</strong> Kredi Kartı / Banka Kartı (iyzico güvenli ödeme altyapısı ile).</li>
+                <li><strong>Teslimat Şekli:</strong> Dijital İfa (Ödeme onayını müteakip kullanıcı hesabının anında aktif edilmesi).</li>
+                <li><strong>Kargo Ücreti:</strong> Yazılım hizmeti dijital ortamda sunulduğu için kargo ücreti bulunmamaktadır.</li>
+            </ul>
+
+            @if (isSms)
+            {
+                <table class="table table-bordered mt-3">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Hizmet</th>
+                            <th>Ücret (KDV Dahil)</th>
+                            <th>Süre</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>SMS Bilgilendirme Paketi</td>
+                            <td>@smsPrice.ToString("N0") ₺</td>
+                            <td>30 gün</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="small text-muted">Fiyata KDV dahildir. TamirTown fiyatları önceden bildirerek değiştirme hakkını saklı tutar.</p>
+            }
+            else
+            {
+                <table class="table table-bordered mt-3">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Plan</th>
+                            <th>Aylık Ücret (KDV Hariç)</th>
+                            <th>KDV (%20)</th>
+                            <th>Toplam (KDV Dahil)</th>
+                            <th>Süre</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="@(string.Equals(planName, "Solo", StringComparison.OrdinalIgnoreCase) ? "table-primary" : "")">
+                            <td>Solo</td>
+                            <td>@soloBase.ToString("N0") ₺</td>
+                            <td>@Math.Round(soloBase * kdvRate, 0).ToString("N0") ₺</td>
+                            <td><strong>@soloTotal.ToString("N0") ₺</strong></td>
+                            <td>30 gün</td>
+                        </tr>
+                        <tr class="@(string.Equals(planName, "Ekip", StringComparison.OrdinalIgnoreCase) ? "table-primary" : "")">
+                            <td>Ekip</td>
+                            <td>@ekipBase.ToString("N0") ₺</td>
+                            <td>@Math.Round(ekipBase * kdvRate, 0).ToString("N0") ₺</td>
+                            <td><strong>@ekipTotal.ToString("N0") ₺</strong></td>
+                            <td>30 gün</td>
+                        </tr>
+                        <tr class="@(string.Equals(planName, "Zincir", StringComparison.OrdinalIgnoreCase) ? "table-primary" : "")">
+                            <td>Zincir</td>
+                            <td>@zincirBase.ToString("N0") ₺</td>
+                            <td>@Math.Round(zincirBase * kdvRate, 0).ToString("N0") ₺</td>
+                            <td><strong>@zincirTotal.ToString("N0") ₺</strong></td>
+                            <td>30 gün</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="small text-muted">Fiyatlara KDV (%20) ayrıca eklenmektedir. TamirTown fiyatları önceden bildirerek değiştirme hakkını saklı tutar.</p>
+            }
+        </section>
+
+        <section class="mb-4">
+            <h5 class="fw-bold">4. Genel Hükümler</h5>
+            <p>
+                ALICI, internet sitesinde sözleşme konusu hizmetin temel nitelikleri, satış fiyatı ve ödeme şekline ilişkin ön bilgileri okuyup
+                bilgi sahibi olduğunu ve elektronik ortamda gerekli teyidi verdiğini kabul eder.
+            </p>
+            <p>
+                Yazılım hizmeti, ödeme onaylandığı anda dijital olarak erişime açılır. Fiziksel bir teslimat söz konusu değildir.
+            </p>
+            <p>
+                SATICI, hizmetin sürekliliğini sağlamakla yükümlüdür. Ancak mücbir sebepler veya altyapı sağlayıcılarından kaynaklı
+                kesintilerden dolayı doğabilecek aksamalardan sorumlu tutulamaz.
+            </p>
+        </section>
+
+        <section class="mb-4">
+            <h5 class="fw-bold">5. Cayma Hakkı ve İade</h5>
+            <ul>
+                <li>
+                    <strong>Cayma Hakkı:</strong> ALICI, hizmetin satın alındığı tarihten itibaren 14 (on dört) gün içerisinde herhangi bir
+                    gerekçe göstermeksizin sözleşmeden cayma hakkına sahiptir.
+                </li>
+                <li>
+                    <strong>Kullanım:</strong> ALICI, cayma hakkını kullanmak istediğinde durumu SATICI'ya e-posta yoluyla bildirmelidir.
+                    İade işlemi, ödemenin yapıldığı karta iyzico üzerinden gerçekleştirilir.
+                </li>
+                <li>
+                    <strong>İstisna:</strong> Mesafeli Sözleşmeler Yönetmeliği madde 15/ğ uyarınca, tüketicinin onayı ile ifasına başlanan
+                    hizmetlerde (yazılımın aktif olarak kullanılması) cayma hakkı kısıtlanabilir; ancak TamirTown, müşteri memnuniyeti
+                    kapsamında 14 günlük süreyi tanımaktadır.
+                </li>
+            </ul>
+        </section>
+
+        <section class="mb-4">
+            <h5 class="fw-bold">6. Fatura Düzenleme</h5>
+            <p>
+                Fatura, ALICI tarafından belirtilen fatura bilgilerine göre dijital olarak düzenlenecek ve ALICI'nın kayıtlı e-posta adresine
+                e-arşiv/e-fatura olarak gönderilecektir.
+            </p>
+        </section>
+
+        <section class="mb-4">
+            <h5 class="fw-bold">7. Yetki ve Yürürlük</h5>
+            <p>
+                ALICI, site üzerinden ödemeyi gerçekleştirdiğinde işbu sözleşmenin tüm şartlarını kabul etmiş sayılır.
+                Uyuşmazlıklarda ALICI'nın yerleşim yerindeki Tüketici Hakem Heyetleri veya Tüketici Mahkemeleri yetkilidir.
+            </p>
+        </section>
+    </div>
+</div>

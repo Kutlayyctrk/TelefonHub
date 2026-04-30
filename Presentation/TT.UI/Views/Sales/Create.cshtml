@@ -1,0 +1,1998 @@
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool isKasiyer = userRoles.HasFlag(TenantRole.Kasiyer) && !isYonetici;
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+}
+
+<style>
+    /* ── SALES POS LAYOUT ── */
+    .sales-pos {
+        display: flex;
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 0;
+        margin: -1rem -1.5rem;
+        min-height: calc(100vh - var(--topbar-height, 60px));
+    }
+    @@media(max-width:1199px) {
+        .sales-pos { flex-direction: column; }
+        .sales-pos__left  { position: static !important; height: auto !important; max-height: 80vh !important; }
+        .sales-pos__right { position: static !important; width: 100% !important; height: auto !important; max-height: none !important; }
+        .pos-product-area { min-height: 220px !important; }
+        .pos-quick-items-grid { grid-template-columns: repeat(auto-fill, minmax(auto, max-content)); grid-template-rows: auto; overflow-x: auto; flex-wrap: nowrap; display: flex; gap: 5px; }
+        .qs-chip--empty { display: none !important; }
+        .pos-quick-bar { flex-wrap: nowrap; overflow-x: auto; padding: 8px 16px; }
+    }
+
+    .sales-pos__left {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--bg, #f4f5f9);
+        height: calc(100vh - var(--topbar-height, 60px));
+        position: sticky;
+        top: var(--topbar-height, 60px);
+    }
+    .sales-pos__right {
+        flex: 0 0 420px;
+        width: 420px;
+        background: #fff;
+        border-left: 1px solid #e4e6ed;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        position: sticky;
+        top: var(--topbar-height, 60px);
+        height: calc(100vh - var(--topbar-height, 60px));
+        align-self: flex-start;
+    }
+    .sales-pos__right::-webkit-scrollbar { width:4px; }
+    .sales-pos__right::-webkit-scrollbar-thumb { background:#e4e6ed; border-radius:100px; }
+
+    /* ── SEARCH HERO ── */
+    .pos-search-hero { background:#fff; border-bottom:1px solid var(--border-light); padding:14px 20px; display:flex; gap:10px; align-items:center; flex-shrink:0; }
+    .pos-barcode-pill { display:flex; align-items:center; gap:6px; background:#f0fdf4; border:1px solid #bbf7d0; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; color:#16a34a; flex-shrink:0; }
+    .pos-barcode-pill::before { content:''; width:7px; height:7px; border-radius:50%; background:#16a34a; }
+    .pos-search-box { flex:1; position:relative; display:flex; align-items:center; }
+    .pos-search-icon { position:absolute; left:14px; color:#9ca3af; font-size:14px; pointer-events:none; }
+    .pos-search-input { width:100%; border:1.5px solid var(--border-light); border-radius:9px; padding:11px 14px 11px 40px; font-size:14px; font-family:inherit; outline:none; background:var(--bg, #f4f5f9); color:var(--text-primary); transition:border-color .15s; }
+    .pos-search-input:focus { border-color:#2563eb; background:#fff; }
+    .pos-search-input::placeholder { color:#9ca3af; }
+    .pos-search-kbd { position:absolute; right:12px; background:#fff; border:1px solid var(--border-light); color:#9ca3af; padding:2px 7px; border-radius:5px; font-size:11px; }
+
+    /* ── FILTER ROW ── */
+    .pos-filter-row { background:#fff; border-bottom:1px solid var(--border-light); padding:10px 20px; display:flex; gap:8px; align-items:center; flex-shrink:0; }
+    .pos-tab-btn { padding:6px 16px; border-radius:7px; border:1.5px solid var(--border-light); background:#fff; font-size:13px; font-weight:600; color:#6b7280; cursor:pointer; font-family:inherit; transition:all .12s; }
+    .pos-tab-btn:hover { border-color:#c4c9d8; }
+    .pos-tab-btn.active { background:#2563eb; border-color:#2563eb; color:#fff; }
+    .pos-cat-select { margin-left:auto; border:1.5px solid var(--border-light); border-radius:7px; padding:6px 12px; font-size:13px; font-family:inherit; background:#fff; outline:none; color:#6b7280; }
+    .pos-brand-select { border:1.5px solid var(--border-light); border-radius:7px; padding:6px 12px; font-size:13px; font-family:inherit; background:#fff; outline:none; color:#6b7280; }
+    .pos-condition-select { border:1.5px solid var(--border-light); border-radius:7px; padding:6px 12px; font-size:13px; font-family:inherit; background:#fff; outline:none; color:#6b7280; }
+
+    /* ── QUICK BAR ── */
+    .pos-quick-bar { padding:10px 20px; background:#fff; border-bottom:1px solid var(--border-light); flex-shrink:0; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .pos-quick-bar__toggle { background:none; border:none; cursor:pointer; color:#9ca3af; font-size:.7rem; padding:2px 5px; border-radius:4px; transition:all .15s; display:flex; align-items:center; }
+    .pos-quick-bar__toggle:hover { color:#6366f1; }
+    .pos-quick-bar__toggle i { transition:transform .2s; }
+    .pos-quick-bar--collapsed .pos-quick-items-grid,
+    .pos-quick-bar--collapsed .pos-quick-settings,
+    .pos-quick-bar--collapsed .qs-chip,
+    .pos-quick-bar--collapsed .qs-chip--empty { display:none; }
+    .pos-quick-bar--collapsed { border-bottom:1px solid var(--border-light); }
+    .pos-quick-bar--collapsed .pos-quick-bar__toggle i { transform:rotate(-90deg); }
+    .pos-quick-label { font-size:11px; font-weight:600; color:#9ca3af; text-transform:uppercase; letter-spacing:.5px; flex-shrink:0; display:flex; align-items:center; gap:5px; }
+    .pos-quick-items { display:flex; gap:6px; flex-wrap:wrap; }
+    .pos-quick-item { background:var(--bg, #f4f5f9); border:1.5px solid var(--border-light); border-radius:7px; padding:5px 12px; cursor:pointer; transition:all .12s; display:flex; flex-direction:column; gap:1px; }
+    .pos-quick-item:hover { border-color:#2563eb; background:#eff6ff; }
+    .pos-quick-item:active { transform:scale(.97); }
+    .pos-quick-item:disabled, .pos-quick-item.disabled { opacity:.4; cursor:not-allowed; }
+    .pos-quick-name { font-size:12px; font-weight:600; color:#111827; }
+    .pos-quick-price { font-size:11px; color:#2563eb; font-weight:700; }
+    .pos-quick-settings { font-size:11px; color:#9ca3af; cursor:pointer; margin-left:auto; }
+    .pos-quick-settings:hover { color:#2563eb; }
+
+    /* ── PRODUCT AREA ── */
+    .pos-product-area { flex:1; overflow-y:auto; padding:16px 20px; min-height:0; }
+    .pos-product-area::-webkit-scrollbar { width:4px; }
+    .pos-product-area::-webkit-scrollbar-thumb { background:var(--border-light); border-radius:100px; }
+    .pos-product-count { font-size:12px; color:#9ca3af; margin-bottom:12px; }
+    .pos-product-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:8px; }
+
+    /* ── PRODUCT CARD ── */
+    .pos-product-card { background:#fff; border:1.5px solid var(--border-light); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:6px; cursor:pointer; transition:all .12s; min-height:140px; overflow:hidden; }
+    .pos-product-card:hover { border-color:#c4c9d8; box-shadow:0 3px 10px rgba(0,0,0,0.05); }
+    .pos-product-card.in-cart { border-color:#16a34a; background:#f0fdf4; }
+    .pos-pc-info { display:flex; flex-direction:column; gap:2px; flex:1; min-height:0; }
+    .pos-pc-cat { font-size:10px; color:#9ca3af; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pos-pc-name { font-size:12px; font-weight:700; color:#111827; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .pos-pc-imei { font-size:9px; color:#9ca3af; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; font-family:monospace; }
+    .pos-pc-middle { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+    .pos-pc-stock { font-size:10px; font-weight:600; padding:2px 7px; border-radius:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%; }
+    .pos-pc-stock.ok { background:#f0fdf4; color:#16a34a; }
+    .pos-pc-stock.low { background:#fff7ed; color:#ea580c; }
+    .pos-pc-stock.out { background:#fef2f2; color:#dc2626; }
+    .pos-pc-price { font-size:15px; font-weight:800; color:#2563eb; font-family:inherit; letter-spacing:-.5px; white-space:nowrap; flex-shrink:0; }
+    .pos-pc-add { width:100%; background:#2563eb; color:#fff; border:none; border-radius:7px; padding:7px; font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; transition:background .12s; text-align:center; }
+    .pos-pc-add:hover { background:#1d4ed8; }
+    .pos-product-card.in-cart .pos-pc-add { background:#16a34a; }
+    .pos-product-card.in-cart .pos-pc-add:hover { background:#15803d; }
+
+    /* ── DEVICE TABLE (device tab) ── */
+    .pos-device-table { width:100%; }
+    .pos-device-table th { font-size:.75rem; font-weight:600; color:#6b7280; padding:8px 12px; border-bottom:1px solid var(--border-light); }
+    .pos-device-table td { font-size:.8rem; padding:10px 12px; border-bottom:1px solid var(--border-light); }
+    .pos-device-table tr { cursor:pointer; transition:background .12s; }
+    .pos-device-table tr:hover { background:#f9fafb; }
+    .pos-device-row-add { background:#2563eb; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-size:11px; font-weight:700; cursor:pointer; font-family:inherit; }
+    .pos-device-row-add:hover { background:#1d4ed8; }
+
+    /* ── CART (RIGHT PANEL) ── */
+    .pos-cart-head { padding:16px 20px; border-bottom:1px solid var(--border-light); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+    .pos-cart-title { font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px; }
+    .pos-cart-cnt { background:#2563eb; color:#fff; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; }
+    .pos-cart-clear { font-size:12px; color:#dc2626; font-weight:600; background:#fef2f2; padding:5px 12px; border-radius:6px; cursor:pointer; border:none; }
+
+    /* müşteri */
+    .pos-cust-section { padding:14px 20px; border-bottom:1px solid var(--border-light); flex-shrink:0; }
+    .pos-section-label { font-size:11px; font-weight:600; color:#9ca3af; text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
+    .pos-cust-input { width:100%; border:1.5px solid var(--border-light); border-radius:8px; padding:10px 14px; font-size:13px; font-family:inherit; outline:none; transition:border-color .15s; background:var(--bg, #f4f5f9); }
+    .pos-cust-input:focus { border-color:#2563eb; background:#fff; }
+    .pos-cust-input::placeholder { color:#9ca3af; }
+
+    .customer-search-wrap { position:relative; }
+    .customer-search-wrap .customer-dropdown { position:absolute; top:100%; left:0; right:0; z-index:50; background:#fff; border:1px solid var(--border-light); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.1); max-height:200px; overflow-y:auto; display:none; }
+    .customer-dropdown-item { display:flex; align-items:center; gap:.5rem; padding:.5rem .75rem; cursor:pointer; font-size:.8rem; transition:background .15s; }
+    .customer-dropdown-item:hover { background:#f9fafb; }
+    .customer-dropdown-item i { color:#2563eb; font-size:.7rem; flex-shrink:0; }
+    .customer-dropdown-item .cd-name { font-weight:600; }
+    .customer-dropdown-item .cd-phone { color:#9ca3af; font-size:.75rem; }
+    .customer-dropdown-item--new { border-top:1px solid var(--border-light); color:#2563eb; font-weight:600; }
+    .customer-dropdown-item--new:hover { background:rgba(37,99,235,.06); }
+    .customer-selected-badge { display:inline-flex; align-items:center; gap:.35rem; padding:.25rem .65rem; font-size:.75rem; font-weight:600; background:rgba(37,99,235,.08); color:#2563eb; border:1px solid rgba(37,99,235,.2); border-radius:2rem; }
+    .customer-selected-badge button { background:none; border:none; color:#dc2626; cursor:pointer; padding:0; font-size:.7rem; line-height:1; }
+
+    /* sepet öğeleri */
+    .pos-cart-items { padding:12px 16px; display:flex; flex-direction:column; gap:8px; }
+    .pos-cart-items::-webkit-scrollbar { width:3px; }
+    .pos-cart-items::-webkit-scrollbar-thumb { background:var(--border-light); border-radius:100px; }
+    .pos-cart-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 0; gap:10px; color:#9ca3af; }
+    .pos-cart-empty-icon { font-size:40px; opacity:.3; }
+    .pos-cart-empty-text { font-size:13px; }
+
+    .pos-cart-item { background:var(--bg, #f4f5f9); border:1.5px solid var(--border-light); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+    .pos-ci-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .pos-ci-name { font-size:14px; font-weight:700; color:#111827; line-height:1.3; }
+    .pos-ci-remove { color:#9ca3af; cursor:pointer; font-size:18px; line-height:1; flex-shrink:0; transition:color .12s; background:none; border:none; padding:0; }
+    .pos-ci-remove:hover { color:#dc2626; }
+    .pos-ci-meta { font-size:12px; color:#9ca3af; }
+    .pos-ci-bottom { display:flex; align-items:center; justify-content:space-between; }
+    .pos-ci-qty { display:flex; align-items:center; gap:0; }
+    .pos-ci-qty-btn { width:28px; height:28px; border:1.5px solid var(--border-light); background:#fff; border-radius:7px; cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; color:#6b7280; transition:all .12s; font-family:inherit; }
+    .pos-ci-qty-btn:hover { background:#2563eb; color:#fff; border-color:#2563eb; }
+    .pos-ci-qty-num { width:36px; text-align:center; font-size:14px; font-weight:700; color:#111827; }
+    .pos-ci-price-wrap { display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+    .pos-ci-price { font-size:16px; font-weight:800; color:#111827; font-family:inherit; letter-spacing:-.5px; }
+    .pos-ci-profit { font-size:11px; font-weight:500; }
+    .pos-ci-profit.pos { color:#16a34a; }
+    .pos-ci-profit.neg { color:#dc2626; }
+    .pos-ci-gift { font-size:11px; font-weight:600; color:#ec4899; cursor:pointer; background:rgba(236,72,153,.08); border:1px solid rgba(236,72,153,.2); border-radius:12px; padding:2px 8px; }
+    .pos-ci-gift.active { background:rgba(236,72,153,.15); border-color:#ec4899; }
+    .pos-ci-gift:disabled { opacity:.3; cursor:not-allowed; }
+    .pos-cart-item--gift { border-color:rgba(236,72,153,.3); background:rgba(236,72,153,.03); }
+    .pos-cart-item--device { border-left:3px solid #8b5cf6; }
+
+    /* price input in cart */
+    .pos-ci-price-input { width:90px; padding:4px 8px; font-size:13px; border:1.5px solid var(--border-light); border-radius:7px; text-align:right; font-family:inherit; font-weight:700; outline:none; }
+    .pos-ci-price-input:focus { border-color:#2563eb; }
+    .pos-ci-qty-input { width:50px; padding:4px 8px; font-size:13px; border:1.5px solid var(--border-light); border-radius:7px; text-align:center; font-family:inherit; font-weight:700; outline:none; }
+    .pos-ci-qty-input:focus { border-color:#2563eb; }
+
+    /* ── CART ITEM (JS rendered) ── */
+    .cart-item { background:var(--bg, #f4f5f9); border:1.5px solid var(--border-light, #e4e6ed); border-radius:10px; padding:10px 12px; display:flex; align-items:center; gap:8px; position:relative; }
+    .cart-item--gift { border-color:rgba(236,72,153,.3); background:rgba(236,72,153,.03); }
+    .cart-item--device-discounted { border-color:rgba(236,72,153,.2); }
+    .cart-item__icon { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+    .cart-item__icon--device { background:rgba(139,92,246,.1); color:#8b5cf6; }
+    .cart-item__icon--acc { background:rgba(37,99,235,.08); color:#2563eb; }
+    .cart-item__body { flex:1; min-width:0; }
+    .cart-item__name { font-size:13px; font-weight:700; color:#111827; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .cart-item__meta { font-size:11px; color:#9ca3af; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .cart-item__price { font-size:12px; font-weight:700; color:#111827; white-space:nowrap; flex-shrink:0; }
+    .cart-edit-price { width:80px; padding:5px 8px; font-size:12px; border:1.5px solid var(--border-light, #e4e6ed); border-radius:7px; text-align:right; font-family:inherit; font-weight:700; outline:none; background:#fff; flex-shrink:0; }
+    .cart-edit-price:focus { border-color:#2563eb; }
+    .cart-edit-qty { width:44px; padding:5px 4px; font-size:12px; border:1.5px solid var(--border-light, #e4e6ed); border-radius:7px; text-align:center; font-family:inherit; font-weight:700; outline:none; background:#fff; flex-shrink:0; }
+    .cart-edit-qty:focus { border-color:#2563eb; }
+    .cart-gift-toggle { width:28px; height:28px; border-radius:6px; border:1.5px solid rgba(236,72,153,.2); background:rgba(236,72,153,.05); color:#ec4899; display:flex; align-items:center; justify-content:center; font-size:11px; cursor:pointer; flex-shrink:0; transition:all .12s; }
+    .cart-gift-toggle:hover { background:rgba(236,72,153,.12); border-color:#ec4899; }
+    .cart-gift-toggle--active { background:rgba(236,72,153,.15); border-color:#ec4899; }
+    .cart-gift-toggle:disabled { opacity:.3; cursor:not-allowed; }
+    .cart-item__remove { width:28px; height:28px; border-radius:6px; border:1.5px solid var(--border-light, #e4e6ed); background:#fff; color:#9ca3af; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer; flex-shrink:0; transition:all .12s; }
+    .cart-item__remove:hover { border-color:#dc2626; color:#dc2626; background:#fef2f2; }
+
+    /* alt footer */
+    .pos-cart-footer { }
+    .pos-cart-summary { padding:14px 20px; border-top:1px solid var(--border-light); }
+    .pos-sum-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; }
+    .pos-sum-label { font-size:13px; color:#6b7280; }
+    .pos-sum-val { font-size:13px; font-weight:600; color:#111827; }
+    .pos-sum-profit { color:#16a34a; }
+    .pos-sum-total-row { display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--border-light); margin-top:6px; }
+    .pos-sum-total-label { font-size:14px; font-weight:700; color:#111827; }
+    .pos-sum-total-val { font-size:26px; font-weight:800; color:#2563eb; font-family:inherit; letter-spacing:-1px; }
+
+    /* ödeme */
+    .pos-payment-section { padding:0 20px 14px; }
+    .pos-pay-btns { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+    .pos-pay-btn { padding:10px 8px; border-radius:8px; border:1.5px solid var(--border-light); background:#fff; cursor:pointer; font-size:12px; font-weight:600; color:#6b7280; font-family:inherit; display:flex; flex-direction:column; align-items:center; gap:4px; transition:all .12s; }
+    .pos-pay-btn:hover { border-color:#2563eb; color:#2563eb; }
+    .pos-pay-btn.active { border-color:#2563eb; background:#eff6ff; color:#2563eb; }
+    .pos-pay-icon { font-size:16px; }
+
+    /* KDV/Komisyon */
+    .pos-vat-section { padding:0 20px 10px; }
+    .pos-vat-row { display:flex; gap:8px; }
+    .pos-vat-input { flex:1; border:1.5px solid var(--border-light); border-radius:7px; padding:8px 10px; font-size:12px; font-family:inherit; outline:none; background:var(--bg, #f4f5f9); }
+    .pos-vat-input:focus { border-color:#2563eb; background:#fff; }
+    .pos-vat-breakdown { padding:0 20px 10px; font-size:12px; }
+    .pos-vat-info { padding:0 20px 10px; font-size:11px; color:#9ca3af; background:rgba(37,99,235,.03); border-radius:6px; margin:0 20px 10px; padding:8px 12px; }
+
+    /* personel */
+    .pos-staff-section { padding:0 20px 14px; }
+    .pos-staff-select { width:100%; border:1.5px solid var(--border-light); border-radius:8px; padding:10px 14px; font-size:13px; font-family:inherit; background:var(--bg, #f4f5f9); outline:none; cursor:pointer; color:#6b7280; }
+    .pos-staff-select:focus { border-color:#2563eb; }
+
+    /* aksiyon */
+    .pos-action-row { padding:12px 20px 16px; border-top:1px solid var(--border-light); display:flex; gap:10px; }
+    .pos-btn-cancel { flex:1; padding:13px; border-radius:9px; border:1.5px solid var(--border-light); background:#fff; font-size:14px; font-weight:600; cursor:pointer; color:#6b7280; font-family:inherit; transition:all .12s; }
+    .pos-btn-cancel:hover { border-color:#dc2626; color:#dc2626; }
+    .pos-btn-confirm { flex:2; padding:13px; border-radius:9px; border:none; background:#16a34a; color:#fff; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; display:flex; align-items:center; justify-content:center; gap:6px; transition:background .12s; }
+    .pos-btn-confirm:hover { background:#15803d; }
+    .pos-btn-confirm:disabled { opacity:.5; cursor:not-allowed; }
+
+    /* new customer inline */
+    .pos-new-cust { padding:10px; background:var(--bg, #f4f5f9); border-radius:8px; margin-top:8px; }
+    .pos-new-cust-row { display:flex; gap:8px; margin-top:6px; }
+    .pos-new-cust-input { flex:1; border:1.5px solid var(--border-light); border-radius:7px; padding:8px 10px; font-size:12px; font-family:inherit; outline:none; }
+    .pos-new-cust-input:focus { border-color:#2563eb; }
+
+    /* Quick Sale Settings Modal reuse */
+    .qs-chip { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .75rem; font-size:.78rem; font-weight:600; font-family:inherit; color:#1e293b; background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:2rem; cursor:pointer; transition:all .2s; white-space:nowrap; height:32px; line-height:1; }
+    .qs-chip:hover { border-color:#6366f1; background:rgba(99,102,241,.06); color:#4f46e5; box-shadow:0 2px 8px rgba(99,102,241,.12); }
+    .qs-chip__price { font-weight:700; color:#6366f1; font-size:.72rem; }
+    .qs-chip--disabled { opacity:.4; cursor:not-allowed; background:#f1f5f9; border-color:#e2e8f0; color:#94a3b8; }
+    .qs-chip--disabled:hover { border-color:#e2e8f0; background:#f1f5f9; color:#94a3b8; box-shadow:none; }
+    .qs-chip--disabled .qs-chip__price { color:#94a3b8; }
+    /* Quick bar 5+5 grid */
+    .pos-quick-items-grid {
+        display: grid;
+        grid-template-columns: repeat(5, auto);
+        grid-template-rows: repeat(2, auto);
+        gap: 5px;
+    }
+    .qs-chip--empty {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .3rem;
+        padding: .3rem .75rem;
+        font-size: .78rem;
+        font-weight: 600;
+        font-family: inherit;
+        color: #9ca3af;
+        background: #f8fafc;
+        border: 1.5px dashed #d1d5db;
+        border-radius: 2rem;
+        cursor: pointer;
+        transition: all .2s;
+        white-space: nowrap;
+        height: 32px;
+        line-height: 1;
+    }
+    .qs-chip--empty:hover { border-color: #6366f1; background: rgba(99,102,241,.06); color: #6366f1; }
+
+    /* Ensure quick-sale modal escapes sticky panel stacking context */
+    #quickSaleSettingsModal { z-index: 1060; }
+    #quickSaleSettingsModal ~ .modal-backdrop,
+    #quickSaleSettingsModal + .modal-backdrop { z-index: 1055; }
+</style>
+
+
+
+
+<!-- POS Layout -->
+<div class="sales-pos">
+  <!-- LEFT PANEL -->
+  <div class="sales-pos__left">
+
+    <!-- Search Hero -->
+    <div class="pos-search-hero" id="scannerBar">
+      <div class="pos-search-box" style="flex:1;">
+        <span class="pos-search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
+        <input class="pos-search-input" type="text" id="nameImeiSearchInput" autocomplete="off" autocapitalize="off" placeholder="&#220;r&#252;n ad&#305; veya IMEI ile aray&#305;n..." />
+      </div>
+      <div style="width:1px;height:28px;background:var(--border-light);flex-shrink:0;"></div>
+      <div class="pos-barcode-pill">
+        <span id="scannerStatus" style="display:inline-flex;align-items:center;gap:4px;">Barkod Haz&#305;r</span>
+      </div>
+      <div class="pos-search-box" style="flex:0 1 220px;">
+        <span class="pos-search-icon"><i class="fa-solid fa-barcode"></i></span>
+        <input class="pos-search-input" type="text" id="barcodeManualInput" autocomplete="off" placeholder="Barkod ile ara..." style="padding-left:36px;" />
+      </div>
+      <button type="button" id="barcodeSearchBtn" class="pos-tab-btn" style="padding:8px 14px;" title="Barkod ile sepete ekle">
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </button>
+      <span id="scannerLastResult" class="d-none" style="font-size:.75rem;margin-left:auto;"></span>
+      <input type="text" id="barcodeScannerInput" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;width:1px;height:1px;" tabindex="-1" />
+    </div>
+
+    <!-- Filter Row (Tabs) -->
+    <div class="pos-filter-row" id="deviceSubcategoryBar">
+      <button class="pos-tab-btn active" data-device-type="device" id="deviceSubDevice"><i class="fa-solid fa-mobile-screen-button me-1"></i>Cihazlar</button>
+      <button class="pos-tab-btn" data-device-type="accessory" id="deviceSubAccessory"><i class="fa-solid fa-headphones me-1"></i>Aksesuarlar</button>
+
+      <!-- Device filters (visible on device tab) -->
+      <select class="pos-brand-select" id="deviceFilterBrand">
+        <option value="">T&#252;m Markalar</option>
+      </select>
+      <select class="pos-condition-select" id="deviceFilterCondition">
+        <option value="">T&#252;m Durumlar</option>
+        <option value="A+">A+</option>
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+      </select>
+
+      <!-- Accessory category filter (visible on accessory tab) -->
+      <select class="pos-cat-select" id="accCategoryFilter" style="display:none;">
+        <option value="">T&#252;m Kategoriler</option>
+      </select>
+
+      <!-- Search within current tab -->
+      <input type="text" class="pos-search-input" id="deviceSearchText" placeholder="Ara..." style="max-width:200px;padding:6px 12px;font-size:13px;" />
+      <input type="text" class="pos-search-input" id="accSearchText" placeholder="Aksesuar ara..." style="display:none;max-width:200px;padding:6px 12px;font-size:13px;" />
+    </div>
+
+    <!-- Quick Sale Chips (accessory tab) -->
+    <div id="quickSaleChipsContainer" class="pos-quick-bar d-none">
+      <div class="pos-quick-label"><i class="fa-solid fa-bolt" style="color:#eab308;"></i> H&#305;zl&#305;
+        <button type="button" class="pos-quick-bar__toggle" id="posQsToggle" title="Daralt/Geni&#351;let"><i class="fa-solid fa-chevron-down"></i></button>
+      </div>
+      <div class="pos-quick-items-grid" id="quickSaleChipsRow"></div>
+      <span class="pos-quick-settings" id="quickSaleSettingsBtn" title="H&#305;zl&#305; Sat&#305;&#351; Ayarla"><i class="fa-solid fa-gear me-1"></i>Ayarla</span>
+    </div>
+
+    <!-- Quick Sale Settings Modal -->
+    <div class="modal fade" id="quickSaleSettingsModal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius:16px;overflow:hidden;">
+          <div class="modal-header" style="border-bottom:1px solid var(--border-light);padding:1rem 1.25rem;background:#f9fafb;">
+            <h5 class="modal-title" style="font-size:.95rem;font-weight:700;display:flex;align-items:center;gap:.5rem;">
+              <i class="fa-solid fa-bolt" style="color:#eab308;"></i>H&#305;zl&#305; Sat&#305;&#351; Slotlar&#305;
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body" style="padding:1.25rem;">
+            <p class="text-muted mb-3" style="font-size:.8rem;">Aksesuarlar sekmesinde g&#246;r&#252;necek h&#305;zl&#305; sat&#305;&#351; butonlar&#305;n&#305; se&#231;in (maks. 10).</p>
+            <div id="quickSaleSlotList"></div>
+          </div>
+          <div class="modal-footer" style="border-top:1px solid var(--border-light);padding:.75rem 1.25rem;">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal" style="font-size:.8rem;">&#304;ptal</button>
+            <button type="button" class="btn btn-sm btn-primary" id="quickSaleSaveBtn" style="font-size:.8rem;">
+              <i class="fa-solid fa-check me-1"></i>Kaydet
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product Area -->
+    <div class="pos-product-area">
+      <div class="pos-product-count">
+        <span id="tabDevice">
+          <strong id="deviceCount">0</strong> cihaz
+        </span>
+        <span id="tabAccessory" class="d-none">
+          <strong id="accCount">0</strong> &#252;r&#252;n
+        </span>
+      </div>
+
+      <!-- Device Grid -->
+      <div id="deviceTableWrap">
+        <div class="pos-product-list" id="deviceCardGrid">
+          <!-- JS fills device cards here -->
+        </div>
+        <div id="deviceEmptyState" class="text-center py-5 d-none" style="color:#9ca3af;">
+          <i class="fa-solid fa-mobile-screen-button fa-2x mb-2 d-block" style="opacity:.2;"></i>
+          Sat&#305;&#351;a uygun cihaz bulunamad&#305;.
+        </div>
+      </div>
+
+      <!-- Accessory Grid -->
+      <div id="accTableWrap" class="d-none">
+        <div class="pos-product-list" id="accCardGrid">
+          <!-- JS fills accessory cards here -->
+        </div>
+        <div id="accEmptyState" class="text-center py-5 d-none" style="color:#9ca3af;">
+          <i class="fa-solid fa-headphones fa-2x mb-2 d-block" style="opacity:.2;"></i>
+          Stokta aksesuar bulunamad&#305;.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /sales-pos__left -->
+
+  <!-- RIGHT PANEL - CART -->
+  <div class="sales-pos__right">
+
+    <!-- Cart Head -->
+    <div class="pos-cart-head">
+      <div class="pos-cart-title">
+        <i class="fa-solid fa-cart-shopping"></i> Sat&#305;&#351; Formu
+        <div class="pos-cart-cnt d-none" id="cartBadge">0</div>
+      </div>
+      <button type="button" class="pos-cart-clear" id="cartClearBtn"><i class="fa-solid fa-trash me-1"></i>Temizle</button>
+    </div>
+
+    <!-- Customer Section -->
+    <div class="pos-cust-section">
+      <div class="pos-section-label">M&#252;&#351;teri (Opsiyonel)</div>
+      <div id="customerSearchMode">
+        <div class="customer-search-wrap">
+          <input type="text" id="customerSearchInput" class="pos-cust-input" placeholder="Ad soyad veya telefon ile aray&#305;n..." autocomplete="off" />
+          <div class="customer-dropdown" id="customerDropdown"></div>
+        </div>
+        <div id="customerSelectedInfo" class="mt-2 d-none">
+          <span class="customer-selected-badge">
+            <i class="fa-solid fa-user-check"></i>
+            <span id="customerSelectedText"></span>
+            <button type="button" id="customerClearBtn" title="Temizle"><i class="fa-solid fa-xmark"></i></button>
+          </span>
+        </div>
+      </div>
+      <div id="customerNewMode" class="d-none">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span style="font-size:.75rem;font-weight:600;color:#2563eb;"><i class="fa-solid fa-user-plus me-1"></i>Yeni M&#252;&#351;teri</span>
+          <button type="button" id="customerBackToSearch" style="font-size:.65rem;padding:2px 8px;border:1px solid var(--border-light);border-radius:5px;background:#fff;cursor:pointer;">
+            <i class="fa-solid fa-arrow-left me-1"></i>Geri
+          </button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <div style="flex:1;">
+            <label style="font-size:.72rem;font-weight:600;color:#6b7280;margin-bottom:4px;display:block;">Ad Soyad</label>
+            <input type="text" id="newCustomerName" class="pos-cust-input" placeholder="Ad soyad" style="padding:8px 10px;font-size:12px;" />
+          </div>
+          <div style="flex:1;">
+            <label style="font-size:.72rem;font-weight:600;color:#6b7280;margin-bottom:4px;display:block;">Telefon</label>
+            <input type="tel" id="newCustomerPhone" class="pos-cust-input" placeholder="05XX XXX XX XX" maxlength="11" style="padding:8px 10px;font-size:12px;" />
+            <div id="newPhoneWarning" class="d-none mt-1" style="font-size:.7rem;color:#dc2626;">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i>Ge&#231;erli telefon girin
+            </div>
+          </div>
+        </div>
+      </div>
+      <input type="hidden" id="cartCustomerId" value="" />
+      <input type="hidden" id="cartCustomerName" value="" />
+      <input type="hidden" id="cartCustomerPhone" value="" />
+    </div>
+
+    <!-- Cart Empty State -->
+    <div id="cartEmpty" class="pos-cart-empty">
+      <div class="pos-cart-empty-icon"><i class="fa-solid fa-hand-pointer"></i></div>
+      <div class="pos-cart-empty-text">Cihaz veya aksesuar listesinden &#252;r&#252;n ekleyin.</div>
+    </div>
+
+    <!-- Cart Content (hidden initially) -->
+    <div id="cartContent" class="d-none">
+
+      <!-- Cart Items -->
+      <div class="pos-cart-items" id="cartItemsList">
+        <!-- JS fills cart items here -->
+      </div>
+
+      <!-- Cart Footer -->
+      <div class="pos-cart-footer">
+
+        <!-- Summary -->
+        <div class="pos-cart-summary">
+          <div class="pos-sum-row">
+            <span class="pos-sum-label">Cihaz Toplam&#305;</span>
+            <span class="pos-sum-val" id="cartDeviceTotal">&#8378;0,00</span>
+          </div>
+          <div class="pos-sum-row">
+            <span class="pos-sum-label">Aksesuar Toplam&#305;</span>
+            <span class="pos-sum-val" id="cartAccTotal">&#8378;0,00</span>
+          </div>
+          @if (canViewProfit)
+          {
+          <div class="pos-sum-row" id="cartProfitRow">
+            <span class="pos-sum-label"><i class="fa-solid fa-chart-line me-1"></i>Toplam K&#226;r</span>
+            <span class="pos-sum-val pos-sum-profit" id="cartProfitValue">&#8378;0,00</span>
+          </div>
+          }
+          <div class="pos-sum-total-row">
+            <div class="pos-sum-total-label">Genel Toplam</div>
+            <div class="pos-sum-total-val" id="cartGrandTotal">&#8378;0,00</div>
+          </div>
+        </div>
+
+        <!-- Payment Type -->
+        <div class="pos-payment-section">
+          <div class="pos-section-label" style="margin-bottom:10px;">&#214;deme Tipi</div>
+          <div class="pos-pay-btns" id="paymentTypeButtons">
+            <div class="pos-pay-btn payment-type-btn active" data-value="Nakit"><span class="pos-pay-icon"><i class="fa-solid fa-money-bill-wave"></i></span>Nakit</div>
+            <div class="pos-pay-btn payment-type-btn" data-value="KrediKarti"><span class="pos-pay-icon"><i class="fa-solid fa-credit-card"></i></span>Kredi Kart&#305;</div>
+            <div class="pos-pay-btn payment-type-btn" data-value="Havale"><span class="pos-pay-icon"><i class="fa-solid fa-building-columns"></i></span>Havale</div>
+          </div>
+          <input type="hidden" id="cartPaymentType" value="Nakit" />
+        </div>
+
+        <!-- KDV & Komisyon -->
+        <div id="vatCommissionSection" class="pos-vat-section d-none">
+          <div class="pos-vat-row" style="margin-bottom:8px;">
+            <div style="flex:1;">
+              <label style="font-size:.72rem;color:#9ca3af;margin-bottom:4px;display:block;">KDV (%)</label>
+              <input type="number" id="cartVatPercent" class="pos-vat-input" min="0" max="100" step="0.01" value="" placeholder="&#214;rn: 20" />
+            </div>
+            <div style="flex:1;">
+              <label style="font-size:.72rem;color:#9ca3af;margin-bottom:4px;display:block;">Komisyon (%)</label>
+              <input type="number" id="cartCommissionPercent" class="pos-vat-input" min="0" max="100" step="0.01" value="" placeholder="&#214;rn: 3" />
+            </div>
+          </div>
+          <div id="vatCommissionBreakdown" class="pos-vat-breakdown d-none">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+              <span style="color:#6b7280;">Ara Toplam</span>
+              <span style="font-weight:600;" id="cartSubTotal">&#8378;0,00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;display:none!important;" id="cartVatRow">
+              <span style="color:#6b7280;">KDV (<span id="cartVatLabel">0</span>%)</span>
+              <span style="font-weight:600;" id="cartVatAmount">&#8378;0,00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;display:none!important;" id="cartCommRow">
+              <span style="color:#6b7280;">Komisyon (<span id="cartCommLabel">0</span>%)</span>
+              <span style="font-weight:600;" id="cartCommAmount">&#8378;0,00</span>
+            </div>
+          </div>
+          <div class="pos-vat-info">
+            <i class="fa-solid fa-circle-info me-1"></i>KDV ve komisyon toplam fiyat&#305; de&#287;i&#351;tirmez, k&#226;rdan d&#252;&#351;&#252;l&#252;r.
+          </div>
+        </div>
+
+        <!-- Staff -->
+        <div class="pos-staff-section">
+          <div class="pos-section-label" style="margin-bottom:8px;">Sat&#305;&#351; Personeli *</div>
+          <select id="cartStaffId" class="pos-staff-select" required>
+            <option value="">Se&#231;iniz</option>
+          </select>
+          <div id="staffValidationMsg" class="d-none mt-1" style="font-size:.75rem;color:#dc2626;">
+            Sat&#305;&#351; personeli se&#231;imi zorunludur.
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="pos-action-row">
+          <button type="button" class="pos-btn-cancel" id="cartCancelBtn">&#10005; &#304;ptal</button>
+          <button type="button" class="pos-btn-confirm" id="cartSubmitBtn">&#10003; Sat&#305;&#351;&#305; Onayla</button>
+        </div>
+
+      </div><!-- /pos-cart-footer -->
+    </div><!-- /cartContent -->
+
+  </div><!-- /sales-pos__right -->
+</div><!-- /sales-pos -->
+
+@* ── Bekleyen Satışlar (Satış Personeli → Kasiyer) ─────────────────────── *@
+@if (isYonetici || isKasiyer)
+{
+<div id="pendingDraftsSection" style="margin:20px 0;padding:0 1.5rem 1.5rem;">
+    <div style="background:#fff;border:1.5px solid #e5e7eb;border-radius:16px;overflow:hidden;">
+        <button type="button" id="pendingDraftsToggle"
+                style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:#f9fafb;border:none;border-bottom:1.5px solid #e5e7eb;cursor:pointer;font-family:inherit;">
+            <span style="font-size:.9rem;font-weight:700;color:#111827;display:flex;align-items:center;gap:8px;">
+                <i class="fa-solid fa-clock" style="color:#f59e0b;"></i>
+                Bekleyen Satışlar
+                <span id="pendingDraftsBadge" class="badge" style="background:#f59e0b;color:#fff;border-radius:2rem;font-size:.7rem;padding:.2em .6em;display:none;"></span>
+            </span>
+            <i class="fa-solid fa-chevron-down" id="pendingDraftsArrow" style="color:#9ca3af;transition:transform .2s;"></i>
+        </button>
+        <div id="pendingDraftsBody" style="display:none;">
+            <div id="pendingDraftsList" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-height:60px;">
+                <div style="text-align:center;color:#9ca3af;font-size:.85rem;padding:16px 0;">
+                    <i class="fa-solid fa-spinner fa-spin me-2"></i>Yükleniyor...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+
+
+
+<!-- JSON data containers -->
+<script type="application/json" id="devicesJsonData">@Html.Raw(ViewBag.DevicesJson)</script>
+<script type="application/json" id="brandsJsonData">@Html.Raw(ViewBag.BrandsJson)</script>
+<script type="application/json" id="modelsJsonData">@Html.Raw(ViewBag.ModelsJson)</script>
+<script type="application/json" id="accCategoriesJsonData">@Html.Raw(ViewBag.CategoriesJson)</script>
+<script type="application/json" id="accAccessoriesJsonData">@Html.Raw(ViewBag.AccessoriesJson)</script>
+<script type="application/json" id="staffJsonData">@Html.Raw(ViewBag.StaffJson)</script>
+<script type="application/json" id="quickSaleChipsJsonData">@Html.Raw(ViewBag.QuickSaleChipsJson ?? "[]")</script>
+
+@section Scripts {
+<script>
+$(function () {
+    // ?? DATA ??
+    var devices     = JSON.parse(document.getElementById('devicesJsonData').textContent);
+    var brands      = JSON.parse(document.getElementById('brandsJsonData').textContent);
+    var categories  = JSON.parse(document.getElementById('accCategoriesJsonData').textContent);
+    var accessories = JSON.parse(document.getElementById('accAccessoriesJsonData').textContent);
+    var staffList   = JSON.parse(document.getElementById('staffJsonData').textContent || '[]');
+    var quickSaleChips = JSON.parse(document.getElementById('quickSaleChipsJsonData').textContent || '[]');
+
+    var isYonetici = @(isYonetici ? "true" : "false");
+    var canViewProfit = @(canViewProfit ? "true" : "false");
+
+    // Populate staff dropdown
+    var $staffSelect = $('#cartStaffId');
+    var staffCount = @(ViewBag.StaffCount ?? 0);
+    $.each(staffList, function(i, s) {
+        var label = s.fullName + (s.staffNumber ? ' (' + s.staffNumber + ')' : '');
+        $staffSelect.append($('<option>').val(s.userId).text(label));
+    });
+    // Auto-select if only one staff member
+    if (staffCount === 1 && staffList.length === 1) {
+        $staffSelect.val(staffList[0].userId);
+    }
+
+    // Clear validation on change
+    $staffSelect.on('change', function() {
+        if ($(this).val()) {
+            $('#staffValidationMsg').addClass('d-none');
+            $(this).removeClass('is-invalid');
+        }
+    });
+
+    // Payment Type & VAT/Commission
+    var currentSubTotal = 0;
+    function recalcGrandTotal(subTotal) {
+        currentSubTotal = subTotal;
+        var payType = $('#cartPaymentType').val();
+        var vatPct = parseFloat($('#cartVatPercent').val()) || 0;
+        var commPct = parseFloat($('#cartCommissionPercent').val()) || 0;
+        // GrandTotal = SubTotal (KDV & Komisyon are internal deductions, not additions)
+        var grandTotal = subTotal;
+
+        if (payType === 'KrediKarti' && (vatPct > 0 || commPct > 0)) {
+            var vatAmt = subTotal * vatPct / 100;
+            var afterVat = subTotal + vatAmt;
+            var commAmt = afterVat * commPct / 100;
+
+            $('#cartSubTotal').text(fmtPrice(subTotal));
+            if (vatPct > 0) {
+                $('#cartVatLabel').text(vatPct.toFixed(2).replace(/\.?0+$/, ''));
+                $('#cartVatAmount').text(fmtPrice(vatAmt));
+                $('#cartVatRow').css('display', '').removeClass('d-none');
+            } else {
+                $('#cartVatRow').css('display', 'none !important');
+            }
+            if (commPct > 0) {
+                $('#cartCommLabel').text(commPct.toFixed(2).replace(/\.?0+$/, ''));
+                $('#cartCommAmount').text(fmtPrice(commAmt));
+                $('#cartCommRow').css('display', '').removeClass('d-none');
+            } else {
+                $('#cartCommRow').css('display', 'none !important');
+            }
+            if (vatPct > 0 || commPct > 0) {
+                $('#vatCommissionBreakdown').removeClass('d-none');
+            } else {
+                $('#vatCommissionBreakdown').addClass('d-none');
+            }
+        } else {
+            $('#vatCommissionBreakdown').addClass('d-none');
+        }
+
+        $('#cartGrandTotal').text(fmtPrice(grandTotal));
+    }
+
+    $(document).on('click', '.payment-type-btn', function () {
+        var val = $(this).data('value');
+        $('#cartPaymentType').val(val);
+        $('.payment-type-btn').each(function () {
+            $(this).css({ 'border-color': 'var(--border-light)', 'background': 'var(--surface)', 'color': 'var(--text-secondary)' });
+            $(this).removeClass('active');
+        });
+        $(this).css({ 'border-color': 'var(--success)', 'background': 'rgba(16,185,129,.1)', 'color': '#059669' });
+        $(this).addClass('active');
+
+        if (val === 'KrediKarti') {
+            $('#vatCommissionSection').removeClass('d-none');
+        } else {
+            $('#vatCommissionSection').addClass('d-none');
+            $('#cartVatPercent').val('');
+            $('#cartCommissionPercent').val('');
+        }
+        recalcGrandTotal(currentSubTotal);
+    });
+
+    $(document).on('input', '#cartVatPercent, #cartCommissionPercent', function () {
+        recalcGrandTotal(currentSubTotal);
+    });
+    var isKasiyer = @(isKasiyer ? "true" : "false");
+    var activeDeviceType = 'device';
+    var activeAccCat = 'all';
+
+    // Select2 defaults
+    var s2opts = { theme: 'bootstrap-5', language: 'tr', width: '100%', allowClear: true };
+
+    // ??????????????????????????????????????????????????
+    //  CART STATE
+    // ??????????????????????????????????????????????????
+    // cartDevices: [{ id, brandName, modelName, imei, condition, purchasePrice, additionalCost, salePrice, originalPrice, isSecondHand }]
+    // cartAccessories: [{ id, name, categoryName, salePrice, originalPrice, quantity, maxStock, isGift }]
+    var cartDevices = [];
+    var cartAccessories = [];
+
+    function isDeviceInCart(deviceId) {
+        return cartDevices.some(function (d) { return d.id === deviceId; });
+    }
+
+    function isAccInCart(accId) {
+        return cartAccessories.some(function (a) { return a.id === accId; });
+    }
+
+    function addDeviceToCart(d) {
+        if (isDeviceInCart(d.id)) return;
+        cartDevices.push({
+            id: d.id,
+            brandName: d.brandName,
+            modelName: d.modelName,
+            imei: d.imei,
+            condition: d.condition,
+            purchasePrice: d.purchasePrice,
+            additionalCost: d.additionalCost || 0,
+            salePrice: d.salePrice,
+            originalPrice: d.salePrice,
+            isSecondHand: d.isSecondHand
+        });
+        renderCart();
+        renderDeviceTable();
+    }
+
+    function addAccToCart(a) {
+        var existing = cartAccessories.find(function (x) { return x.id === a.id; });
+        if (existing) {
+            if (existing.quantity < existing.maxStock) {
+                existing.quantity++;
+            }
+        } else {
+            cartAccessories.push({
+                id: a.id,
+                name: a.name,
+                categoryName: a.categoryName,
+                purchasePrice: a.purchasePrice || 0,
+                salePrice: a.salePrice,
+                originalPrice: a.salePrice,
+                quantity: 1,
+                maxStock: a.stockQuantity,
+                isGift: false
+            });
+        }
+        renderCart();
+        renderAccTable();
+    }
+
+    function removeDeviceFromCart(deviceId) {
+        cartDevices = cartDevices.filter(function (d) { return d.id !== deviceId; });
+        // If no devices left, un-gift all accessories
+        if (cartDevices.length === 0) {
+            $.each(cartAccessories, function (i, a) {
+                if (a.isGift) {
+                    a.isGift = false;
+                    a.salePrice = a.originalPrice;
+                }
+            });
+        }
+        renderCart();
+        renderDeviceTable();
+    }
+
+    function removeAccFromCart(accId) {
+        cartAccessories = cartAccessories.filter(function (a) { return a.id !== accId; });
+        renderCart();
+        renderAccTable();
+    }
+
+    function clearCart() {
+        cartDevices = [];
+        cartAccessories = [];
+        resetCustomerSelector();
+        renderCart();
+        renderDeviceTable();
+        renderAccTable();
+    }
+
+    // ── Taslak sepeti yükle (Bekleyen Satışlar → Kasiyer) ─────────────────
+    document.addEventListener('loadDraftItems', function (e) {
+        var items = e.detail.items || [];
+        var customerName = e.detail.customerName || '';
+
+        // Pre-fill customer name in the cart form
+        $('#customerSearchInput').val(customerName);
+        $('#cartCustomerName').val(customerName);
+
+        $.each(items, function (i, item) {
+            if (item.itemType === 'Accessory') {
+                // Find live accessory object from the page's accessory list
+                var acc = accessories.find(function (a) { return a.id === item.itemId; });
+                if (!acc) return; // not in this tenant's stock — skip
+                var existing = cartAccessories.find(function (a) { return a.id === item.itemId; });
+                if (existing) {
+                    existing.quantity = Math.min(existing.quantity + item.quantity, acc.stockQuantity);
+                } else {
+                    cartAccessories.push({
+                        id:            acc.id,
+                        name:          acc.name,
+                        categoryName:  acc.categoryName,
+                        purchasePrice: acc.purchasePrice || 0,
+                        salePrice:     item.salePrice,
+                        originalPrice: item.salePrice,
+                        quantity:      item.quantity,
+                        maxStock:      acc.stockQuantity,
+                        isGift:        false
+                    });
+                }
+            } else if (item.itemType === 'Device') {
+                // Find live device object (must still be unsold)
+                var dev = devices.find(function (d) { return d.id === item.itemId && !d.isSold; });
+                if (!dev) return; // already sold or not found — skip
+                var exists = cartDevices.find(function (d) { return d.id === item.itemId; });
+                if (!exists) {
+                    cartDevices.push({
+                        id:            dev.id,
+                        brandName:     dev.brandName,
+                        modelName:     dev.modelName,
+                        imei:          dev.imei,
+                        condition:     dev.condition,
+                        purchasePrice: dev.purchasePrice,
+                        additionalCost: dev.additionalCost || 0,
+                        salePrice:     item.salePrice,
+                        originalPrice: item.salePrice,
+                        isSecondHand:  dev.isSecondHand
+                    });
+                }
+            }
+        });
+
+        renderCart();
+        renderDeviceTable();
+        renderAccTable();
+
+        // Switch the left panel to whichever tab has items
+        if (cartDevices.length > 0) {
+            $('#deviceSubDevice').trigger('click');
+        } else if (cartAccessories.length > 0) {
+            $('#deviceSubAccessory').trigger('click');
+        }
+    });
+
+    function renderCart() {
+        var totalItems = cartDevices.length + cartAccessories.length;
+        if (totalItems === 0) {
+            $('#cartEmpty').removeClass('d-none');
+            $('#cartContent').addClass('d-none');
+            $('#cartBadge').addClass('d-none');
+            return;
+        }
+        $('#cartEmpty').addClass('d-none');
+        $('#cartContent').removeClass('d-none');
+        $('#cartBadge').removeClass('d-none').text(totalItems);
+
+        // Calculate total gift accessory cost to deduct from devices
+        var totalGiftCost = 0;
+        $.each(cartAccessories, function (i, a) {
+            if (a.isGift) totalGiftCost += a.salePrice * a.quantity;
+        });
+
+        // Distribute gift cost proportionally across devices
+        var rawDeviceTotal = 0;
+        $.each(cartDevices, function (i, d) { rawDeviceTotal += d.salePrice; });
+
+        var deviceDiscounts = {};
+        if (totalGiftCost > 0 && rawDeviceTotal > 0) {
+            var remaining = totalGiftCost;
+            $.each(cartDevices, function (i, d) {
+                var ratio = d.salePrice / rawDeviceTotal;
+                var discount = (i === cartDevices.length - 1) ? remaining : Math.round(totalGiftCost * ratio * 100) / 100;
+                if (discount > d.salePrice) discount = d.salePrice;
+                deviceDiscounts[d.id] = discount;
+                remaining = Math.round((remaining - discount) * 100) / 100;
+            });
+        }
+
+        var html = '';
+        var deviceTotal = 0;
+        var accTotal = 0;
+        var profitTotal = 0;
+        var hasDevices = cartDevices.length > 0;
+
+        // Device items
+        $.each(cartDevices, function (i, d) {
+            var discount = deviceDiscounts[d.id] || 0;
+            var effectivePrice = d.salePrice - discount;
+            deviceTotal += effectivePrice;
+            var itemProfit = effectivePrice - d.purchasePrice - (d.additionalCost || 0);
+            if (canViewProfit) profitTotal += itemProfit;
+            var isDiscounted = discount > 0;
+
+            html += '<div class="cart-item' + (isDiscounted ? ' cart-item--device-discounted' : '') + '" data-cart-type="device" data-cart-id="' + d.id + '">';
+            html += '<div class="cart-item__icon cart-item__icon--device"><i class="fa-solid fa-mobile-screen-button"></i></div>';
+            html += '<div class="cart-item__body">';
+            html += '<div class="cart-item__name">' + esc(d.brandName) + ' ' + esc(d.modelName) + '</div>';
+            html += '<div class="cart-item__meta">' + esc(d.imei || '-') + ' \u2022 ' + esc(d.condition || '-');
+            if (isKasiyer && d.salePrice !== d.originalPrice) {
+                html += ' \u2022 <span style="color:var(--warning);font-weight:600;">\u00d6zel fiyat</span>';
+            }
+            if (isDiscounted) {
+                html += ' \u2022 <span style="color:#ec4899;font-weight:600;"><i class="fa-solid fa-gift" style="font-size:.6rem;"></i> -' + fmtPrice(discount) + '</span>';
+            }
+            html += '</div>';
+            if (canViewProfit) {
+                var dProfitColor = itemProfit >= 0 ? 'var(--success)' : 'var(--danger)';
+                html += '<div class="cart-item__meta" style="margin-top:2px;">Al\u0131\u015f: <span style="font-weight:600;">\u20ba' + (d.purchasePrice + (d.additionalCost || 0)).toFixed(2) + '</span> \u2022 K\u00e2r: <span style="font-weight:700;color:' + dProfitColor + ';">' + fmtPrice(itemProfit) + '</span></div>';
+            }
+            html += '</div>';
+            html += '<input type="number" class="cart-edit-price" value="' + d.salePrice.toFixed(2) + '" step="0.01" min="0" data-device-cart-id="' + d.id + '" />';
+            if (isDiscounted) {
+                html += '<span class="cart-item__price" style="font-size:.75rem;color:#ec4899;" title="Hediye indirimi uyguland\u0131">' + fmtPrice(effectivePrice) + '</span>';
+            }
+            html += '<button type="button" class="cart-item__remove" data-remove-device="' + d.id + '"><i class="fa-solid fa-xmark"></i></button>';
+            html += '</div>';
+        });
+
+        // Accessory items
+        $.each(cartAccessories, function (i, a) {
+            var lineTotal = a.salePrice * a.quantity;
+            accTotal += lineTotal;
+            var accItemProfit = a.isGift ? 0 : (a.salePrice - a.purchasePrice) * a.quantity;
+            if (canViewProfit) profitTotal += accItemProfit;
+
+            html += '<div class="cart-item' + (a.isGift ? ' cart-item--gift' : '') + '" data-cart-type="acc" data-cart-id="' + a.id + '">';
+            html += '<div class="cart-item__icon cart-item__icon--acc"><i class="fa-solid ' + (a.isGift ? 'fa-gift' : 'fa-headphones') + '"></i></div>';
+            html += '<div class="cart-item__body">';
+            html += '<div class="cart-item__name">' + esc(a.name) + (a.isGift ? ' <span style="color:#ec4899;font-size:.65rem;font-weight:700;">HED\u0130YE</span>' : '') + '</div>';
+            html += '<div class="cart-item__meta">' + esc(a.categoryName || '-');
+            html += ' \u2022 \u20ba' + a.salePrice.toFixed(2) + '/adet';
+            if (!a.isGift && isKasiyer && a.salePrice !== a.originalPrice) {
+                html += ' \u2022 <span style="color:var(--warning);font-weight:600;">\u00d6zel fiyat</span>';
+            }
+            if (a.isGift) {
+                html += ' \u2022 <span style="color:#ec4899;font-size:.65rem;">cihazdan d\u00fc\u015f\u00fcl\u00fcr</span>';
+            }
+            html += ' \u2022 x' + a.quantity;
+            html += '</div>';
+            if (canViewProfit) {
+                var aProfitColor = accItemProfit >= 0 ? 'var(--success)' : 'var(--danger)';
+                html += '<div class="cart-item__meta" style="margin-top:2px;">Al\u0131\u015f: <span style="font-weight:600;">\u20ba' + a.purchasePrice.toFixed(2) + '</span> \u2022 K\u00e2r: <span style="font-weight:700;color:' + aProfitColor + ';">' + fmtPrice(accItemProfit) + '</span></div>';
+            }
+            html += '</div>';
+            // Price edit â€” disabled when gift
+            if (!a.isGift) {
+                html += '<input type="number" class="cart-edit-price" value="' + a.salePrice.toFixed(2) + '" step="0.01" min="0" data-acc-price-id="' + a.id + '" style="width:75px;" />';
+            }
+            html += '<input type="number" class="cart-edit-qty" value="' + a.quantity + '" min="1" max="' + a.maxStock + '" data-acc-cart-id="' + a.id + '" />';
+            html += '<span class="cart-item__price">\u20ba' + lineTotal.toFixed(2) + '</span>';
+            // Gift toggle - disabled when no device in cart
+            html += '<button type="button" class="cart-gift-toggle' + (a.isGift ? ' cart-gift-toggle--active' : '') + '" data-gift-acc="' + a.id + '" title="' + (hasDevices ? 'Hediye (cihaz fiyat\u0131ndan d\u00fc\u015f\u00fcl\u00fcr)' : 'Hediye i\u00e7in sepete cihaz ekleyin') + '"' + (!hasDevices ? ' disabled' : '') + '>';
+            html += '<i class="fa-solid fa-gift"></i>';
+            html += '</button>';
+            html += '<button type="button" class="cart-item__remove" data-remove-acc="' + a.id + '"><i class="fa-solid fa-xmark"></i></button>';
+            html += '</div>';
+        });
+
+        $('#cartItemsList').html(html);
+        $('#cartDeviceTotal').text(fmtPrice(deviceTotal));
+        $('#cartAccTotal').text(fmtPrice(accTotal));
+
+        recalcGrandTotal(deviceTotal + accTotal);
+
+        if (canViewProfit) {
+            $('#cartProfitValue').text(fmtPrice(profitTotal));
+            $('#cartProfitValue').css('color', profitTotal >= 0 ? 'var(--success)' : 'var(--danger)');
+        }
+    }
+
+    // Cart inline edits (event delegation)
+    // Use 'change' (fires on blur) + Enter key so the user can finish typing
+    // before the cart re-renders and the input loses focus.
+    function applyPriceEdit(el) {
+        var $el = $(el);
+        var did = parseInt($el.data('device-cart-id'));
+        var accPid = parseInt($el.data('acc-price-id'));
+        var val = parseFloat($el.val()) || 0;
+        if (did) {
+            var dItem = cartDevices.find(function (d) { return d.id === did; });
+            if (dItem) { dItem.salePrice = val; renderCart(); }
+        } else if (accPid) {
+            var aItem = cartAccessories.find(function (a) { return a.id === accPid; });
+            if (aItem && !aItem.isGift) { aItem.salePrice = val; renderCart(); }
+        }
+    }
+
+    function applyQtyEdit(el) {
+        var $el = $(el);
+        var aid = parseInt($el.data('acc-cart-id'));
+        var val = parseInt($el.val()) || 1;
+        var item = cartAccessories.find(function (a) { return a.id === aid; });
+        if (item) {
+            if (val > item.maxStock) val = item.maxStock;
+            if (val < 1) val = 1;
+            item.quantity = val;
+            renderCart();
+        }
+    }
+
+    $('#cartItemsList').on('change', '.cart-edit-price', function () {
+        applyPriceEdit(this);
+    });
+    $('#cartItemsList').on('keydown', '.cart-edit-price', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyPriceEdit(this); }
+    });
+
+    $('#cartItemsList').on('change', '.cart-edit-qty', function () {
+        applyQtyEdit(this);
+    });
+    $('#cartItemsList').on('keydown', '.cart-edit-qty', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyQtyEdit(this); }
+    });
+
+    // Gift toggle (event delegation)
+    $('#cartItemsList').on('click', '[data-gift-acc]', function () {
+        if ($(this).prop('disabled')) return;
+        var aid = parseInt($(this).data('gift-acc'));
+        var item = cartAccessories.find(function (a) { return a.id === aid; });
+        if (item) {
+            // Only allow gifting when there are devices in cart
+            if (!item.isGift && cartDevices.length === 0) {
+                alert('Hediye edebilmek i\u00e7in sepete en az bir cihaz eklemelisiniz.');
+                return;
+            }
+            item.isGift = !item.isGift;
+            if (!item.isGift) {
+                // Restore original price when un-gifting
+                item.salePrice = item.originalPrice;
+            }
+            renderCart();
+            renderAccTable();
+        }
+    });
+
+    // Cart remove buttons (event delegation)
+    $('#cartItemsList').on('click', '[data-remove-device]', function () {
+        removeDeviceFromCart(parseInt($(this).data('remove-device')));
+    });
+    $('#cartItemsList').on('click', '[data-remove-acc]', function () {
+        removeAccFromCart(parseInt($(this).data('remove-acc')));
+    });
+
+    // Cart action buttons
+    $('#cartClearBtn, #cartCancelBtn').on('click', clearCart);
+
+    $('#cartSubmitBtn').on('click', function () {
+        if (cartDevices.length === 0 && cartAccessories.length === 0) return;
+
+        // Validate staff selection
+        var staffVal = $('#cartStaffId').val();
+        if (!staffVal) {
+            $('#staffValidationMsg').removeClass('d-none');
+            $('#cartStaffId').addClass('is-invalid').focus();
+            return;
+        }
+        $('#staffValidationMsg').addClass('d-none');
+        $('#cartStaffId').removeClass('is-invalid');
+
+        var btn = $(this);
+        btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>G\u00f6nderiliyor...');
+
+        var payload = {
+            customerId: parseInt($('#cartCustomerId').val()) || null,
+            customerName: $('#cartCustomerName').val() || null,
+            customerPhone: $('#cartCustomerPhone').val() || null,
+            paymentType: $('#cartPaymentType').val() || 'Nakit',
+            vatPercent: parseFloat($('#cartVatPercent').val()) || null,
+            commissionPercent: parseFloat($('#cartCommissionPercent').val()) || null,
+            staffId: parseInt($('#cartStaffId').val()) || null,
+            devices: cartDevices.map(function (d) {
+                var discount = 0;
+                // Recalculate gift discount for payload
+                var giftCost = 0;
+                var devTotal = 0;
+                $.each(cartAccessories, function (j, a) { if (a.isGift) giftCost += a.salePrice * a.quantity; });
+                $.each(cartDevices, function (j, dd) { devTotal += dd.salePrice; });
+                if (giftCost > 0 && devTotal > 0) {
+                    var idx = cartDevices.indexOf(d);
+                    if (idx === cartDevices.length - 1) {
+                        var prev = 0;
+                        for (var k = 0; k < cartDevices.length - 1; k++) {
+                            prev += Math.round(giftCost * cartDevices[k].salePrice / devTotal * 100) / 100;
+                        }
+                        discount = Math.round((giftCost - prev) * 100) / 100;
+                    } else {
+                        discount = Math.round(giftCost * d.salePrice / devTotal * 100) / 100;
+                    }
+                    if (discount > d.salePrice) discount = d.salePrice;
+                }
+                return { deviceId: d.id, salePrice: d.salePrice - discount };
+            }),
+            accessories: cartAccessories.map(function (a) { return { accessoryId: a.id, quantity: a.quantity, salePrice: a.salePrice, isGift: a.isGift }; })
+        };
+
+        var token = $('meta[name="RequestVerificationToken"]').attr('content');
+        $.ajax({
+            url: '@Url.Action("SellCart", "Sales")',
+            type: 'POST',
+            contentType: 'application/json',
+            headers: { 'RequestVerificationToken': token },
+            data: JSON.stringify(payload),
+            success: function () {
+                document.dispatchEvent(new CustomEvent('saleCompleted'));
+                window.location.href = '@Url.Action("Create", "Sales")';
+            },
+            error: function (xhr) {
+                btn.prop('disabled', false).html('<i class="fa-solid fa-check me-1"></i>Sat\u0131\u015f\u0131 Onayla');
+                var msg = 'Sat\u0131\u015f s\u0131ras\u0131nda bir hata olu\u015ftu.';
+                try { var resp = JSON.parse(xhr.responseText); if (resp.message) msg = resp.message; } catch(e) {}
+                alert(msg);
+            }
+        });
+    });
+
+    // ??????????????????????????????????????????????????
+    //  CUSTOMER SELECTOR
+    // ??????????????????????????????????????????????????
+    var customerSearchTimer = null;
+    var customerSearchXhr = null;
+
+    function resetCustomerSelector() {
+        $('#cartCustomerId').val('');
+        $('#cartCustomerName').val('');
+        $('#cartCustomerPhone').val('');
+        $('#customerSearchInput').val('');
+        $('#customerDropdown').hide().empty();
+        $('#customerSelectedInfo').addClass('d-none');
+        $('#customerSearchMode').removeClass('d-none');
+        $('#customerNewMode').addClass('d-none');
+        $('#newCustomerName').val('');
+        $('#newCustomerPhone').val('');
+        $('#newPhoneWarning').addClass('d-none');
+    }
+
+    function selectCustomer(id, name, phone) {
+        $('#cartCustomerId').val(id);
+        $('#cartCustomerName').val(name);
+        $('#cartCustomerPhone').val(phone);
+        $('#customerSearchInput').val('');
+        $('#customerDropdown').hide().empty();
+        $('#customerSelectedText').text(name + ' \u2014 ' + phone);
+        $('#customerSelectedInfo').removeClass('d-none');
+    }
+
+    $('#customerSearchInput').on('input', function () {
+        var q = $(this).val().trim();
+        if (customerSearchTimer) clearTimeout(customerSearchTimer);
+        if (customerSearchXhr) customerSearchXhr.abort();
+
+        if (q.length < 2) {
+            $('#customerDropdown').hide().empty();
+            return;
+        }
+
+        customerSearchTimer = setTimeout(function () {
+            customerSearchXhr = $.ajax({
+                url: '@Url.Action("SearchCustomers", "Sales")',
+                data: { q: q },
+                success: function (data) {
+                    var dd = $('#customerDropdown').empty();
+                    if (data && data.length > 0) {
+                        $.each(data, function (i, c) {
+                            var item = $('<div class="customer-dropdown-item">')
+                                .html('<i class="fa-solid fa-user"></i><span><span class="cd-name">' + esc(c.fullName) + '</span> <span class="cd-phone">\u2014 ' + esc(c.phoneNumber) + '</span></span>');
+                            item.on('click', function () { selectCustomer(c.id, c.fullName, c.phoneNumber); });
+                            dd.append(item);
+                        });
+                    } else {
+                        dd.append('<div class="customer-dropdown-item" style="color:var(--text-muted);cursor:default;"><i class="fa-solid fa-magnifying-glass"></i><span>Sonu\u00e7 bulunamad\u0131</span></div>');
+                    }
+                    var newBtn = $('<div class="customer-dropdown-item customer-dropdown-item--new">')
+                        .html('<i class="fa-solid fa-plus"></i><span>Yeni M\u00fc\u015fteri Olu\u015ftur</span>');
+                    newBtn.on('click', function () {
+                        dd.hide();
+                        $('#customerSearchMode').addClass('d-none');
+                        $('#customerNewMode').removeClass('d-none');
+                        $('#newCustomerName').val($('#customerSearchInput').val());
+                        $('#newCustomerName').focus();
+                    });
+                    dd.append(newBtn);
+                    dd.show();
+                }
+            });
+        }, 300);
+    });
+
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('.customer-search-wrap').length) {
+            $('#customerDropdown').hide();
+        }
+    });
+
+    $('#customerClearBtn').on('click', function () {
+        resetCustomerSelector();
+        $('#customerSearchInput').focus();
+    });
+
+    $('#customerBackToSearch').on('click', function () {
+        $('#customerNewMode').addClass('d-none');
+        $('#customerSearchMode').removeClass('d-none');
+        $('#newCustomerName').val('');
+        $('#newCustomerPhone').val('');
+        $('#newPhoneWarning').addClass('d-none');
+        // Clear hidden fields since we're going back to search
+        $('#cartCustomerId').val('');
+        $('#cartCustomerName').val('');
+        $('#cartCustomerPhone').val('');
+    });
+
+    // New customer phone validation
+    $('#newCustomerPhone').on('input', function () {
+        var val = $(this).val().replace(/\D/g, '');
+        $(this).val(val);
+        if (val.length > 0 && !/^05\d{9}$/.test(val)) {
+            $('#newPhoneWarning').removeClass('d-none');
+        } else {
+            $('#newPhoneWarning').addClass('d-none');
+        }
+        // Sync to hidden fields for new customer mode
+        $('#cartCustomerName').val($('#newCustomerName').val().trim());
+        $('#cartCustomerPhone').val(val);
+        $('#cartCustomerId').val('');
+    });
+    $('#newCustomerName').on('input', function () {
+        $('#cartCustomerName').val($(this).val().trim());
+        $('#cartCustomerId').val('');
+    });
+
+    // ??????????????????????????????????????????????????
+    //  FILTER BAR (device type + accessory)
+    // ??????????????????????????????????????????????????
+    $('#deviceSubcategoryBar').on('click', '.pos-tab-btn[data-device-type]', function () {
+        $('#deviceSubcategoryBar .pos-tab-btn[data-device-type]').removeClass('active');
+        $(this).addClass('active');
+        var type = $(this).data('device-type');
+        activeDeviceType = type;
+
+        if (type === 'all') {
+            $('#deviceTableWrap').removeClass('d-none');
+            $('#accTableWrap').removeClass('d-none');
+            $('#tabDevice').removeClass('d-none');
+            $('#tabAccessory').removeClass('d-none');
+            $('#deviceFilterBrand').closest('.select2').parent().show(); $('#deviceFilterBrand').show();
+            $('#deviceFilterCondition').show();
+            $('#deviceSearchText').show();
+            $('#accCategoryFilter').closest('.select2').parent().show(); $('#accCategoryFilter').show();
+            $('#accSearchText').show();
+            $('#quickSaleChipsContainer').removeClass('d-none');
+        } else if (type === 'device') {
+            $('#deviceTableWrap').removeClass('d-none');
+            $('#accTableWrap').addClass('d-none');
+            $('#tabDevice').removeClass('d-none');
+            $('#tabAccessory').addClass('d-none');
+            $('#deviceFilterBrand').closest('.select2').parent().show(); $('#deviceFilterBrand').show();
+            $('#deviceFilterCondition').show();
+            $('#deviceSearchText').show();
+            $('#accCategoryFilter').closest('.select2').parent().hide(); $('#accCategoryFilter').hide();
+            $('#accSearchText').hide();
+            $('#quickSaleChipsContainer').addClass('d-none');
+        } else if (type === 'accessory') {
+            $('#deviceTableWrap').addClass('d-none');
+            $('#accTableWrap').removeClass('d-none');
+            $('#tabDevice').addClass('d-none');
+            $('#tabAccessory').removeClass('d-none');
+            $('#deviceFilterBrand').closest('.select2').parent().hide(); $('#deviceFilterBrand').hide();
+            $('#deviceFilterCondition').hide();
+            $('#deviceSearchText').hide();
+            $('#accCategoryFilter').closest('.select2').parent().show(); $('#accCategoryFilter').show();
+            $('#accSearchText').show();
+            renderQuickSaleChips();
+        }
+        renderDeviceTable();
+        renderAccTable();
+    });
+
+    // ??????????????????????????????????????????????????
+    //  ACCESSORY CATEGORY SELECT SYNC (no sub-bar needed)
+    // ??????????????????????????????????????????????????
+
+    // ??????????????????????????????????????????????????
+    //  DEVICE TABLE
+    // ??????????????????????????????????????????????????
+    $.each(brands, function (i, b) {
+        $('#deviceFilterBrand').append($('<option>').val(b.id).text(b.name));
+    });
+    $('#deviceFilterBrand').select2($.extend({}, s2opts, { placeholder: 'Tüm Markalar' }));
+
+    function renderDeviceTable() {
+        var search = $('#deviceSearchText').val() || '';
+        var barcodeSearch = ($('#barcodeFilterText').val() || '').trim();
+        var brandId = parseInt($('#deviceFilterBrand').val()) || 0;
+        var condition = $('#deviceFilterCondition').val() || '';
+
+        var filtered = devices.filter(function (d) {
+            if (isDeviceInCart(d.id)) return false;
+            var searchData = (d.brandName || '') + ' ' + (d.modelName || '') + ' ' + (d.imei || '');
+            var matchSearch = TT.matches(searchData, search);
+            var matchBarcode = !barcodeSearch || TT.matches(d.barcodeNumber || '', barcodeSearch);
+            var matchBrand = !brandId || d.brandId === brandId;
+            var matchCondition = !condition || d.condition === condition;
+            return matchSearch && matchBarcode && matchBrand && matchCondition;
+        });
+
+        var maxDisplay = 24;
+        var displayed = filtered.slice(0, maxDisplay);
+
+        var grid = $('#deviceCardGrid');
+        grid.empty();
+
+        if (filtered.length === 0) {
+            $('#deviceEmptyState').removeClass('d-none');
+        } else {
+            $('#deviceEmptyState').addClass('d-none');
+        }
+
+        $.each(displayed, function (i, d) {
+            var typeLabel = d.isSecondHand ? '2. El' : 'S\u0131f\u0131r';
+            var condLabel = d.condition || '-';
+            var card = $('<div class="pos-product-card" data-device-id="' + d.id + '">');
+
+            var info = '<div class="pos-pc-info">';
+            info += '<div class="pos-pc-cat">' + esc(typeLabel) + ' \u2022 ' + esc(condLabel) + '</div>';
+            info += '<div class="pos-pc-name">' + esc(d.brandName || '-') + ' ' + esc(d.modelName || '') + '</div>';
+            info += '<div class="pos-pc-imei" title="' + esc(d.imei || '-') + '">' + esc(d.imei || '-') + '</div>';
+            info += '</div>';
+
+            var middle = '<div class="pos-pc-middle">';
+            middle += '<div class="pos-pc-price">\u20ba' + d.salePrice.toFixed(2) + '</div>';
+            middle += '</div>';
+
+            var addBtn = '<button class="pos-pc-add" type="button">+ Ekle</button>';
+
+            card.html(info + middle + addBtn);
+            card.on('click', function () { addDeviceToCart(d); });
+            card.find('.pos-pc-add').on('click', function (e) { e.stopPropagation(); addDeviceToCart(d); });
+
+            grid.append(card);
+        });
+
+        $('#deviceCount').text(filtered.length);
+        if (filtered.length > maxDisplay) {
+            var infoDiv = $('<div>').addClass('text-center text-muted py-2').css('font-size', '.78rem').html('<i class="fa-solid fa-circle-info me-1"></i>' + filtered.length + ' sonu\u00e7tan ilk ' + maxDisplay + ' g\u00f6steriliyor. Aramay\u0131 daralt\u0131n veya barkod kullan\u0131n.');
+            grid.after($('#deviceTableWrap .pos-device-info-row').remove()); // clean previous
+            grid.parent().find('.pos-device-info-row').remove();
+            infoDiv.addClass('pos-device-info-row');
+            grid.after(infoDiv);
+        } else {
+            grid.parent().find('.pos-device-info-row').remove();
+        }
+    }
+
+    $('#deviceSearchText, #deviceFilterBrand, #deviceFilterCondition').on('input change', function () {
+        renderDeviceTable();
+    });
+    $('#accSearchText').on('input', function () {
+        renderAccTable();
+    });
+    renderDeviceTable();
+
+    // ??????????????????????????????????????????????????
+    //  ACCESSORY TABLE
+    // ??????????????????????????????????????????????????
+    $.each(categories, function (i, c) {
+        $('#accCategoryFilter').append($('<option>').val(c.id).text(c.name));
+    });
+    $('#accCategoryFilter').select2($.extend({}, s2opts, { placeholder: 'Tüm Kategoriler' }));
+
+    $('#accCategoryFilter').on('change', function () {
+        var val = $(this).val();
+        if (!val) {
+            activeAccCat = 'all';
+        } else {
+            activeAccCat = parseInt(val);
+        }
+        renderAccTable();
+    });
+
+    function renderAccTable() {
+        var catId = parseInt($('#accCategoryFilter').val()) || 0;
+        var search = ($('#accSearchText').val() || '').trim();
+        var barcodeSearch = ($('#barcodeFilterText').val() || '').trim();
+
+        var filtered = accessories.filter(function (a) {
+            var matchCat = !catId || a.categoryId === catId;
+            var searchData = (a.name || '') + ' ' + (a.categoryName || '');
+            var matchSearch = TT.matches(searchData, search);
+            var matchBarcode = !barcodeSearch || TT.matches(a.barcodeNumber || '', barcodeSearch);
+            return matchCat && matchSearch && matchBarcode;
+        });
+
+        var maxAccDisplay = 24;
+        var displayedAcc = filtered.slice(0, maxAccDisplay);
+
+        var grid = $('#accCardGrid');
+        grid.empty();
+
+        if (filtered.length === 0) {
+            $('#accEmptyState').removeClass('d-none');
+        } else {
+            $('#accEmptyState').addClass('d-none');
+        }
+
+        $.each(displayedAcc, function (i, a) {
+            var inCart = isAccInCart(a.id);
+            var cartItem = inCart ? cartAccessories.find(function (x) { return x.id === a.id; }) : null;
+            var remainingStock = inCart ? a.stockQuantity - cartItem.quantity : a.stockQuantity;
+
+            var stockClass = a.stockQuantity >= 10 ? 'ok' : a.stockQuantity > 0 ? 'low' : 'out';
+            var card = $('<div class="pos-product-card' + (inCart ? ' in-cart' : '') + '" data-acc-id="' + a.id + '">');
+
+            var info = '<div class="pos-pc-info">';
+            info += '<div class="pos-pc-cat">' + esc(a.categoryName || '-') + '</div>';
+            info += '<div class="pos-pc-name">' + esc(a.name) + '</div>';
+            info += '</div>';
+
+            var middle = '<div class="pos-pc-middle">';
+            middle += '<div class="pos-pc-stock ' + stockClass + '">' + a.stockQuantity + ' adet' + (inCart ? ' (' + cartItem.quantity + ' sepette)' : '') + '</div>';
+            middle += '<div class="pos-pc-price">\u20ba' + a.salePrice.toFixed(2) + '</div>';
+            middle += '</div>';
+
+            var btnHtml;
+            if (remainingStock <= 0) {
+                btnHtml = '<button class="pos-pc-add" type="button" disabled style="opacity:.5;cursor:not-allowed;">\u2713 Sepette</button>';
+            } else {
+                btnHtml = '<button class="pos-pc-add" type="button">+ Ekle</button>';
+            }
+
+            card.html(info + middle + btnHtml);
+            if (remainingStock > 0) {
+                card.on('click', function () { addAccToCart(a); });
+                card.find('.pos-pc-add').on('click', function (e) { e.stopPropagation(); addAccToCart(a); });
+            }
+
+            grid.append(card);
+        });
+
+        $('#accCount').text(filtered.length);
+        grid.parent().find('.pos-acc-info-row').remove();
+        if (filtered.length > maxAccDisplay) {
+            var infoDiv = $('<div>').addClass('text-center text-muted py-2 pos-acc-info-row').css('font-size', '.78rem').html('<i class="fa-solid fa-circle-info me-1"></i>' + filtered.length + ' sonu\u00e7tan ilk ' + maxAccDisplay + ' g\u00f6steriliyor. Aramay\u0131 daralt\u0131n veya barkod kullan\u0131n.');
+            grid.after(infoDiv);
+        }
+    }
+
+    renderAccTable();
+
+    // ──────────────────────────────────────────────────────────
+    //  QUICK SALE CHIPS
+    // ──────────────────────────────────────────────────────────
+    // ── Quick Sale Chips collapse toggle ──
+    (function () {
+        var QS_KEY = 'tt_pos_qs_collapsed';
+        var container = document.getElementById('quickSaleChipsContainer');
+        var toggle = document.getElementById('posQsToggle');
+        if (!container || !toggle) return;
+        try { if (localStorage.getItem(QS_KEY) === '1') container.classList.add('pos-quick-bar--collapsed'); } catch (e) {}
+        toggle.addEventListener('click', function () {
+            var collapsed = container.classList.toggle('pos-quick-bar--collapsed');
+            try { localStorage.setItem(QS_KEY, collapsed ? '1' : '0'); } catch (e) {}
+        });
+    })();
+
+    function renderQuickSaleChips() {
+        var row = $('#quickSaleChipsRow').empty();
+        var filledCount = quickSaleChips ? quickSaleChips.length : 0;
+
+        // Render filled slots
+        if (filledCount > 0) {
+            $.each(quickSaleChips, function (i, chip) {
+                // Find live stock from accessories array
+                var liveAcc = accessories.find(function (a) { return a.id === chip.accessoryId; });
+                var stock = liveAcc ? liveAcc.stockQuantity : chip.stockQuantity;
+                var price = liveAcc ? liveAcc.salePrice : chip.salePrice;
+                var outOfStock = stock <= 0;
+
+                var btn = $('<button type="button" class="qs-chip">')
+                    .attr('data-qs-acc-id', chip.accessoryId)
+                    .prop('disabled', outOfStock)
+                    .attr('title', outOfStock ? 'Stok Yok' : chip.name + ' \u2014 Stok: ' + stock);
+
+                btn.html(esc(chip.name) + ' <span class="qs-chip__price">\u20ba' + price.toFixed(0) + '</span>');
+
+                if (outOfStock) btn.addClass('qs-chip--disabled');
+
+                btn.on('click', function () {
+                    if (outOfStock) return;
+                    addAccToCart({
+                        id: chip.accessoryId,
+                        name: chip.name,
+                        categoryId: chip.categoryId,
+                        categoryName: chip.categoryName,
+                        purchasePrice: chip.purchasePrice,
+                        salePrice: price,
+                        stockQuantity: stock
+                    });
+                });
+
+                row.append(btn);
+            });
+        }
+
+        // Always pad remaining slots up to 10 with empty placeholders
+        for (var s = filledCount; s < 10; s++) {
+            var emptyBtn = $('<button type="button" class="qs-chip--empty">')
+                .attr('title', '\u00dcr\u00fcn Ata');
+            emptyBtn.html('<i class="fa-solid fa-plus" style="font-size:.65rem;"></i> \u00dcr\u00fcn Ata');
+            emptyBtn.on('click', function () {
+                $('#quickSaleSettingsBtn').trigger('click');
+            });
+            row.append(emptyBtn);
+        }
+
+        $('#quickSaleChipsContainer').removeClass('d-none');
+    }
+    renderQuickSaleChips();
+
+    // ── Dashboard quick-sale redirect: auto-add accessory via ?addAcc=id ──
+    (function () {
+        var params = new URLSearchParams(window.location.search);
+        var addAccId = parseInt(params.get('addAcc')) || 0;
+        if (addAccId <= 0) return;
+
+        // Switch to accessory tab so the user lands in the right context
+        $('#deviceSubcategoryBar .pos-tab-btn[data-device-type="accessory"]').trigger('click');
+
+        var acc = accessories.find(function (a) { return a.id === addAccId; });
+        if (!acc) {
+            // Try from quick-sale chips data as fallback
+            var chip = quickSaleChips.find(function (c) { return c.accessoryId === addAccId; });
+            if (chip && chip.stockQuantity > 0) {
+                addAccToCart({
+                    id: chip.accessoryId,
+                    name: chip.name,
+                    categoryId: chip.categoryId,
+                    categoryName: chip.categoryName,
+                    purchasePrice: chip.purchasePrice,
+                    salePrice: chip.salePrice,
+                    stockQuantity: chip.stockQuantity
+                });
+            }
+            return;
+        }
+        if (acc.stockQuantity > 0) {
+            addAccToCart(acc);
+        }
+    })();
+    if (isYonetici || isKasiyer) {
+        var qsSettingsUrl = '@Url.Action("GetQuickSaleSlots", "Sales")';
+        var qsSaveUrl = '@Url.Action("SaveQuickSaleSlots", "Sales")';
+
+        // Move modal to <body> so it escapes the sticky/overflow-hidden .sales-pos__left
+        var $qsModal = $('#quickSaleSettingsModal');
+        var $qsModalOrigParent = $qsModal.parent();
+        $qsModal.appendTo('body');
+        $qsModal.on('hidden.bs.modal', function () {
+            // Return to original parent when hidden (keeps DOM tidy for re-opens)
+            if (!$.contains(document.body, $qsModalOrigParent[0])) return;
+            $qsModal.appendTo($qsModalOrigParent);
+        });
+
+        $('#quickSaleSettingsBtn').on('click', function () {
+            var slotList = $('#quickSaleSlotList').empty();
+            // Ensure modal is on <body> before showing
+            if ($qsModal.parent()[0] !== document.body) $qsModal.appendTo('body');
+            // Load current slots
+            $.getJSON(qsSettingsUrl, function (data) {
+                for (var s = 0; s < 10; s++) {
+                    var slot = data && data[s] ? data[s] : { displayOrder: s + 1, accessoryId: null };
+                    var order = slot.displayOrder || (s + 1);
+                    var wrapper = $('<div class="mb-2 d-flex align-items-center gap-2">');
+                    wrapper.append('<span class="fw-semibold" style="font-size:.78rem;min-width:50px;">Slot ' + order + '</span>');
+                    var sel = $('<select class="form-select form-select-sm qs-slot-select" data-slot="' + order + '" style="font-size:.8rem;">');
+                    sel.append('<option value="">Bo\u015f</option>');
+                    $.each(accessories, function (j, a) {
+                        var opt = $('<option>').val(a.id).text(a.name + ' (\u20ba' + a.salePrice.toFixed(0) + ')');
+                        if (slot.accessoryId === a.id) opt.prop('selected', true);
+                        sel.append(opt);
+                    });
+                    wrapper.append(sel);
+                    slotList.append(wrapper);
+                }
+                var modal = new bootstrap.Modal(document.getElementById('quickSaleSettingsModal'));
+                modal.show();
+            });
+        });
+
+        $('#quickSaleSaveBtn').on('click', function () {
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>Kaydediliyor...');
+            var slots = [];
+            $('.qs-slot-select').each(function () {
+                var val = parseInt($(this).val()) || null;
+                slots.push({ displayOrder: parseInt($(this).data('slot')), accessoryId: val });
+            });
+            var token = $('meta[name="RequestVerificationToken"]').attr('content');
+            $.ajax({
+                url: qsSaveUrl,
+                type: 'POST',
+                contentType: 'application/json',
+                headers: { 'RequestVerificationToken': token },
+                data: JSON.stringify(slots),
+                success: function (resp) {
+                    btn.prop('disabled', false).html('<i class="fa-solid fa-check me-1"></i>Kaydet');
+                    if (resp.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('quickSaleSettingsModal')).hide();
+                        window.location.reload();
+                    } else {
+                        alert(resp.message || 'Hata olu\u015ftu.');
+                    }
+                },
+                error: function () {
+                    btn.prop('disabled', false).html('<i class="fa-solid fa-check me-1"></i>Kaydet');
+                    alert('Kaydetme s\u0131ras\u0131nda bir hata olu\u015ftu.');
+                }
+            });
+        });
+    }
+      
+    // ??????????????????????????????????????????????????
+    //  HELPERS
+    // ??????????????????????????????????????????????????
+    function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+    function fmtPrice(n) { return '\u20ba' + n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    //  BARCODE SCANNER
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    var $scanInput = $('#barcodeScannerInput');
+    var $scanStatus = $('#scannerStatus');
+    var $scanResult = $('#scannerLastResult');
+    var scannerBusy = false;
+    var lookupUrl = '@Url.Action("Lookup", "Barcode")';
+
+    // Keep focus on the hidden scanner input at all times
+    function focusScanner() {
+        if (scannerBusy) return;
+        var active = document.activeElement;
+        var tag = active ? active.tagName.toLowerCase() : '';
+        var isFormInput = (tag === 'input' || tag === 'textarea' || tag === 'select') && active.id !== 'barcodeScannerInput';
+        var isCartEdit = active && ($(active).hasClass('cart-edit-price') || $(active).hasClass('cart-edit-qty'));
+        if (!isFormInput && !isCartEdit) {
+            if ($scanInput.length) {
+                $scanInput[0].focus({ preventScroll: true });
+            }
+        }
+    }
+
+    // Focus scanner on page load and when user clicks outside form inputs
+    focusScanner();
+    $(document).on('click', function (e) {
+        var t = e.target;
+        var tag = t.tagName.toLowerCase();
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !$(t).closest('button').length) {
+            setTimeout(focusScanner, 50);
+        }
+    });
+
+    // Re-focus when form inputs lose focus (return to scanner)
+    // But NOT when focus is moving to/from cart edit inputs, the visible search inputs, or other form inputs
+    $(document).on('focusout', 'input, textarea, select', function (e) {
+        var leaving = this;
+        if ($(leaving).hasClass('cart-edit-price') || $(leaving).hasClass('cart-edit-qty')) return;
+        if (leaving.id === 'barcodeManualInput' || leaving.id === 'nameImeiSearchInput') return;
+        setTimeout(function () {
+            var active = document.activeElement;
+            if (!active) { focusScanner(); return; }
+            if ($(active).hasClass('cart-edit-price') || $(active).hasClass('cart-edit-qty')) return;
+            if (active.id === 'barcodeManualInput' || active.id === 'nameImeiSearchInput') return;
+            if (active.tagName && active.tagName.toLowerCase() === 'input' && active.id !== 'barcodeScannerInput') return;
+            focusScanner();
+        }, 100);
+    });
+
+    // Hidden element to hold barcode filter value for renderDeviceTable/renderAccTable
+    $('<input type="hidden" id="barcodeFilterText" />').appendTo('body');
+
+    // Name/IMEI search input: instant filter on typing
+    $('#nameImeiSearchInput').on('input', function () {
+        var q = $(this).val();
+        $('#deviceSearchText').val(q).trigger('input');
+        $('#accSearchText').val(q).trigger('input');
+    });
+
+    // Barcode input: instant filter on typing
+    $('#barcodeManualInput').on('input', function () {
+        $('#barcodeFilterText').val($(this).val());
+        renderDeviceTable();
+        renderAccTable();
+    });
+
+    // Barcode input: Enter key triggers barcode AJAX lookup (scanner add-to-cart)
+    $('#barcodeManualInput').on('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            var code = $(this).val().trim();
+            if (code.length > 0 && !scannerBusy) {
+                handleBarcodeScan(code);
+                $(this).val('');
+                $('#barcodeFilterText').val('');
+                renderDeviceTable();
+                renderAccTable();
+            }
+        }
+    });
+    $('#barcodeSearchBtn').on('click', function () {
+        var code = $('#barcodeManualInput').val().trim();
+        if (code.length > 0 && !scannerBusy) {
+            handleBarcodeScan(code);
+            $('#barcodeManualInput').val('');
+            $('#barcodeFilterText').val('');
+            renderDeviceTable();
+            renderAccTable();
+        }
+        $('#barcodeManualInput').focus();
+    });
+
+    // Scanner input: listen for Enter key (scanner sends barcode + Enter)
+    $scanInput.on('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            var code = $(this).val().trim();
+            $(this).val('');
+            if (code.length > 0 && !scannerBusy) {
+                handleBarcodeScan(code);
+            }
+        }
+    });
+
+    function showScanStatus(icon, text, color) {
+        $scanStatus.html('<i class="fa-solid ' + icon + '" style="font-size:.45rem;"></i>' + text)
+            .css('color', color);
+    }
+
+    function showScanResult(text, isError) {
+        $scanResult.removeClass('d-none').html(text)
+            .css('color', isError ? 'var(--danger)' : 'var(--success)');
+        setTimeout(function () { $scanResult.addClass('d-none'); }, 4000);
+    }
+
+    function handleBarcodeScan(barcodeNumber) {
+        scannerBusy = true;
+        showScanStatus('fa-spinner fa-spin', 'Aran\u0131yor...', 'var(--warning)');
+
+        $.ajax({
+            url: lookupUrl,
+            data: { barcodeNumber: barcodeNumber },
+            success: function (data) {
+                scannerBusy = false;
+                showScanStatus('fa-circle', 'Haz\u0131r', 'var(--success)');
+
+                if (!data || !data.found) {
+                    showScanResult('<i class="fa-solid fa-xmark me-1"></i>\u00dcr\u00fcn bulunamad\u0131: ' + esc(barcodeNumber), true);
+                    return;
+                }
+
+                if (data.productType === 'device') {
+                    if (data.isSold) {
+                        showScanResult('<i class="fa-solid fa-xmark me-1"></i>Cihaz zaten sat\u0131lm\u0131\u015f', true);
+                        return;
+                    }
+                    if (isDeviceInCart(data.id)) {
+                        showScanResult('<i class="fa-solid fa-info-circle me-1"></i>Cihaz zaten sepette', false);
+                        return;
+                    }
+                    addDeviceToCart({
+                        id: data.id,
+                        brandName: data.brandName || '',
+                        modelName: data.modelName || '',
+                        imei: data.imei,
+                        condition: data.condition,
+                        purchasePrice: data.purchasePrice,
+                        salePrice: data.salePrice,
+                        isSecondHand: data.isSecondHand
+                    });
+                    showScanResult('<i class="fa-solid fa-check me-1"></i>' + esc(data.brandName) + ' ' + esc(data.modelName) + ' eklendi', false);
+
+                } else if (data.productType === 'accessory') {
+                    addAccToCart({
+                        id: data.id,
+                        name: data.name,
+                        categoryId: data.categoryId,
+                        categoryName: data.categoryName,
+                        purchasePrice: data.purchasePrice,
+                        salePrice: data.salePrice,
+                        stockQuantity: data.stockQuantity
+                    });
+                    var accInCart = cartAccessories.find(function (x) { return x.id === data.id; });
+                    var qtyText = accInCart ? ' (x' + accInCart.quantity + ')' : '';
+                    showScanResult('<i class="fa-solid fa-check me-1"></i>' + esc(data.name) + ' eklendi' + qtyText, false);
+
+                } else if (data.productType === 'part') {
+                    // Parts are not directly sold via POS cart (used in repairs)
+                    showScanResult('<i class="fa-solid fa-info-circle me-1"></i>Yedek par\u00e7a: ' + esc(data.name) + ' (sat\u0131\u015f sepetine eklenemez)', true);
+                }
+
+                focusScanner();
+            },
+            error: function (xhr) {
+                scannerBusy = false;
+                showScanStatus('fa-circle', 'Haz\u0131r', 'var(--success)');
+                if (xhr.status === 404) {
+                    showScanResult('<i class="fa-solid fa-xmark me-1"></i>\u00dcr\u00fcn bulunamad\u0131: ' + esc(barcodeNumber), true);
+                } else {
+                    showScanResult('<i class="fa-solid fa-xmark me-1"></i>Arama hatas\u0131', true);
+                }
+                focusScanner();
+            }
+        });
+    }
+
+});
+</script>
+
+@* ── Bekleyen Satışlar JS (Yönetici ve Kasiyer) ──────────────────────── *@
+@if (isYonetici || isKasiyer)
+{
+<script>
+(function () {
+    var antiForgeryToken = document.querySelector('meta[name="RequestVerificationToken"]')?.content ?? '';
+    var draftsOpen = false;
+    var draftsLoaded = false;
+
+    function fmtPrice(n) {
+        return '₺' + Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // Toggle panel
+    document.getElementById('pendingDraftsToggle')?.addEventListener('click', function () {
+        draftsOpen = !draftsOpen;
+        var body  = document.getElementById('pendingDraftsBody');
+        var arrow = document.getElementById('pendingDraftsArrow');
+        body.style.display  = draftsOpen ? 'block' : 'none';
+        arrow.style.transform = draftsOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        if (draftsOpen && !draftsLoaded) { loadPendingDrafts(); draftsLoaded = true; }
+    });
+
+    function loadPendingDrafts() {
+        var listEl = document.getElementById('pendingDraftsList');
+        if (!listEl) return;
+        listEl.innerHTML = '<div style="text-align:center;color:#9ca3af;font-size:.85rem;padding:16px 0;"><i class="fa-solid fa-spinner fa-spin me-2"></i>Yükleniyor...</div>';
+
+        fetch('@Url.Action("Pending", "SaleDraft")')
+            .then(function (r) { return r.json(); })
+            .then(function (data) { renderDrafts(data, listEl); })
+            .catch(function () {
+                listEl.innerHTML = '<div style="text-align:center;color:#dc2626;font-size:.85rem;padding:16px 0;">Yüklenirken hata oluştu.</div>';
+            });
+    }
+
+    function renderDrafts(drafts, listEl) {
+        var badge = document.getElementById('pendingDraftsBadge');
+        if (badge) {
+            badge.textContent = drafts.length;
+            badge.style.display = drafts.length > 0 ? 'inline' : 'none';
+        }
+
+        if (drafts.length === 0) {
+            listEl.innerHTML = '<div style="text-align:center;color:#9ca3af;font-size:.85rem;padding:20px 0;"><i class="fa-solid fa-inbox me-2"></i>Bekleyen satış yok.</div>';
+            return;
+        }
+
+        var html = '';
+        drafts.forEach(function (d) {
+            html += '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fffbeb;border:1.5px solid #fde68a;border-radius:10px;" class="draft-row" data-id="' + d.id + '">'
+                + '<div style="width:36px;height:36px;border-radius:10px;background:#f59e0b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;"><i class="fa-solid fa-user"></i></div>'
+                + '<div style="flex:1;min-width:0;">'
+                + '<div style="font-size:.875rem;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(d.customerName) + '</div>'
+                + '<div style="font-size:.75rem;color:#92400e;">'
+                + escHtml(d.createdByUserName) + ' &middot; ' + d.itemCount + ' kalem &middot; ' + d.createdDate
+                + '</div>'
+                + '</div>'
+                + '<div style="font-size:.95rem;font-weight:800;color:#111827;white-space:nowrap;">' + fmtPrice(d.estimatedTotal) + '</div>'
+                + '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;">'
+                + '<button type="button" class="btn-load-draft" data-id="' + d.id + '" data-customer="' + escHtml(d.customerName) + '" style="font-size:.7rem;font-weight:700;padding:4px 10px;border-radius:7px;border:none;background:#16a34a;color:#fff;cursor:pointer;font-family:inherit;">Yükle</button>'
+                + '<button type="button" class="btn-cancel-draft" data-id="' + d.id + '" style="font-size:.7rem;font-weight:600;padding:4px 10px;border-radius:7px;border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;cursor:pointer;font-family:inherit;">İptal</button>'
+                + '</div>'
+                + '</div>';
+        });
+        listEl.innerHTML = html;
+
+        listEl.querySelectorAll('.btn-load-draft').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                loadDraftIntoCart(btn.getAttribute('data-id'), btn.getAttribute('data-customer'));
+            });
+        });
+
+        listEl.querySelectorAll('.btn-cancel-draft').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var draftId = btn.getAttribute('data-id');
+                Swal.fire({
+                    title: 'Taslağı iptal et?', text: 'Bu işlem geri alınamaz.',
+                    icon: 'warning', showCancelButton: true,
+                    confirmButtonText: 'İptal Et', cancelButtonText: 'Vazgeç', confirmButtonColor: '#dc2626'
+                }).then(function (r) { if (r.isConfirmed) cancelDraft(draftId); });
+            });
+        });
+    }
+
+    function loadDraftIntoCart(draftId, customerName) {
+        fetch('@Url.Action("LoadDraft", "SaleDraft")?id=' + draftId)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.success) { Swal.fire({ icon: 'error', title: 'Hata', text: data.message }); return; }
+
+                document.dispatchEvent(new CustomEvent('loadDraftItems', {
+                    detail: { draftId: parseInt(draftId), items: data.items, customerName: data.customerName }
+                }));
+                document.dispatchEvent(new CustomEvent('draftLoaded', { detail: { draftId: parseInt(draftId) } }));
+
+                draftsLoaded = false;
+                loadPendingDrafts();
+
+                Swal.fire({ icon: 'success', title: 'Yüklendi', text: data.customerName + ' adlı müşterinin sepeti aktarıldı.', timer: 1800, showConfirmButton: false });
+            })
+            .catch(function () { Swal.fire({ icon: 'error', title: 'Bağlantı hatası', text: 'Lütfen tekrar deneyin.' }); });
+    }
+
+    function cancelDraft(draftId) {
+        fetch('@Url.Action("Cancel", "SaleDraft")?id=' + draftId, {
+            method: 'POST', headers: { 'RequestVerificationToken': antiForgeryToken }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data.success) {
+                draftsLoaded = false; loadPendingDrafts();
+                Swal.fire({ icon: 'success', title: 'İptal edildi', timer: 1200, showConfirmButton: false });
+            } else {
+                Swal.fire({ icon: 'error', title: 'Hata', text: data.message });
+            }
+        });
+    }
+
+    var loadedDraftId = null;
+    document.addEventListener('draftLoaded', function (e) { loadedDraftId = e.detail.draftId; });
+    document.addEventListener('saleCompleted', function () {
+        if (loadedDraftId) {
+            fetch('@Url.Action("Complete", "SaleDraft")?id=' + loadedDraftId, {
+                method: 'POST', headers: { 'RequestVerificationToken': antiForgeryToken }
+            });
+            loadedDraftId = null;
+        }
+    });
+
+    function escHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Auto-load badge count on page load
+    fetch('@Url.Action("Pending", "SaleDraft")')
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            var badge = document.getElementById('pendingDraftsBadge');
+            if (badge && data.length > 0) { badge.textContent = data.length; badge.style.display = 'inline'; }
+        })
+        .catch(function () {});
+})();
+</script>
+}
+}

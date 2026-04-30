@@ -1,0 +1,72 @@
+@model IEnumerable<TenantReadDto>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Abonelikler";
+    ViewData["Breadcrumb"] = "Abonelikler";
+    ViewData["ActiveMenu"] = "Subscriptions";
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-credit-card me-2" style="color:#6366f1;"></i>Abonelik Yönetimi
+</h4>
+
+<div class="admin-chart-card">
+    <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>İşletme</th>
+                    <th>Plan</th>
+                    <th>Deneme Başlangıç</th>
+                    <th>Deneme Bitiş</th>
+                    <th>Abonelik Başlangıç</th>
+                    <th>Abonelik Bitiş</th>
+                    <th>Durum</th>
+                    <th>İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    var now = DateTime.UtcNow;
+                }
+                @foreach (var t in Model)
+                {
+                    string status;
+                    if (t.Plan != SubscriptionPlan.Trial)
+                    {
+                        status = t.IsSubscriptionActive ? $"Aktif Abonelik ({t.Plan})" : "Abonelik Sona Erdi";
+                    }
+                    else
+                    {
+                        status = t.IsTrialExpired ? "Deneme Sona Erdi" : "Deneme";
+                    }
+
+                    string badgeClass = status.StartsWith("Aktif Abonelik") ? "badge-active" : status switch
+                    {
+                        "Deneme" => "badge-trial",
+                        _ => "badge-expired"
+                    };
+
+                    <tr>
+                        <td><strong>@t.CompanyName</strong></td>
+                        <td>@(t.Plan != SubscriptionPlan.Trial ? t.Plan.ToString() : "Deneme")</td>
+                        <td>@t.TrialStartDate.ToString("dd.MM.yyyy")</td>
+                        <td>@t.TrialEndDate.ToString("dd.MM.yyyy")</td>
+                        <td>@(t.SubscriptionStartDate?.ToString("dd.MM.yyyy") ?? "-")</td>
+                        <td>@(t.SubscriptionEndDate?.ToString("dd.MM.yyyy") ?? "-")</td>
+                        <td><span class="badge @badgeClass">@status</span></td>
+                        <td>
+                            <a href="/Admin/Tenants/Details/@t.Id" class="btn btn-sm btn-admin-outline">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center" style="color:#64748b;">Henüz abonelik bulunmuyor</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

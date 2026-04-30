@@ -1,0 +1,344 @@
+?@using TT.Application.Services
+@using TT.Domain.Utilities
+@using TT.Domain.Enums
+@{
+    var dailyTarget = (DailyTargetDto?)ViewBag.DailyTarget;
+    var isYonetici = (bool?)ViewBag.IsYonetici ?? false;
+    var isKasiyer = (bool?)ViewBag.IsKasiyer ?? false;
+    var currentUserId = (int?)ViewBag.CurrentUserId ?? 0;
+    var today = (DateTime?)ViewBag.Today ?? TTDateTime.Today;
+    var todayStr = today.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR"));
+
+    var storeSummary = dailyTarget?.StoreSummary;
+    var staffRows = dailyTarget?.StaffRows ?? new List<StaffDailyTargetRowDto>();
+    string primaryMetric = dailyTarget?.PrimaryMetric ?? "Gelir";
+    bool isNetKar = primaryMetric == "NetKar";
+    string metricLabel = isNetKar ? "Net K\u00e2r" : "Gelir";
+
+    bool anyTargetExists = (storeSummary != null && storeSummary.HasTarget)
+        || staffRows.Any(r => r.HasTarget);
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-bullseye me-2" style="color:#6366f1;"></i>G&#252;nl&#252;k Hedef Takibi &mdash; @todayStr</h1>
+    <div class="d-flex align-items-center gap-2">
+        @if (isYonetici)
+        {
+            <span class="badge @(isNetKar ? "bg-info" : "bg-success")" style="font-size:.75rem;">
+                <i class="fa-solid fa-crosshairs me-1"></i>Takip Kriteri: @metricLabel
+            </span>
+        }
+        <button class="btn btn-outline-secondary btn-sm" onclick="history.back()">
+            <i class="fa-solid fa-arrow-left me-1"></i>&#8592; Geri D&#246;n
+        </button>
+    </div>
+</div>
+
+@if (!anyTargetExists)
+{
+    <div class="alert alert-warning d-flex align-items-center gap-2 mt-3" style="border-radius:12px;">
+        <i class="fa-solid fa-circle-info" style="font-size:1.25rem;"></i>
+        <span>Bu ay i&#231;in hedef tan&#305;mlanmad&#305;.</span>
+    </div>
+}
+else
+{
+    @if (isYonetici)
+    {
+        <!-- ?? Per-Staff Table ?? -->
+        <div class="table-card mb-4">
+            <div class="card-header bg-transparent border-bottom py-3">
+                <h5 class="mb-0"><i class="fa-solid fa-users me-2 text-primary"></i>Personel Bazl&#305; G&#252;nl&#252;k Hedef</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Personel Ad&#305;</th>
+                            <th>Numara</th>
+                            <th class="text-end">@metricLabel Hedef</th>
+                            <th class="text-end">@metricLabel Yap&#305;lan</th>
+                            <th class="text-end">Fark</th>
+                            <th class="text-end">Cihaz Hedef</th>
+                            <th class="text-end">Cihaz Yap&#305;lan</th>
+                            <th class="text-end">Fark</th>
+                            <th class="text-end">Aksesuar Hedef</th>
+                            <th class="text-end">Aksesuar Yap&#305;lan</th>
+                            <th class="text-end">Fark</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in staffRows)
+                        {
+                            var m = row.Metrics;
+                            var mTarget = isNetKar ? m.NetProfitTodayTarget : m.RevenueTodayTarget;
+                            var mActual = isNetKar ? m.NetProfitTodayActual : m.RevenueTodayActual;
+                            var mDiff = isNetKar ? m.NetProfitDiff : m.RevenueDiff;
+                            <tr>
+                                <td class="fw-semibold">@row.FullName</td>
+                                <td>@(row.StaffNumber ?? "—")</td>
+                                @if (row.HasTarget)
+                                {
+                                    <td class="text-end">&#8378;@mTarget.ToString("N2")</td>
+                                    <td class="text-end">&#8378;@mActual.ToString("N2")</td>
+                                    <td class="text-end fw-bold" style="color:@(mDiff >= 0 ? "#10b981" : "#ef4444")">
+                                        @(mDiff >= 0 ? "+" : "")&#8378;@mDiff.ToString("N2")
+                                    </td>
+                                    <td class="text-end">@m.DeviceTodayTarget</td>
+                                    <td class="text-end">@m.DeviceTodayActual</td>
+                                    <td class="text-end fw-bold" style="color:@(m.DeviceDiff >= 0 ? "#10b981" : "#ef4444")">
+                                        @(m.DeviceDiff >= 0 ? "+" : "")@m.DeviceDiff
+                                    </td>
+                                    <td class="text-end">@m.AccessoryTodayTarget</td>
+                                    <td class="text-end">@m.AccessoryTodayActual</td>
+                                    <td class="text-end fw-bold" style="color:@(m.AccessoryDiff >= 0 ? "#10b981" : "#ef4444")">
+                                    @(m.AccessoryDiff >= 0 ? "+" : "")@m.AccessoryDiff
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td class="text-end text-muted">—</td>
+                                    <td class="text-end">&#8378;@mActual.ToString("N2")</td>
+                                    <td class="text-end text-muted">—</td>
+                                    <td class="text-end text-muted">—</td>
+                                    <td class="text-end">@m.DeviceTodayActual</td>
+                                    <td class="text-end text-muted">—</td>
+                                    <td class="text-end text-muted">—</td>
+                                    <td class="text-end">@m.AccessoryTodayActual</td>
+                                    <td class="text-end text-muted">—</td>
+                                }
+                            </tr>
+                        }
+                        @if (!staffRows.Any())
+                        {
+                            <tr>
+                                <td colspan="11" class="text-center text-muted py-3">Bug&#252;n i&#231;in personel verisi bulunamad&#305;.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ?? Store Summary Table ?? -->
+        @if (storeSummary != null && storeSummary.HasTarget)
+        {
+            <div class="table-card mb-4">
+                <div class="card-header bg-transparent border-bottom py-3">
+                    <h5 class="mb-0"><i class="fa-solid fa-store me-2 text-success"></i>Ma&#287;aza Toplam&#305;</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th></th>
+                                <th class="text-end">Bug&#252;nk&#252; Hedef</th>
+                                <th class="text-end">Bug&#252;n Yap&#305;lan</th>
+                                <th class="text-end">Fark</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="fw-semibold">@metricLabel (&#8378;)</td>
+                                <td class="text-end">&#8378;@((isNetKar ? storeSummary.NetProfitTodayTarget : storeSummary.RevenueTodayTarget).ToString("N2"))</td>
+                                <td class="text-end">&#8378;@((isNetKar ? storeSummary.NetProfitTodayActual : storeSummary.RevenueTodayActual).ToString("N2"))</td>
+                                <td class="text-end fw-bold" style="color:@((isNetKar ? storeSummary.NetProfitDiff : storeSummary.RevenueDiff) >= 0 ? "#10b981" : "#ef4444")">
+                                    @((isNetKar ? storeSummary.NetProfitDiff : storeSummary.RevenueDiff) >= 0 ? "+" : "")&#8378;@((isNetKar ? storeSummary.NetProfitDiff : storeSummary.RevenueDiff).ToString("N2"))
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="fw-semibold">Cihaz Adedi</td>
+                                <td class="text-end">@storeSummary.DeviceTodayTarget</td>
+                                <td class="text-end">@storeSummary.DeviceTodayActual</td>
+                                <td class="text-end fw-bold" style="color:@(storeSummary.DeviceDiff >= 0 ? "#10b981" : "#ef4444")">
+                                    @(storeSummary.DeviceDiff >= 0 ? "+" : "")@storeSummary.DeviceDiff
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="fw-semibold">Aksesuar Adedi</td>
+                                <td class="text-end">@storeSummary.AccessoryTodayTarget</td>
+                                <td class="text-end">@storeSummary.AccessoryTodayActual</td>
+                                <td class="text-end fw-bold" style="color:@(storeSummary.AccessoryDiff >= 0 ? "#10b981" : "#ef4444")">
+                                    @(storeSummary.AccessoryDiff >= 0 ? "+" : "")@storeSummary.AccessoryDiff
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+    else if (isKasiyer)
+    {
+        // Kasiyer: tüm personeli göster (Yönetici hariç) — kâr/net kâr bilgisi GÝZLÝ
+        // NetKar modunda: Net Kâr sütunlarý yalnýzca yüzde (%xx) gösterir, parasal deðer gizlenir
+        var kasiyerRows = staffRows.Where(r => !r.TenantRole.HasFlag(TenantRole.Yonetici)).ToList();
+        <div class="table-card mb-4">
+            <div class="card-header bg-transparent border-bottom py-3">
+                <h5 class="mb-0"><i class="fa-solid fa-users me-2 text-primary"></i>Personel Bazl&#305; G&#252;nl&#252;k Hedef</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Personel Ad&#305;</th>
+                            <th>Numara</th>
+                            @if (isNetKar)
+                            {
+                                <th class="text-end">Net K&#226;r Ger&#231;ekle&#351;me</th>
+                            }
+                            else
+                            {
+                                <th class="text-end">Gelir Hedef</th>
+                                <th class="text-end">Gelir Yap&#305;lan</th>
+                                <th class="text-end">Fark</th>
+                            }
+                            <th class="text-end">Cihaz Hedef</th>
+                            <th class="text-end">Cihaz Yap&#305;lan</th>
+                            <th class="text-end">Fark</th>
+                            <th class="text-end">Aksesuar Hedef</th>
+                            <th class="text-end">Aksesuar Yap&#305;lan</th>
+                            <th class="text-end">Fark</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in kasiyerRows)
+                        {
+                            var m = row.Metrics;
+                            decimal kNetPct = (m.NetProfitTodayTarget > 0)
+                                ? Math.Round(m.NetProfitTodayActual / m.NetProfitTodayTarget * 100, 1)
+                                : 0;
+                            <tr>
+                                <td class="fw-semibold">@row.FullName</td>
+                                <td>@(row.StaffNumber ?? "—")</td>
+                                @if (isNetKar)
+                                {
+                                    if (row.HasTarget)
+                                    {
+                                        <td class="text-end fw-semibold" style="color:@(kNetPct >= 100 ? "#10b981" : kNetPct >= 50 ? "#f59e0b" : "#ef4444")">%@kNetPct</td>
+                                    }
+                                    else
+                                    {
+                                        <td class="text-end text-muted">&#8212;</td>
+                                    }
+                                }
+                                else
+                                {
+                                    @if (row.HasTarget)
+                                    {
+                                        <td class="text-end">&#8378;@m.RevenueTodayTarget.ToString("N2")</td>
+                                        <td class="text-end">&#8378;@m.RevenueTodayActual.ToString("N2")</td>
+                                        <td class="text-end fw-bold" style="color:@(m.RevenueDiff >= 0 ? "#10b981" : "#ef4444")">
+                                            @(m.RevenueDiff >= 0 ? "+" : "")&#8378;@m.RevenueDiff.ToString("N2")
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td class="text-end text-muted">&#8212;</td>
+                                        <td class="text-end">&#8378;@m.RevenueTodayActual.ToString("N2")</td>
+                                        <td class="text-end text-muted">&#8212;</td>
+                                    }
+                                }
+                                <td class="text-end">@(row.HasTarget ? m.DeviceTodayTarget.ToString() : "&#8212;")</td>
+                                <td class="text-end">@m.DeviceTodayActual</td>
+                                <td class="text-end fw-bold" style="color:@(m.DeviceDiff >= 0 ? "#10b981" : "#ef4444")">
+                                    @if (row.HasTarget) { @((m.DeviceDiff >= 0 ? "+" : "") + m.DeviceDiff.ToString()) } else { <text>&#8212;</text> }
+                                </td>
+                                <td class="text-end">@(row.HasTarget ? m.AccessoryTodayTarget.ToString() : "&#8212;")</td>
+                                <td class="text-end">@m.AccessoryTodayActual</td>
+                                <td class="text-end fw-bold" style="color:@(m.AccessoryDiff >= 0 ? "#10b981" : "#ef4444")">
+                                    @if (row.HasTarget) { @((m.AccessoryDiff >= 0 ? "+" : "") + m.AccessoryDiff.ToString()) } else { <text>&#8212;</text> }
+                                </td>
+                            </tr>
+                        }
+                        @if (!kasiyerRows.Any())
+                        {
+                            <tr>
+                                <td colspan="@(isNetKar ? 9 : 11)" class="text-center text-muted py-3">Bug&#252;n i&#231;in personel verisi bulunamad&#305;.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        var myRow = staffRows.FirstOrDefault(r => r.StaffId == currentUserId);
+        // Personel: sadece kendi satýrýný görür — kâr/net kâr GÝZLÝ
+        // NetKar modunda: Net Kâr sütunu yalnýzca yüzde (%xx) gösterir
+        if (myRow != null && myRow.HasTarget)
+        {
+            var m = myRow.Metrics;
+            decimal myNetPct = (m.NetProfitTodayTarget > 0)
+                ? Math.Round(m.NetProfitTodayActual / m.NetProfitTodayTarget * 100, 1)
+                : 0;
+            <div class="table-card mb-4">
+                <div class="card-header bg-transparent border-bottom py-3">
+                    <h5 class="mb-0"><i class="fa-solid fa-user me-2 text-primary"></i>@myRow.FullName &mdash; G&#252;nl&#252;k Hedef</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Personel Ad&#305;</th>
+                                <th>Numara</th>
+                                @if (isNetKar)
+                                {
+                                    <th class="text-end">Net K&#226;r Ger&#231;ekle&#351;me</th>
+                                }
+                                else
+                                {
+                                    <th class="text-end">Gelir Hedef</th>
+                                    <th class="text-end">Gelir Yap&#305;lan</th>
+                                    <th class="text-end">Fark</th>
+                                }
+                                <th class="text-end">Cihaz Hedef</th>
+                                <th class="text-end">Cihaz Yap&#305;lan</th>
+                                <th class="text-end">Fark</th>
+                                <th class="text-end">Aksesuar Hedef</th>
+                                <th class="text-end">Aksesuar Yap&#305;lan</th>
+                                <th class="text-end">Fark</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="fw-semibold">@myRow.FullName</td>
+                                <td>@(myRow.StaffNumber ?? "—")</td>
+                                @if (isNetKar)
+                                {
+                                    <td class="text-end fw-semibold" style="color:@(myNetPct >= 100 ? "#10b981" : myNetPct >= 50 ? "#f59e0b" : "#ef4444")">%@myNetPct</td>
+                                }
+                                else
+                                {
+                                    <td class="text-end">&#8378;@m.RevenueTodayTarget.ToString("N2")</td>
+                                    <td class="text-end">&#8378;@m.RevenueTodayActual.ToString("N2")</td>
+                                    <td class="text-end fw-bold" style="color:@(m.RevenueDiff >= 0 ? "#10b981" : "#ef4444")">
+                                        @(m.RevenueDiff >= 0 ? "+" : "")&#8378;@m.RevenueDiff.ToString("N2")
+                                    </td>
+                                }
+                                <td class="text-end">@m.DeviceTodayTarget</td>
+                                <td class="text-end">@m.DeviceTodayActual</td>
+                                <td class="text-end fw-bold" style="color:@(m.DeviceDiff >= 0 ? "#10b981" : "#ef4444")">
+                                    @(m.DeviceDiff >= 0 ? "+" : "")@m.DeviceDiff
+                                </td>
+                                <td class="text-end">@m.AccessoryTodayTarget</td>
+                                <td class="text-end">@m.AccessoryTodayActual</td>
+                                <td class="text-end fw-bold" style="color:@(m.AccessoryDiff >= 0 ? "#10b981" : "#ef4444")">
+                                    @(m.AccessoryDiff >= 0 ? "+" : "")@m.AccessoryDiff
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning d-flex align-items-center gap-2 mt-3" style="border-radius:12px;">
+                <i class="fa-solid fa-circle-info" style="font-size:1.25rem;"></i>
+                <span>Bu ay i&#231;in hedef tan&#305;mlanmad&#305;.</span>
+            </div>
+        }
+    }
+}

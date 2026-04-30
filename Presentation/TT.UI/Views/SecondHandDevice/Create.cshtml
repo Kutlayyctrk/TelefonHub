@@ -1,0 +1,246 @@
+﻿@model DeviceCreateDto
+@using TT.Application.Authorization
+@using TT.Domain.Constants
+@using TT.Domain.Enums
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+}
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-plus me-2" style="color:var(--info);"></i>Yeni 2. El Cihaz</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+<form asp-action="Create" method="post" enctype="multipart/form-data">
+    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+    <div class="row g-3">
+        <!-- ?? Left Column ?? -->
+        <div class="col-lg-6">
+
+            <!-- 1. Satıcı Bilgisi Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <h6 class="detail-card__title">Satıcı Bilgisi</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label class="form-label">Alış Tarihi</label>
+                        <input type="text" class="form-control" value="@DateTime.Now.ToString("dd.MM.yyyy")" readonly style="background:var(--surface-hover);" />
+                    </div>
+                    <div class="p-2 rounded" style="background:rgba(139,92,246,.05);font-size:.75rem;color:var(--text-secondary);">
+                        <i class="fa-solid fa-circle-info me-1" style="color:#8b5cf6;"></i>
+                        Satıcı kimlik fotoğrafları zorunludur. Aşağıdaki bölümden yükleyiniz.
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Cihaz Bilgileri Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="BrandId" class="form-label">Marka</label>
+                            <select asp-for="BrandId" asp-items="@ViewBag.Brands" class="form-select">
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ModelId" class="form-label">Model</label>
+                            <select asp-for="ModelId" class="form-select">
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="IMEI" class="form-label">IMEI <span class="text-danger" id="imeiRequiredStar">*</span></label>
+                            <input asp-for="IMEI" id="imeiInput" class="form-control" placeholder="Ör: 353456789012345" />
+                            <span asp-validation-for="IMEI" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Condition" class="form-label">Cihaz Durumu</label>
+                            <select asp-for="Condition" class="form-select">
+                                <option value="">Seçiniz</option>
+                                <option value="A+">A+ (Mükemmel)</option>
+                                <option value="A">A (Çok İyi)</option>
+                                <option value="B">B (İyi)</option>
+                                <option value="C">C (Orta)</option>
+                            </select>
+                            <span asp-validation-for="Condition" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Origin" class="form-label">Menşei</label>
+                            <select asp-for="Origin" id="originSelect" class="form-select">
+                                <option value="TR">TR</option>
+                                <option value="Yurtdışı">Yurtdışı</option>
+                            </select>
+                        </div>
+                    </div>
+                    <hr class="my-2" style="border-color:var(--border-light);" />
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-3 col-6">
+                            <label asp-for="Storage" class="form-label" style="font-size:.8rem;">Hafıza</label>
+                            <select asp-for="Storage" class="form-select form-select-sm">
+                                <option value="">Seçiniz</option>
+                                <option value="16GB">16GB</option>
+                                <option value="32GB">32GB</option>
+                                <option value="64GB">64GB</option>
+                                <option value="128GB">128GB</option>
+                                <option value="256GB">256GB</option>
+                                <option value="512GB">512GB</option>
+                                <option value="1TB">1TB</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label asp-for="Color" class="form-label" style="font-size:.8rem;">Renk</label>
+                            <input asp-for="Color" class="form-control form-control-sm" placeholder="Örn: Siyah" />
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label asp-for="BatteryPercentage" class="form-label" style="font-size:.8rem;">Pil (%)</label>
+                            <input asp-for="BatteryPercentage" type="number" min="1" max="100" class="form-control form-control-sm" placeholder="85" />
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label asp-for="HasInvoice" class="form-label" style="font-size:.8rem;">Fatura</label>
+                            <select asp-for="HasInvoice" class="form-select form-select-sm">
+                                <option value="false">Yok</option>
+                                <option value="true">Var</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-3 col-6">
+                            <label asp-for="HasBox" class="form-label" style="font-size:.8rem;">Kutu</label>
+                            <select asp-for="HasBox" class="form-select form-select-sm">
+                                <option value="false">Yok</option>
+                                <option value="true">Var</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label asp-for="HasWarranty" class="form-label" style="font-size:.8rem;">Garanti</label>
+                            <select asp-for="HasWarranty" class="form-select form-select-sm" id="createHasWarranty" onchange="toggleCreateWarrantyDate()">
+                                <option value="false">Yok</option>
+                                <option value="true">Var</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 col-12 d-none" id="createWarrantyDateWrapper">
+                            <label asp-for="WarrantyEndDate" class="form-label" style="font-size:.8rem;">Garanti Bitiş Tarihi</label>
+                            <input asp-for="WarrantyEndDate" type="date" class="form-control form-control-sm" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ?? Right Column ?? -->
+        <div class="col-lg-6">
+
+            <!-- 3. Fiyatlandırma Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fiyatlandırma</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="PurchasePrice" class="form-label">Alış Fiyatı (&#8378;)</label>
+                            <input asp-for="PurchasePrice" class="form-control" type="number" step="0.01" placeholder="0.00" id="shPurchasePrice" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="SalePrice" class="form-label">Satış Fiyatı (&#8378;)</label>
+                            <input asp-for="SalePrice" class="form-control" type="number" step="0.01" placeholder="0.00" id="shSalePrice" />
+                        </div>
+                    </div>
+                                        @if (canViewProfit)
+                    {
+<div class="mt-3 p-2 rounded d-flex justify-content-between align-items-center" id="shProfitBar" style="background:rgba(16,185,129,.05);font-size:.8125rem;">
+                        <span class="text-muted"><i class="fa-solid fa-chart-line me-1"></i>Kâr Marjı</span>
+                        <span class="fw-bold" id="shProfitValue" style="color:var(--success);">0.00 ?</span>
+                    </div>
+                    }
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ??? Action Buttons ??? -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Kaydet</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+<script src="~/js/brand-model-cascade.js" asp-append-version="true"></script>
+<script>
+    initBrandModelCascade('BrandId', 'ModelId', null);
+
+    // IMEI required/optional based on Menşei (Origin)
+    (function () {
+        var originSel = document.getElementById('originSelect');
+        var imeiStar = document.getElementById('imeiRequiredStar');
+        var imeiInput = document.getElementById('imeiInput');
+        function updateImeiRequired() {
+            var isForeign = originSel.value === 'Yurtdışı';
+            imeiStar.style.display = isForeign ? 'none' : '';
+            imeiInput.placeholder = isForeign ? 'Opsiyonel (Yurtdışı)' : 'Ör: 353456789012345';
+        }
+        if (originSel) {
+            originSel.addEventListener('change', updateImeiRequired);
+            updateImeiRequired();
+        }
+    })();
+
+        // Profit calculation
+        (function () {
+            var purchase = document.getElementById('shPurchasePrice');
+            var sale = document.getElementById('shSalePrice');
+            var profitEl = document.getElementById('shProfitValue');
+            var profitBar = document.getElementById('shProfitBar');
+
+            function calc() {
+                if (!profitEl || !profitBar) return;
+                var p = parseFloat(purchase.value) || 0;
+                var s = parseFloat(sale.value) || 0;
+                var profit = s - p;
+                profitEl.textContent = profit.toFixed(2) + ' ?';
+                profitEl.style.color = profit >= 0 ? 'var(--success)' : 'var(--danger)';
+                profitBar.style.background = profit >= 0 ? 'rgba(16,185,129,.05)' : 'rgba(239,68,68,.05)';
+            }
+
+            if (purchase) purchase.addEventListener('input', calc);
+            if (sale) sale.addEventListener('input', calc);
+        })();
+
+        // Garanti toggle
+        function toggleCreateWarrantyDate() {
+            var sel = document.getElementById('createHasWarranty');
+            var wrapper = document.getElementById('createWarrantyDateWrapper');
+            if (sel && wrapper) {
+                wrapper.classList.toggle('d-none', sel.value !== 'true');
+            }
+        }
+    </script>
+}

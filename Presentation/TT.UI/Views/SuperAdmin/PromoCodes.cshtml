@@ -1,0 +1,114 @@
+@model IEnumerable<PromoCodeReadDto>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Promosyon Kodları";
+    ViewData["Breadcrumb"] = "Promosyon Kodları";
+    ViewData["ActiveMenu"] = "PromoCodes";
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-ticket me-2" style="color:#6366f1;"></i>Promosyon Kodları
+</h4>
+
+<!-- Create Promo Code Card -->
+<div class="admin-chart-card mb-4">
+    <h6><i class="fa-solid fa-plus me-2"></i>Yeni Promosyon Kodu Oluştur</h6>
+    <form action="/Admin/PromoCodes/Create" method="post">
+        @Html.AntiForgeryToken()
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Kod</label>
+                <input type="text" name="Code" class="form-control" placeholder="Örn: HOSGELDIN10" required
+                       style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;text-transform:uppercase;" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">İndirim (%)</label>
+                <input type="number" name="DiscountPercent" class="form-control" value="10" min="1" max="100" step="0.01" required
+                       style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Maks. Kullanım</label>
+                <input type="number" name="MaxUsageCount" class="form-control" placeholder="Sınırsız" min="1"
+                       style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Son Kullanma Tarihi</label>
+                <input type="date" name="ExpiresAt" class="form-control"
+                       style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;" />
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-admin-primary w-100">
+                    <i class="fa-solid fa-plus me-1"></i> Oluştur
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Promo Codes List -->
+<div class="admin-chart-card">
+    <h6><i class="fa-solid fa-list me-2"></i>Mevcut Promosyon Kodları</h6>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>Kod</th>
+                    <th>İndirim</th>
+                    <th>Durum</th>
+                    <th>Kullanım</th>
+                    <th>Son Kullanma</th>
+                    <th>Oluşturulma</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var code in Model)
+                {
+                    var isExpired = code.ExpiresAt.HasValue && code.ExpiresAt.Value <= DateTime.UtcNow;
+                    var isMaxedOut = code.MaxUsageCount.HasValue && code.CurrentUsageCount >= code.MaxUsageCount.Value;
+                    <tr>
+                        <td><code style="color:#a78bfa;font-size:.9rem;">@code.Code</code></td>
+                        <td>%@code.DiscountPercent</td>
+                        <td>
+                            @if (!code.IsActive || isExpired || isMaxedOut)
+                            {
+                                <span class="badge badge-expired"><i class="fa-solid fa-circle-xmark me-1"></i>Pasif</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-active"><i class="fa-solid fa-circle-check me-1"></i>Aktif</span>
+                            }
+                        </td>
+                        <td>
+                            @code.CurrentUsageCount / @(code.MaxUsageCount?.ToString() ?? "?")
+                        </td>
+                        <td>
+                            @if (code.ExpiresAt.HasValue)
+                            {
+                                <span class="@(isExpired ? "text-danger" : "")">@code.ExpiresAt.Value.ToString("dd.MM.yyyy")</span>
+                            }
+                            else
+                            {
+                                <span style="color:#64748b;">-</span>
+                            }
+                        </td>
+                        <td>@code.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            <form action="/Admin/PromoCodes/Delete" method="post" style="display:inline;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="promoCodeId" value="@code.Id" />
+                                <button type="submit" class="btn btn-sm btn-admin-danger" onclick="return confirm('Bu promosyon kodunu silmek istediğinize emin misiniz?');">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="7" class="text-center" style="color:#64748b;">Henüz promosyon kodu oluşturulmadı</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

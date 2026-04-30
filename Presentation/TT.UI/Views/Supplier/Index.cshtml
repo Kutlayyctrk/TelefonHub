@@ -1,0 +1,170 @@
+@model IEnumerable<SupplierReadDto>
+
+@{
+    var suppliers = Model.ToList();
+    var totalCount = suppliers.Count;
+    var accessoryCount = suppliers.Count(s => s.SupplierType == SupplierType.Aksesuar || s.SupplierType == SupplierType.Both);
+    var partCount = suppliers.Count(s => s.SupplierType == SupplierType.YedekParca || s.SupplierType == SupplierType.Both);
+}
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-truck-field me-2" style="color:var(--primary);"></i>Tedarikçiler</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Yeni Tedarikçi</a>
+</div>
+
+<!-- ??? Summary Cards ??? -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-building"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Tedarikçi</div>
+                <div class="stat-value">@totalCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fa-solid fa-headphones"></i>
+            </div>
+            <div>
+                <div class="stat-label">Aksesuar Tedarikçisi</div>
+                <div class="stat-value">@accessoryCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-microchip"></i>
+            </div>
+            <div>
+                <div class="stat-label">Yedek Parça Tedarikçisi</div>
+                <div class="stat-value">@partCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Filters ??? -->
+<div class="part-filters mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5 col-lg-5">
+            <div class="category-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="supplierSearch" class="form-control" placeholder="Firma adı, kişi, telefon ara...">
+            </div>
+        </div>
+        <div class="col-md-4 col-lg-4">
+            <select id="supplierTypeFilter" class="form-select">
+                <option value="">Tüm Tipler</option>
+                <option value="@((int)SupplierType.Aksesuar)">Aksesuar</option>
+                <option value="@((int)SupplierType.YedekParca)">Yedek Parça</option>
+                <option value="@((int)SupplierType.Both)">Her İkisi</option>
+            </select>
+        </div>
+        <div class="col-md-3 col-lg-3 text-end">
+            <span class="text-muted" style="font-size:.75rem;" id="supplierResultCount">@totalCount sonuç</span>
+        </div>
+    </div>
+</div>
+
+<!-- ??? Table ??? -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table part-table" id="supplierTable">
+            <thead>
+                <tr>
+                    <th>Firma Adı</th>
+                    <th>İletişim Kişisi</th>
+                    <th>Telefon</th>
+                    <th>E-posta</th>
+                    <th class="text-center">Tip</th>
+                    <th style="width:100px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in suppliers)
+                {
+                    <tr class="supplier-row"
+                        data-search="@(s.CompanyName + " " + s.ContactPerson + " " + s.Phone + " " + s.Email)"
+                        data-type="@((int)s.SupplierType)">
+
+                        <td class="fw-semibold">@s.CompanyName</td>
+                        <td>@(s.ContactPerson ?? "-")</td>
+                        <td>@(s.Phone ?? "-")</td>
+                        <td style="font-size:.775rem;">@(s.Email ?? "-")</td>
+                        <td class="text-center">
+                            @{
+                                var typeClass = s.SupplierType switch
+                                {
+                                    SupplierType.Aksesuar => "repair-badge--inspecting",
+                                    SupplierType.YedekParca => "repair-badge--repaired",
+                                    SupplierType.Both => "repair-badge--delivered",
+                                    _ => "repair-badge--pending"
+                                };
+                            }
+                            <span class="repair-badge @typeClass">@s.SupplierType.ToDisplayString()</span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1 justify-content-end">
+                                <a asp-action="Details" asp-route-id="@s.Id" class="btn btn-sm btn-outline-info" title="Tedarikçi Detay"><i class="fa-solid fa-address-book"></i></a>
+                                <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-sm btn-outline-primary" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                                <form asp-action="Delete" asp-route-id="@s.Id" method="post" class="d-inline" onsubmit="return confirm('Bu tedarikçiyi pasife almak istediğinize emin misiniz?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Pasife Al"><i class="fa-solid fa-eye-slash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!suppliers.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Henüz tedarikçi eklenmemiş.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="detail-card d-none mt-3" id="noResults">
+    <div class="detail-card__body text-center py-4">
+        <i class="fa-solid fa-magnifying-glass d-block mb-2" style="font-size:1.5rem;opacity:.25;"></i>
+        <span class="text-muted">Aramanızla eşleşen tedarikçi bulunamadı.</span>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('supplierSearch');
+    var typeFilter = document.getElementById('supplierTypeFilter');
+    var rows = document.querySelectorAll('.supplier-row');
+    var noResults = document.getElementById('noResults');
+    var countEl = document.getElementById('supplierResultCount');
+
+    function applyFilters() {
+        var q = search.value.toLowerCase().trim();
+        var typ = typeFilter.value;
+        var visible = 0;
+
+        rows.forEach(function (row) {
+            var matchSearch = TT.matches(row.dataset.search, q);
+            var matchType = !typ || row.dataset.type === typ;
+            var show = matchSearch && matchType;
+            row.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+
+        if (noResults) noResults.classList.toggle('d-none', visible > 0 || rows.length === 0);
+        if (countEl) countEl.textContent = visible + ' sonuç';
+    }
+
+    if (search) search.addEventListener('input', applyFilters);
+    if (typeFilter) typeFilter.addEventListener('change', applyFilters);
+})();
+</script>
+}

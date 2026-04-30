@@ -1,0 +1,207 @@
+﻿@model TT.Application.Services.OwnerTargetDistributionDto
+@using TT.Domain.Utilities
+@{
+    Layout = "_OwnerLayout";
+    ViewData["Title"] = "Hedef Dağıtımı";
+    ViewData["Breadcrumb"] = "Hedef Dağıtımı";
+    ViewData["ActiveMenu"] = "TargetDistribution";
+
+    var now = TTDateTime.Now;
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-bullseye me-2" style="color:var(--primary);"></i>Hedef Da&#287;&#305;t&#305;m&#305;</h1>
+</div>
+
+<!-- Month Filter -->
+<div class="card border-0 mb-4" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-2 col-6">
+                <label class="form-label" style="font-size:.8rem;font-weight:600;color:var(--text-muted);">Y&#305;l</label>
+                <select name="year" class="form-select">
+                    @for (int y = now.Year + 1; y >= now.Year - 1; y--)
+                    {
+                        <option value="@y" selected="@(y == Model.Year)">@y</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 col-6">
+                <label class="form-label" style="font-size:.8rem;font-weight:600;color:var(--text-muted);">Ay</label>
+                <select name="month" class="form-select">
+                    @{
+                        var culture = new System.Globalization.CultureInfo("tr-TR");
+                        for (int m = 1; m <= 12; m++)
+                        {
+                            string monthName = culture.DateTimeFormat.GetMonthName(m);
+                            monthName = char.ToUpper(monthName[0], culture) + monthName.Substring(1);
+                            <option value="@m" selected="@(m == Model.Month)">@monthName</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 col-6">
+                <button type="submit" class="btn w-100" style="background:var(--primary);color:#fff;border:none;border-radius:10px;font-weight:600;font-size:.85rem;">
+                    <i class="fa-solid fa-filter me-1"></i>Filtrele
+                </button>
+            </div>
+            <div class="col-md-5 col-12 d-flex align-items-end justify-content-end">
+                <span class="text-muted" style="font-size:.85rem;font-weight:600;">
+                    <i class="fa-regular fa-calendar me-1"></i>@Model.MonthName
+                </span>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.IsLocked)
+{
+    <div class="alert d-flex align-items-center gap-2 mb-4" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:12px;color:#92400e;font-weight:600;font-size:.9rem;">
+        <i class="fa-solid fa-lock" style="font-size:1.1rem;color:#f59e0b;"></i>
+        Hedef giri&#351;i her ay&#305;n 1-5. g&#252;nleri aras&#305;nda yap&#305;labilir. &#350;u an @Model.TodayDay. g&#252;n — hedefler kilitlidir.
+        Hen&#252;z hedef girilmemi&#351; &#351;ubeler i&#231;in ge&#231;en ay&#305;n hedefleri otomatik olarak kopyalanm&#305;&#351;t&#305;r.
+    </div>
+}
+
+<!-- Branch Target Rows -->
+<div class="card border-0" style="border-radius:16px;background:var(--card-bg);box-shadow:0 1px 3px rgba(0,0,0,.08);">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid var(--border);padding:1rem 1.25rem;">
+        <h6 class="mb-0" style="font-weight:700;color:var(--text-primary);">
+            <i class="fa-solid fa-store me-2" style="color:var(--primary);"></i>Ma&#287;aza Genel Hedefleri &#8212; @Model.MonthName
+        </h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:.85rem;">
+                <thead>
+                    <tr style="background:var(--bg-secondary);">
+                        <th style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;">&#350;ube Ad&#305;</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Gelir Hedefi (&#8378;)</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">K&#226;r Hedefi (&#8378;)</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Cihaz Sat&#305;&#351; Hedefi</th>
+                        <th class="text-center" style="padding:.75rem;font-weight:600;color:var(--text-muted);border:none;">Aksesuar Sat&#305;&#351; Hedefi</th>
+                        <th class="text-center" style="padding:.75rem 1.25rem;font-weight:600;color:var(--text-muted);border:none;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.BranchRows)
+                    {
+                        <tr id="row-@b.TenantId">
+                            <td style="padding:.75rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span style="font-weight:600;color:var(--text-primary);">@b.CompanyName</span>
+                                    @if (b.HasTarget)
+                                    {
+                                        <span class="badge" style="background:rgba(16,185,129,.12);color:#10b981;font-size:.65rem;padding:.2em .5em;border-radius:6px;">
+                                            <i class="fa-solid fa-check me-1" style="font-size:.55rem;"></i>Aktif
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="text-center" style="padding:.5rem .75rem;border-color:var(--border);vertical-align:middle;">
+                                <input type="number" class="form-control form-control-sm text-center target-input" data-tenant="@b.TenantId" data-field="revenue"
+                                       value="@b.RevenueTarget" min="0" step="1000" style="max-width:140px;margin:0 auto;"
+                                       @(Model.IsLocked ? "disabled" : "") />
+                            </td>
+                            <td class="text-center" style="padding:.5rem .75rem;border-color:var(--border);vertical-align:middle;">
+                                <input type="number" class="form-control form-control-sm text-center target-input" data-tenant="@b.TenantId" data-field="profit"
+                                       value="@b.ProfitTarget" min="0" step="1000" style="max-width:140px;margin:0 auto;"
+                                       @(Model.IsLocked ? "disabled" : "") />
+                            </td>
+                            <td class="text-center" style="padding:.5rem .75rem;border-color:var(--border);vertical-align:middle;">
+                                <input type="number" class="form-control form-control-sm text-center target-input" data-tenant="@b.TenantId" data-field="device"
+                                       value="@b.DeviceSalesTarget" min="0" step="1" style="max-width:100px;margin:0 auto;"
+                                       @(Model.IsLocked ? "disabled" : "") />
+                            </td>
+                            <td class="text-center" style="padding:.5rem .75rem;border-color:var(--border);vertical-align:middle;">
+                                <input type="number" class="form-control form-control-sm text-center target-input" data-tenant="@b.TenantId" data-field="accessory"
+                                       value="@b.AccessorySalesTarget" min="0" step="1" style="max-width:100px;margin:0 auto;"
+                                       @(Model.IsLocked ? "disabled" : "") />
+                            </td>
+                            <td class="text-center" style="padding:.5rem 1.25rem;border-color:var(--border);vertical-align:middle;">
+                                @if (!Model.IsLocked)
+                                {
+                                    <button type="button" class="btn btn-sm save-target-btn" data-tenant="@b.TenantId"
+                                            style="background:var(--primary);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:.8rem;padding:.35rem .85rem;">
+                                        <i class="fa-solid fa-save me-1"></i>Kaydet
+                                    </button>
+                                }
+                                else
+                                {
+                                    <i class="fa-solid fa-lock" style="color:var(--text-muted);font-size:.9rem;" title="Kilitli"></i>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+    (function () {
+        var month = @Model.Month;
+        var year = @Model.Year;
+        var token = document.querySelector('meta[name="RequestVerificationToken"]').getAttribute('content');
+
+        document.querySelectorAll('.save-target-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var tenantId = parseInt(this.dataset.tenant);
+                var row = document.getElementById('row-' + tenantId);
+                var inputs = row.querySelectorAll('.target-input');
+                var data = { TenantId: tenantId, Month: month, Year: year };
+
+                inputs.forEach(function (input) {
+                    var field = input.dataset.field;
+                    var val = parseFloat(input.value) || 0;
+                    if (field === 'revenue') data.RevenueTarget = val;
+                    else if (field === 'profit') data.ProfitTarget = val;
+                    else if (field === 'device') data.DeviceSalesTarget = Math.round(val);
+                    else if (field === 'accessory') data.AccessorySalesTarget = Math.round(val);
+                });
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>...';
+
+                fetch('@Url.Action("SaveBranchTarget", "OwnerDashboard")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify(data)
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-save me-1"></i>Kaydet';
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Ba\u015far\u0131l\u0131', text: res.message, timer: 1800, showConfirmButton: false });
+                        // Update badge
+                        var badge = row.querySelector('.badge');
+                        if (!badge) {
+                            var nameCell = row.querySelector('td:first-child .d-flex');
+                            if (nameCell) {
+                                var span = document.createElement('span');
+                                span.className = 'badge';
+                                span.style.cssText = 'background:rgba(16,185,129,.12);color:#10b981;font-size:.65rem;padding:.2em .5em;border-radius:6px;';
+                                span.innerHTML = '<i class="fa-solid fa-check me-1" style="font-size:.55rem;"></i>Aktif';
+                                nameCell.appendChild(span);
+                            }
+                        }
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Hata', text: res.message });
+                    }
+                })
+                .catch(function () {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-save me-1"></i>Kaydet';
+                    Swal.fire({ icon: 'error', title: 'Hata', text: 'Bir hata olu\u015ftu.' });
+                });
+            });
+        });
+    })();
+    </script>
+}

@@ -1,0 +1,158 @@
+@model PeriodComparisonReportViewModel
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-code-compare me-2" style="color:var(--warning);"></i>D&#246;nem Kar&#351;&#305;la&#351;t&#305;rma Raporu</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri D&#246;n</button>
+</div>
+
+@if (ViewBag.HasUnpaidDeferredPurchases == true)
+{
+    <div class="alert alert-warning border-0 shadow-sm mb-4 d-flex align-items-center gap-3">
+        <div class="flex-shrink-0 bg-warning bg-opacity-10 p-2 rounded">
+            <i class="fa-solid fa-triangle-exclamation text-warning fs-5"></i>
+        </div>
+        <div style="font-size:.85rem;">
+            &#214;denmemi&#351; vadeli al&#305;m&#305;n&#305;z nedeniyle ilgili faturan&#305;z&#305;n maliyeti raporlara dahil edilmemi&#351;tir, bunu g&#246;z &#246;n&#252;nde bulundurunuz.
+            Do&#287;ru maliyet hesaplamas&#305; i&#231;in <strong>Al&#305;m Ge&#231;mi&#351;i</strong> ekran&#305;ndan &#246;demeleri onaylaman&#305;z &#246;nerilir.
+        </div>
+    </div>
+}
+
+<!-- Tarih Filtre Bar&#305; -->
+<div class="report-filter-bar mb-4">
+    <form method="post" asp-action="PeriodComparison">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar me-1"></i>D&#246;nem 1 Ba&#351;lang&#305;&#231;</label>
+                <input type="date" asp-for="Period1Start" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar-check me-1"></i>D&#246;nem 1 Biti&#351;</label>
+                <input type="date" asp-for="Period1End" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar me-1"></i>D&#246;nem 2 Ba&#351;lang&#305;&#231;</label>
+                <input type="date" asp-for="Period2Start" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar-check me-1"></i>D&#246;nem 2 Biti&#351;</label>
+                <input type="date" asp-for="Period2End" class="form-control" />
+            </div>
+        </div>
+        <div class="row mt-3">
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-warning w-100">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>Rapor Olu&#351;tur
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@if (Model.HasData)
+{
+    <div class="table-card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fa-solid fa-code-compare me-2"></i>D&#246;nem Kar&#351;&#305;la&#351;t&#305;rma Tablosu</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Metrik</th>
+                        <th class="text-end">D&#246;nem 1</th>
+                        <th class="text-end">D&#246;nem 2</th>
+                        <th class="text-end">Fark</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- GENEL -->
+                    <tr class="table-light fw-bold">
+                        <td colspan="4"><i class="fa-solid fa-chart-pie me-1"></i>GENEL</td>
+                    </tr>
+                    @{ RenderRow("Toplam Gelir (\u20ba)", Model.Period1.TotalRevenue, Model.Period2.TotalRevenue, isCurrency: true); }
+                    @{ RenderRow("Toplam K\u00e2r (\u20ba)", Model.Period1.TotalProfit, Model.Period2.TotalProfit, isCurrency: true); }
+
+                    <!-- 2. EL C&#304;HAZ -->
+                    <tr class="table-light fw-bold">
+                        <td colspan="4"><i class="fa-solid fa-mobile-screen me-1"></i>2. EL C&#304;HAZ</td>
+                    </tr>
+                    @{ RenderRow("Sat\u0131\u015f Adedi", Model.Period1.SecondHandDeviceSalesCount, Model.Period2.SecondHandDeviceSalesCount, isCurrency: false); }
+                    @{ RenderRow("Gelir (\u20ba)", Model.Period1.SecondHandDeviceRevenue, Model.Period2.SecondHandDeviceRevenue, isCurrency: true); }
+                    @{ RenderRow("K\u00e2r (\u20ba)", Model.Period1.SecondHandDeviceProfit, Model.Period2.SecondHandDeviceProfit, isCurrency: true); }
+
+                    <!-- SIFIR C&#304;HAZ -->
+                    <tr class="table-light fw-bold">
+                        <td colspan="4"><i class="fa-solid fa-mobile me-1"></i>SIFIR C&#304;HAZ</td>
+                    </tr>
+                    @{ RenderRow("Sat\u0131\u015f Adedi", Model.Period1.NewDeviceSalesCount, Model.Period2.NewDeviceSalesCount, isCurrency: false); }
+                    @{ RenderRow("Gelir (\u20ba)", Model.Period1.NewDeviceRevenue, Model.Period2.NewDeviceRevenue, isCurrency: true); }
+                    @{ RenderRow("K\u00e2r (\u20ba)", Model.Period1.NewDeviceProfit, Model.Period2.NewDeviceProfit, isCurrency: true); }
+
+                    <!-- TAM&#304;R -->
+                    <tr class="table-light fw-bold">
+                        <td colspan="4"><i class="fa-solid fa-screwdriver-wrench me-1"></i>TAM&#304;R</td>
+                    </tr>
+                    @{ RenderRow("Tamir Say\u0131s\u0131", Model.Period1.RepairCount, Model.Period2.RepairCount, isCurrency: false); }
+                    @{ RenderRow("Gelir (\u20ba)", Model.Period1.RepairRevenue, Model.Period2.RepairRevenue, isCurrency: true); }
+                    @{ RenderRow("K\u00e2r (\u20ba)", Model.Period1.RepairProfit, Model.Period2.RepairProfit, isCurrency: true); }
+
+                    <!-- AKSESUAR -->
+                    <tr class="table-light fw-bold">
+                        <td colspan="4"><i class="fa-solid fa-headphones me-1"></i>AKSESUAR</td>
+                    </tr>
+                    @{ RenderRow("Sat\u0131\u015f Adedi", Model.Period1.AccessorySalesCount, Model.Period2.AccessorySalesCount, isCurrency: false); }
+                    @{ RenderRow("Gelir (\u20ba)", Model.Period1.AccessoryRevenue, Model.Period2.AccessoryRevenue, isCurrency: true); }
+                    @{ RenderRow("K\u00e2r (\u20ba)", Model.Period1.AccessoryProfit, Model.Period2.AccessoryProfit, isCurrency: true); }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Yazd&#305;r -->
+    <div class="report-export-bar mb-4">
+        <div class="report-export-bar__actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print me-1"></i>Yazd&#305;r
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-info mt-3">
+        <i class="fa-solid fa-info-circle me-2"></i>Kar&#351;&#305;la&#351;t&#305;rma yapmak i&#231;in yukar&#305;dan d&#246;nem tarihlerini se&#231;in ve <strong>Rapor Olu&#351;tur</strong> butonuna t&#305;klay&#305;n.
+    </div>
+}
+
+@functions {
+    void RenderRow(string label, decimal val1, decimal val2, bool isCurrency)
+    {
+        decimal diff = val2 - val1;
+        decimal pct = val1 != 0 ? (diff / Math.Abs(val1)) * 100 : (val2 != 0 ? 100 : 0);
+        string diffClass = diff > 0 ? "text-success" : diff < 0 ? "text-danger" : "text-muted";
+
+        string fmt1, fmt2, fmtDiff;
+        if (isCurrency)
+        {
+            fmt1 = val1.ToString("N2");
+            fmt2 = val2.ToString("N2");
+            fmtDiff = (diff >= 0 ? "+" : "") + diff.ToString("N2") + " \u20ba";
+        }
+        else
+        {
+            fmt1 = ((int)val1).ToString("N0");
+            fmt2 = ((int)val2).ToString("N0");
+            fmtDiff = (diff >= 0 ? "+" : "") + ((int)diff).ToString("N0") + " adet";
+        }
+
+        string pctStr = (pct >= 0 ? "+" : "") + pct.ToString("N1") + "%";
+
+        <tr>
+            <td class="fw-semibold">@label</td>
+            <td class="text-end">@fmt1</td>
+            <td class="text-end">@fmt2</td>
+            <td class="text-end @diffClass fw-semibold">@fmtDiff <small class="fw-normal">(@pctStr)</small></td>
+        </tr>
+    }
+}

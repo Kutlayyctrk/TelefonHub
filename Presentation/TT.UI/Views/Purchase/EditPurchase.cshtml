@@ -1,0 +1,331 @@
+﻿@model TT.Domain.Entities.Purchase
+@{
+    ViewData["Title"] = "Alım Düzenleme";
+    var itemNames = (Dictionary<int, string>?)ViewBag.ItemNames ?? new Dictionary<int, string>();
+    var sym = Model.Currency == "USD" ? "$" : "₺";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-pen-to-square me-2" style="color:var(--primary);"></i>Alım Düzenleme: #@Model.Id</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+<form asp-action="EditPurchase" asp-route-id="@Model.Id" method="post">
+    <div class="row g-3">
+        <!-- Sol: Alım Bilgileri (salt okunur) + Düzenlenebilir Alanlar -->
+        <div class="col-lg-5">
+            <div class="detail-card mb-3">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+                    <h6 class="detail-card__title">Alım Bilgileri <span class="text-muted" style="font-size:.7rem;">(salt okunur)</span></h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Alım Türü</span>
+                                    @switch (Model.PurchaseType)
+                                    {
+                                        case "Cihaz":
+                                            <span class="badge bg-info">2. El Cihaz</span>
+                                            break;
+                                        case "SıfırCihaz":
+                                            <span class="badge bg-success">Sıfır Cihaz</span>
+                                            break;
+                                        case "Aksesuar":
+                                            <span class="badge bg-warning text-dark">Aksesuar</span>
+                                            break;
+                                        case "YedekParca":
+                                            <span class="badge bg-primary">Yedek Parça</span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-secondary">@Model.PurchaseType</span>
+                                            break;
+                                    }
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Para Birimi</span>
+                                <span class="detail-field__value fw-semibold">@Model.Currency</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-file-pen"></i>
+                    </div>
+                    <h6 class="detail-card__title">Düzenlenebilir Alanlar</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Fatura Numarası</label>
+                        <input type="text" name="invoiceNumber" class="form-control" value="@Model.InvoiceNumber" placeholder="Örn: FTR-2025-001" />
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Notlar</label>
+                        <textarea name="notes" class="form-control" rows="3" placeholder="Alımla ilgili notlar...">@Model.Notes</textarea>
+                    </div>
+                    @if (Model.Currency == "USD" && !Model.IsDeferred)
+                    {
+                        <div class="mt-3">
+                            <label class="form-label fw-semibold text-success">Dolar Kuru (₺) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">₺</span>
+                                <input type="number" id="editExchangeRate" name="exchangeRate" class="form-control" 
+                                       step="0.0001" min="0" required placeholder="Örn: 34.50" 
+                                       value="@(Model.ExchangeRate?.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) ?? "")" />
+                            </div>
+                            <div class="form-text" style="font-size:0.7rem;">Yeni girilen fiyatlar bu kur ile çarpılarak TL'ye çevrilecektir.</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Sağ: Alım Kalemleri (düzenlenebilir) -->
+        <div class="col-lg-7">
+            @if (Model.PurchaseItems != null && Model.PurchaseItems.Any())
+            {
+                <div class="detail-card">
+                    <div class="detail-card__header">
+                        <div class="detail-card__icon detail-card__icon--purple">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                        <h6 class="detail-card__title">Alım Kalemleri</h6>
+                    </div>
+                    <div class="detail-card__body p-0">
+                        <div class="table-responsive">
+                            <table class="table mb-0" style="font-size:.8125rem;">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th style="padding:.6rem .75rem;">Ürün</th>
+                                        <th class="text-center" style="padding:.6rem .75rem;width:80px;">Adet</th>
+                                        <th class="text-end" style="padding:.6rem .75rem;width:120px;">Birim Fiyat (@sym)</th>
+                                        <th class="text-end" style="padding:.6rem .75rem;width:110px;">Toplam</th>
+                                        <th class="text-center" style="padding:.6rem .75rem;width:40px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="purchaseItemsBody">
+                                    @{ int idx = 0; }
+                                    @foreach (var item in Model.PurchaseItems)
+                                    {
+                                        var displayType = item.ItemType switch
+                                        {
+                                            "Aksesuar" => "Aksesuar",
+                                            "YedekParca" => "Yedek Parça",
+                                            "Device" => "2. El Cihaz",
+                                            "SıfırCihaz" => "Sıfır Cihaz",
+                                            _ => item.ItemType
+                                        };
+                                        var itemName = itemNames.ContainsKey(item.Id) ? itemNames[item.Id] : $"#{item.ItemId}";
+                                        var isDevice = item.ItemType == "Device" || item.ItemType == "SıfırCihaz";
+
+                                        <tr class="purchase-item-row" data-id="@item.Id">
+                                            <td style="padding:.6rem .75rem;">
+                                                <input type="hidden" name="piIds" value="@item.Id" />
+                                                <span class="d-block fw-semibold">@itemName</span>
+                                                <span class="text-muted" style="font-size:.7rem;">@displayType</span>
+                                            </td>
+                                            <td class="text-center" style="padding:.6rem .75rem;">
+                                                @if (isDevice)
+                                                {
+                                                    <input type="hidden" name="piQuantities" value="@item.Quantity" />
+                                                    <span class="fw-semibold">@item.Quantity</span>
+                                                }
+                                                else
+                                                {
+                                                    <input type="number" name="piQuantities" value="@item.Quantity"
+                                                           class="form-control form-control-sm text-center pi-qty" min="0"
+                                                           data-idx="@idx" style="width:70px;margin:0 auto;" />
+                                                }
+                                            </td>
+                                            <td class="text-end" style="padding:.6rem .75rem;">
+                                                <input type="text" name="piUnitPrices" value="@item.UnitPrice.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+                                                       class="form-control form-control-sm text-end pi-price"
+                                                       data-idx="@idx" style="width:110px;margin-left:auto;" />
+                                            </td>
+                                            <td class="text-end fw-bold" style="padding:.6rem .75rem;color:var(--primary);">
+                                                <span class="pi-total" data-idx="@idx">@sym@((item.Quantity * item.UnitPrice).ToString("N2"))</span>
+                                            </td>
+                                            <td class="text-center">
+                                                @if (!isDevice)
+                                                {
+                                                    <button type="button" class="btn btn-outline-danger btn-xs remove-row">
+                                                        <i class="fa-solid fa-trash-can"></i>
+                                                    </button>
+                                                }
+                                            </td>
+                                        </tr>
+                                        idx++;
+                                    }
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5" class="p-2">
+                                            <button type="button" class="btn btn-outline-primary btn-xs w-100" id="btnAddRow">
+                                                <i class="fa-solid fa-plus me-1"></i>Yeni Ürün Ekle
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    <tr style="border-top:2px solid var(--border-light);background:var(--bg-light);">
+                                        <td class="fw-bold" style="padding:.75rem;">Genel Toplam</td>
+                                        <td class="text-center fw-bold" id="editTotalQty" style="padding:.75rem;">@Model.TotalQuantity</td>
+                                        <td style="padding:.75rem;"></td>
+                                        <td class="text-end fw-bold" style="padding:.75rem;font-size:.95rem;color:var(--success);">
+                                            <span id="editGrandTotal">@sym@Model.PurchaseItems.Sum(pi => pi.Quantity * pi.UnitPrice).ToString("N2")</span>
+                                            @if (Model.Currency == "USD" && !Model.IsDeferred)
+                                            {
+                                                <div id="editTlTotalDisplay" class="mt-1" style="font-size:0.8rem; color:var(--primary);">
+                                                    (<span id="editTlTotalValue">₺0,00</span>)
+                                                </div>
+                                            }
+                                        </td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 p-2 rounded" style="background:rgba(59,130,246,.06);font-size:.75rem;color:var(--text-secondary);">
+                    <i class="fa-solid fa-circle-info me-1" style="color:var(--info);"></i>
+                    Adet veya birim fiyat değiştirildiğinde stok miktarları ve ağırlıklı ortalama maliyetler otomatik olarak güncellenecektir.
+                    Cihaz kalemleri için adet değiştirilemez, sadece birim fiyat düzenlenebilir.
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Detail" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-xmark me-1"></i>İptal
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-check me-1"></i>Değişiklikleri Kaydet
+            </button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+$(function () {
+    var sym = '@sym';
+    var accessories = @Html.Raw(Json.Serialize(ViewBag.Accessories));
+    var parts = @Html.Raw(Json.Serialize(ViewBag.Parts));
+
+    function recalc() {
+        var grandTotal = 0;
+        var totalQty = 0;
+        
+        // Existing items
+        $('#purchaseItemsBody tr.purchase-item-row').each(function () {
+            var $row = $(this);
+            var qty = parseInt($row.find('input[name="piQuantities"]').val()) || 0;
+            var priceStr = ($row.find('input[name="piUnitPrices"]').val() || '0').replace(',', '.');
+            var price = parseFloat(priceStr) || 0;
+            var total = qty * price;
+            
+            grandTotal += total;
+            totalQty += qty;
+            $row.find('.pi-total').text(sym + total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        });
+
+        // New items
+        $('#purchaseItemsBody tr.new-item-row').each(function () {
+            var $row = $(this);
+            var qty = parseInt($row.find('input[name="newQuantities"]').val()) || 0;
+            var priceStr = ($row.find('input[name="newUnitPrices"]').val() || '0').replace(',', '.');
+            var price = parseFloat(priceStr) || 0;
+            var total = qty * price;
+            
+            grandTotal += total;
+            totalQty += qty;
+            $row.find('.pi-total').text(sym + total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        });
+
+        $('#editGrandTotal').text(sym + grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        $('#editTotalQty').text(totalQty);
+
+        // Calculate TL equivalent if USD
+        if ('@Model.Currency' === 'USD' && '@Model.IsDeferred' === 'False') {
+            var erStr = $('#editExchangeRate').val() || '0';
+            var er = parseFloat(erStr.replace(',', '.')) || 0;
+            if (er > 0 && grandTotal > 0) {
+                var tlTotal = grandTotal * er;
+                $('#editTlTotalValue').text('₺' + tlTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                $('#editTlTotalDisplay').show();
+            } else {
+                $('#editTlTotalDisplay').hide();
+            }
+        }
+    }
+
+    $('#btnAddRow').click(function() {
+        var rowHtml = `
+            <tr class="new-item-row">
+                <td style="padding:.6rem .75rem;">
+                    <select name="newTypes" class="form-select form-select-sm mb-1 type-select">
+                        <option value="Aksesuar">Aksesuar</option>
+                        <option value="YedekParca">Yedek Parça</option>
+                    </select>
+                    <select name="newItemIds" class="form-select form-select-sm item-select" required>
+                        <option value="">Seçiniz...</option>
+                    </select>
+                </td>
+                <td class="text-center" style="padding:.6rem .75rem;">
+                    <input type="number" name="newQuantities" value="1" class="form-control form-control-sm text-center" min="1" style="width:70px;margin:0 auto;" />
+                </td>
+                <td class="text-end" style="padding:.6rem .75rem;">
+                    <input type="text" name="newUnitPrices" value="0.00" class="form-control form-control-sm text-end" style="width:110px;margin-left:auto;" />
+                </td>
+                <td class="text-end fw-bold" style="padding:.6rem .75rem;color:var(--primary);">
+                    <span class="pi-total">${sym}0,00</span>
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-outline-danger btn-xs remove-row">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </td>
+            </tr>`;
+        $('#purchaseItemsBody').append(rowHtml);
+        updateItemSelect($('#purchaseItemsBody tr:last-child').find('.type-select'));
+    });
+
+    function updateItemSelect($typeSelect) {
+        var $row = $typeSelect.closest('tr');
+        var $itemSelect = $row.find('.item-select');
+        var type = $typeSelect.val();
+        var data = type === "Aksesuar" ? accessories : parts;
+        
+        $itemSelect.empty().append('<option value="">Seçiniz...</option>');
+        $.each(data, function(i, item) {
+            $itemSelect.append($('<option>', { value: item.id, text: item.name }));
+        });
+    }
+
+    $(document).on('change', '.type-select', function() {
+        updateItemSelect($(this));
+    });
+
+    $(document).on('click', '.remove-row', function() {
+        $(this).closest('tr').remove();
+        recalc();
+    });
+
+    $(document).on('input', 'input[name="piQuantities"], input[name="piUnitPrices"], input[name="newQuantities"], input[name="newUnitPrices"], #editExchangeRate', recalc);
+    
+    // Initial calc for TL display
+    recalc();
+});
+</script>
+}

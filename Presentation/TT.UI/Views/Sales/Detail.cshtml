@@ -1,0 +1,361 @@
+﻿@model DeviceReadDto
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-receipt me-2" style="color:var(--success);"></i>Sat&#305;&#351; Detay&#305;</h1>
+    <div class="d-flex gap-2">
+        @if (isYonetici)
+        {
+            <a asp-action="EditSale" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                <i class="fa-solid fa-pen-to-square me-1"></i>D&#252;zenle
+            </a>
+        }
+        <button type="button" class="btn btn-outline-success btn-sm" onclick="printCustomerReceipt()"><i class="fa-solid fa-receipt me-1"></i>Müşteri Fişi</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+
+        <!-- Cihaz Bilgileri -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--purple">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </div>
+                <h6 class="detail-card__title">Cihaz Bilgileri</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="row g-2">
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Marka / Model</span>
+                            <span class="detail-field__value fw-semibold">@(Model.BrandName ?? "-") @(Model.ModelName ?? "")</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">IMEI</span>
+                            <span class="detail-field__value" style="font-family:monospace;">@(string.IsNullOrEmpty(Model.IMEI) ? "-" : Model.IMEI)</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Tür</span>
+                            <span class="detail-field__value">
+                                @if (Model.IsSecondHand)
+                                {
+                                    <span class="badge-status bg-warning bg-opacity-10 text-warning">2. El</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-status bg-success bg-opacity-10 text-success">Sıfır</span>
+                                }
+                            </span>
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.Condition))
+                    {
+                        <div class="col-sm-4">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Durum</span>
+                                <span class="detail-field__value">
+                                    <span class="badge-status bg-info bg-opacity-10 text-info">@Model.Condition</span>
+                                </span>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.Storage))
+                    {
+                        <div class="col-sm-4">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Hafıza</span>
+                                <span class="detail-field__value">@Model.Storage</span>
+                            </div>
+                        </div>
+                    }
+                    @if (Model.BatteryPercentage.HasValue)
+                    {
+                        <div class="col-sm-4">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Pil Sağlığı</span>
+                                <span class="detail-field__value fw-bold" style="color:@(Model.BatteryPercentage >= 80 ? "#059669" : Model.BatteryPercentage >= 50 ? "#d97706" : "#dc2626");">%@Model.BatteryPercentage</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Alıcı Bilgileri -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--blue">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <h6 class="detail-card__title">Alıcı Bilgileri</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Ad Soyad</span>
+                            <span class="detail-field__value fw-semibold">@(Model.BuyerName ?? "-")</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="detail-field">
+                            <span class="detail-field__label">Telefon</span>
+                            <span class="detail-field__value">@(Model.BuyerPhone ?? "-")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fotoğraflar -->
+        @if (!string.IsNullOrEmpty(Model.DevicePhoto1Url) || !string.IsNullOrEmpty(Model.DevicePhoto2Url))
+        {
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--orange">
+                        <i class="fa-solid fa-camera"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Fotoğrafları</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        @if (!string.IsNullOrEmpty(Model.DevicePhoto1Url))
+                        {
+                            <div class="col-sm-6">
+                                <a href="@Model.DevicePhoto1Url" target="_blank">
+                                    <img src="@Model.DevicePhoto1Url" alt="Cihaz 1" class="img-thumbnail w-100" style="border-radius:var(--radius);" />
+                                </a>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.DevicePhoto2Url))
+                        {
+                            <div class="col-sm-6">
+                                <a href="@Model.DevicePhoto2Url" target="_blank">
+                                    <img src="@Model.DevicePhoto2Url" alt="Cihaz 2" class="img-thumbnail w-100" style="border-radius:var(--radius);" />
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-5">
+        <!-- Satış Özeti -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--green">
+                    <i class="fa-solid fa-coins"></i>
+                </div>
+                <h6 class="detail-card__title">Satış Özeti</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                        <span class="text-muted"><i class="fa-regular fa-calendar me-1"></i>Satış Tarihi</span>
+                        <span class="fw-semibold">@(Model.SoldDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")</span>
+                    </div>
+
+                    <hr style="margin:0;border-color:var(--border-light);" />
+
+                    @if (canViewProfit)
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                            <span class="text-muted">Alış Fiyatı</span>
+                            <span style="color:var(--warning);">&#8378;@Model.PurchasePrice.ToString("N2")</span>
+                        </div>
+                    }
+
+                    <div class="d-flex justify-content-between" style="font-size:.85rem;">
+                        <span class="text-muted">Satış Fiyatı</span>
+                        <span class="fw-semibold">&#8378;@Model.SalePrice.ToString("N2")</span>
+                    </div>
+
+                    @if (canViewProfit)
+                    {
+                        <hr style="margin:0;border-color:var(--border-light);" />
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold" style="font-size:.9rem;">Kâr</span>
+                            <span class="fw-bold" style="font-size:1.25rem;color:@(Model.Profit >= 0 ? "var(--success)" : "var(--danger)");">&#8378;@Model.Profit.ToString("N2")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Durum -->
+        <div class="detail-card">
+            <div class="detail-card__header">
+                <div class="detail-card__icon detail-card__icon--blue">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h6 class="detail-card__title">Durum</h6>
+            </div>
+            <div class="detail-card__body">
+                <div class="p-2 rounded d-flex align-items-center gap-2" style="background:rgba(16,185,129,.06);font-size:.8125rem;">
+                    <i class="fa-solid fa-circle-check" style="color:var(--success);"></i>
+                    <span>Bu cihaz <strong>satılmış</strong> olarak işaretlenmiştir.</span>
+                </div>
+                <div class="d-flex flex-column gap-1 mt-3">
+                    <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                        <span class="text-muted"><i class="fa-regular fa-calendar me-1"></i>Kayıt Tarihi</span>
+                        <span>@Model.CreatedDate.ToString("dd.MM.yyyy")</span>
+                    </div>
+                    @if (Model.SoldDate.HasValue)
+                    {
+                        <div class="d-flex justify-content-between" style="font-size:.8rem;">
+                            <span class="text-muted"><i class="fa-solid fa-handshake me-1"></i>Sat&#305;&#351; Tarihi</span>
+                            <span>@Model.SoldDate.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (isYonetici)
+        {
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon" style="background:rgba(239,68,68,.1);color:#ef4444;">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </div>
+                    <h6 class="detail-card__title">Satış İptal</h6>
+                </div>
+                <div class="detail-card__body">
+                    <p style="font-size:.8125rem;color:var(--text-muted);margin-bottom:.75rem;">
+                        <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                        Sat&#305;&#351;&#305; iptal ederseniz cihaz tekrar stoka d&#246;ner, sat&#305;&#351; bilgileri s&#305;f&#305;rlan&#305;r.
+                    </p>
+                    <form asp-action="CancelDeviceSale" asp-route-id="@Model.Id" method="post"
+                          onsubmit="return confirm('Bu sat\u0131\u015f\u0131 iptal etmek istedi\u011finize emin misiniz?');">
+                        <button type="submit" class="btn btn-outline-danger w-100">
+                            <i class="fa-solid fa-rotate-left me-1"></i>Sat&#305;&#351;&#305; &#304;ptal Et
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- ??? Customer Receipt (print-only) ??? -->
+<div id="customerReceipt" class="customer-receipt d-none">
+    <div class="receipt-header">
+        <h2 class="receipt-company">@(User.FindFirst(ClaimConstants.CompanyName)?.Value ?? "İşletme")</h2>
+        <p class="receipt-subtitle">Satış Fişi</p>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-info">
+        <div class="receipt-row">
+            <span>Tarih:</span>
+            <strong>@(Model.SoldDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")</strong>
+        </div>
+        <div class="receipt-row">
+            <span>Müşteri:</span>
+            <strong>@(Model.BuyerName ?? "-")</strong>
+        </div>
+        <div class="receipt-row">
+            <span>Telefon:</span>
+            <strong>@(Model.BuyerPhone ?? "-")</strong>
+        </div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-info">
+        <div class="receipt-row">
+            <span>Cihaz:</span>
+            <strong>@(Model.BrandName ?? "-") @(Model.ModelName ?? "")</strong>
+        </div>
+        @if (!string.IsNullOrEmpty(Model.IMEI))
+        {
+        <div class="receipt-row">
+            <span>IMEI:</span>
+            <strong>@Model.IMEI</strong>
+        </div>
+        }
+        <div class="receipt-row">
+            <span>Tür:</span>
+            <strong>@(Model.IsSecondHand ? "2. El" : "Sıfır")</strong>
+        </div>
+        @if (!string.IsNullOrEmpty(Model.Storage))
+        {
+        <div class="receipt-row">
+            <span>Hafıza:</span>
+            <strong>@Model.Storage</strong>
+        </div>
+        }
+        @if (!string.IsNullOrEmpty(Model.Condition))
+        {
+        <div class="receipt-row">
+            <span>Durum:</span>
+            <strong>@Model.Condition</strong>
+        </div>
+        }
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-totals">
+        <div class="receipt-row receipt-grand-total">
+            <span>TOPLAM</span>
+            <strong>&#8378;@Model.SalePrice.ToString("N2")</strong>
+        </div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-footer">
+        <p>Bizi tercih ettiğiniz için teşekkür ederiz.</p>
+        <p class="receipt-date">@DateTime.Now.ToString("dd.MM.yyyy HH:mm")</p>
+    </div>
+</div>
+
+<style>
+    .customer-receipt { font-family: 'Courier New', monospace; max-width: 320px; margin: 0 auto; padding: 20px; background: #fff; color: #000; font-size: 12px; }
+    .receipt-header { text-align: center; margin-bottom: 8px; }
+    .receipt-company { font-size: 18px; font-weight: 800; margin: 0; letter-spacing: 1px; }
+    .receipt-subtitle { font-size: 11px; color: #666; margin: 4px 0 0; }
+    .receipt-divider { border-top: 1px dashed #000; margin: 8px 0; }
+    .receipt-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 11px; gap: 8px; }
+    .receipt-row span { color: #555; flex-shrink: 0; }
+    .receipt-row strong { text-align: right; word-break: break-word; }
+    .receipt-totals { }
+    .receipt-grand-total { font-size: 14px; margin-top: 4px; padding-top: 4px; border-top: 2px solid #000; }
+    .receipt-footer { text-align: center; margin-top: 12px; font-size: 10px; color: #666; }
+    .receipt-footer p { margin: 2px 0; }
+
+    @@media print {
+        body.printing-receipt * { display: none !important; }
+        body.printing-receipt .customer-receipt { display: block !important; position: fixed; top: 0; left: 0; width: 80mm; padding: 10px; margin: 0; z-index: 99999; background: #fff; }
+        body.printing-receipt .customer-receipt * { display: revert !important; }
+    }
+</style>
+
+@section Scripts {
+<script>
+function printCustomerReceipt() {
+    document.body.classList.add('printing-receipt');
+    var receipt = document.getElementById('customerReceipt');
+    receipt.classList.remove('d-none');
+    setTimeout(function() {
+        window.print();
+        setTimeout(function() {
+            document.body.classList.remove('printing-receipt');
+            receipt.classList.add('d-none');
+        }, 500);
+    }, 100);
+}
+</script>
+}

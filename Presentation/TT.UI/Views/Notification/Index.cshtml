@@ -1,0 +1,90 @@
+@model List<NotificationReadDto>
+@{
+    ViewData["Title"] = "Bildirimler";
+    ViewData["Breadcrumb"] = "Bildirimler";
+    var currentFilter = ViewData["CurrentFilter"]?.ToString();
+}
+
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fa-solid fa-bell me-2" style="color:var(--primary);"></i>Bildirimler</h1>
+    <form asp-action="MarkAllAsRead" method="post">
+        <button type="submit" class="btn btn-sm btn-outline-primary">
+            <i class="fa-solid fa-check-double me-1"></i> Tümünü Okundu İşaretle
+        </button>
+    </form>
+</div>
+
+<!-- Filters -->
+<div class="d-flex gap-2 mb-3">
+    <a href="@Url.Action("Index", "Notification")" class="btn btn-sm @(string.IsNullOrEmpty(currentFilter) ? "btn-primary" : "btn-outline-secondary")">
+        Tümü
+    </a>
+    <a href="@Url.Action("Index", "Notification", new { filter = "unread" })" class="btn btn-sm @(currentFilter == "unread" ? "btn-primary" : "btn-outline-secondary")">
+        Okunmamış
+    </a>
+    <a href="@Url.Action("Index", "Notification", new { filter = "read" })" class="btn btn-sm @(currentFilter == "read" ? "btn-primary" : "btn-outline-secondary")">
+        Okunmuş
+    </a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="form-card text-center py-5">
+        <i class="fa-solid fa-bell-slash" style="font-size:2.5rem;color:var(--text-muted);"></i>
+        <p class="mt-3" style="color:var(--text-muted);">Bildiriminiz bulunmamaktadır.</p>
+    </div>
+}
+else
+{
+    @foreach (var n in Model)
+    {
+        string iconClass, iconBg;
+        switch (n.Type)
+        {
+            case NotificationType.Success:
+                iconClass = "fa-circle-check";
+                iconBg = "notification-card__icon--success";
+                break;
+            case NotificationType.Warning:
+                iconClass = "fa-triangle-exclamation";
+                iconBg = "notification-card__icon--warning";
+                break;
+            default:
+                iconClass = "fa-circle-info";
+                iconBg = "notification-card__icon--info";
+                break;
+        }
+
+        <div class="notification-card @(!n.IsRead ? "unread" : "")" data-notif-id="@n.Id" @if(!string.IsNullOrEmpty(n.Url)){<text>data-url="@n.Url"</text>} style="cursor:pointer;">
+            <div class="notification-card__icon @iconBg">
+                <i class="fa-solid @iconClass"></i>
+            </div>
+            <div class="notification-card__body">
+                <h6 class="notification-card__title">@n.Title</h6>
+                <p class="notification-card__message">@n.Message</p>
+                <span class="notification-card__date">
+                    <i class="fa-solid fa-clock me-1"></i>
+                    @n.CreatedDate.ToString("dd.MM.yyyy HH:mm")
+                </span>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+<script>
+    document.querySelectorAll('.notification-card.unread').forEach(function (card) {
+        var id = card.getAttribute('data-notif-id');
+        if (id) {
+            var token = document.querySelector('meta[name="RequestVerificationToken"]').getAttribute('content');
+            fetch('@Url.Action("MarkAsRead", "Notification")?id=' + id, { method: 'POST', headers: { 'RequestVerificationToken': token } });
+        }
+    });
+    document.querySelectorAll('.notification-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+            var url = card.getAttribute('data-url');
+            if (url) window.location.href = url;
+        });
+    });
+</script>
+}

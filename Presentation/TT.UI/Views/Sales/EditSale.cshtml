@@ -1,0 +1,222 @@
+﻿@model DeviceReadDto
+@using System.Globalization
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-pen-to-square me-2" style="color:var(--primary);"></i>Satış Düzenleme</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+<form asp-action="EditSale" asp-route-id="@Model.Id" method="post">
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <!-- Cihaz Bilgileri (düzenlenebilir) -->
+            <div class="detail-card mb-3">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Marka / Model <span class="text-muted" style="font-size:.7rem;">(değiştirilemez)</span></span>
+                                <span class="detail-field__value fw-semibold">@(Model.BrandName ?? "-") @(Model.ModelName ?? "")</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="detail-field">
+                                <span class="detail-field__label">Satış Tarihi <span class="text-muted" style="font-size:.7rem;">(değiştirilemez)</span></span>
+                                <span class="detail-field__value">@(Model.SoldDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-semibold">IMEI</label>
+                            <input type="text" name="imei" class="form-control" value="@Model.IMEI" placeholder="IMEI numarası" maxlength="20" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-semibold">Durum</label>
+                            @{
+                                var conditions = new[] {
+                                    ("A+", "A+ (Mükemmel)"), ("A", "A (Çok İyi)"), ("B", "B (İyi)"),
+                                    ("C", "C (Orta)"), ("Sıfır", "Sıfır"), ("Yedek Parça", "Yedek Parça")
+                                };
+                            }
+                            <select name="condition" class="form-select">
+                                <option value="">Seçiniz</option>
+                                @foreach (var (val, label) in conditions)
+                                {
+                                    if (Model.Condition == val)
+                                    {
+                                        <option value="@val" selected>@label</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@val">@label</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label fw-semibold">Hafıza</label>
+                            <select name="storage" class="form-select">
+                                <option value="">Seçiniz</option>
+                                @foreach (var s in new[] { "16GB", "32GB", "64GB", "128GB", "256GB", "512GB", "1TB", "2TB" })
+                                {
+                                    if (Model.Storage == s)
+                                    {
+                                        <option value="@s" selected>@s</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@s">@s</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label fw-semibold">Pil Sağlığı (%)</label>
+                            <input type="number" name="batteryPercentage" class="form-control" min="0" max="100" value="@Model.BatteryPercentage" placeholder="Örn: 87" />
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold">Kutusu</label>
+                                    <select name="hasBox" class="form-select">
+                                        @if (!Model.HasBox)
+                                        {
+                                            <option value="false" selected>Yok</option>
+                                            <option value="true">Var</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="false">Yok</option>
+                                            <option value="true" selected>Var</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold">Fatura</label>
+                                    <select name="hasInvoice" class="form-select">
+                                        @if (!Model.HasInvoice)
+                                        {
+                                            <option value="false" selected>Yok</option>
+                                            <option value="true">Var</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="false">Yok</option>
+                                            <option value="true" selected>Var</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alıcı Bilgileri (düzenlenebilir) -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-user-pen"></i>
+                    </div>
+                    <h6 class="detail-card__title">Alıcı Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label fw-semibold">Alıcı Ad Soyad</label>
+                            <input type="text" name="buyerName" class="form-control" value="@Model.BuyerName" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-semibold">Alıcı Telefon</label>
+                            <input type="text" name="buyerPhone" class="form-control" value="@Model.BuyerPhone" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <!-- Fiyat Düzenleme -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-coins"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fiyat Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    @if (canViewProfit)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Alış Fiyatı <span class="text-muted" style="font-size:.75rem;">(değiştirilemez)</span></label>
+                            <div class="form-control bg-light" style="cursor:not-allowed;">?@Model.PurchasePrice.ToString("N2")</div>
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Satış Fiyatı <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">?</span>
+                            <input type="number" name="salePrice" class="form-control" step="0.01" min="0" value="@Model.SalePrice.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" required id="salePriceInput" />
+                        </div>
+                    </div>
+                    @if (canViewProfit)
+                    {
+                        <div class="p-2 rounded" style="background:rgba(16,185,129,.05);border:1px dashed var(--success);">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted" style="font-size:.8rem;">Hesaplanan Kâr:</span>
+                                <span class="fw-bold" style="font-size:1.1rem;" id="calcProfit">?@Model.Profit.ToString("N2")</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Detail" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-xmark me-1"></i>İptal
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-check me-1"></i>Değişiklikleri Kaydet
+            </button>
+        </div>
+    </div>
+</form>
+
+@if (canViewProfit)
+{
+    @section Scripts {
+        <script>
+            (function () {
+                var purchasePrice = @Model.PurchasePrice.ToString("F2", CultureInfo.InvariantCulture);
+                var input = document.getElementById('salePriceInput');
+                var profitEl = document.getElementById('calcProfit');
+                if (input && profitEl) {
+                    input.addEventListener('input', function () {
+                        var sp = parseFloat(this.value) || 0;
+                        var profit = sp - purchasePrice;
+                        profitEl.textContent = '\u20BA' + profit.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        profitEl.style.color = profit >= 0 ? 'var(--success)' : 'var(--danger)';
+                    });
+                }
+            })();
+        </script>
+    }
+}

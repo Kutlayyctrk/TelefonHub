@@ -1,0 +1,87 @@
+services:
+  tt-ui:
+    container_name: tamirtown-ui
+    build:
+      context: .
+      dockerfile: Presentation/TT.UI/Dockerfile
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Server=db;Database=TamirTown;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;
+      - SuperAdmin__Email=${SUPERADMIN_EMAIL}
+      - SuperAdmin__Password=${SUPERADMIN_PASSWORD}
+      - EmailSettings__SmtpPassword=${SMTP_PASSWORD}
+      - IyzicoSettings__ApiKey=${IYZICO_API_KEY}
+      - IyzicoSettings__SecretKey=${IYZICO_SECRET_KEY}
+      - SmsSettings__Password=${SMS_PASSWORD}
+      - VapidSettings__PrivateKey=${VAPID_PRIVATE_KEY}
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    depends_on:
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+    volumes:
+      - dp-keys:/app/keys
+      - uploads-data:/app/wwwroot/uploads
+
+  tt-api:
+    container_name: tamirtown-api
+    build:
+      context: .
+      dockerfile: Presentation/TT.API/Dockerfile
+    restart: always
+    ports:
+      - "5000:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Server=db;Database=TamirTown;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;
+      - SuperAdmin__Email=${SUPERADMIN_EMAIL}
+      - SuperAdmin__Password=${SUPERADMIN_PASSWORD}
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    depends_on:
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+
+  db:
+    container_name: tamirtown-db
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=${DB_PASSWORD}
+      - MSSQL_MEMORY_LIMIT_MB=1536
+    restart: always
+    mem_limit: 1536m
+    expose:
+      - "1433"
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"${DB_PASSWORD}\" -Q \"SELECT 1\" -C || exit 1" ]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+    volumes:
+      - sql-data:/var/opt/mssql
+
+  redis:
+    container_name: tamirtown-redis
+    image: redis:alpine
+    restart: always
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    expose:
+      - "6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  sql-data:
+  dp-keys:
+  uploads-data:

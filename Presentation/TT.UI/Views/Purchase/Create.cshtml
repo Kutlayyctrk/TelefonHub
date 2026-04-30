@@ -1,0 +1,2189 @@
+<style>
+    /* Vadeli Alım toggle - clear ON/OFF visual states */
+    .purchase-deferred-toggle .form-check-input {
+        width: 2.5rem;
+        height: 1.25rem;
+        cursor: pointer;
+        background-color: #d1d5db;
+        border-color: #d1d5db;
+        transition: all .2s ease;
+    }
+    .purchase-deferred-toggle .form-check-input:checked {
+        background-color: var(--success);
+        border-color: var(--success);
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, .15);
+    }
+    .purchase-deferred-toggle .form-check-input:focus {
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, .15);
+    }
+    .purchase-deferred-toggle .form-check-label {
+        transition: color .2s ease;
+    }
+    .purchase-deferred-toggle .form-check-input:checked ~ .form-check-label {
+        color: var(--success);
+    }
+    /* Select2 ellipsis for long names */
+    .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding-right: 20px;
+    }
+</style>
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-cart-plus me-2" style="color:var(--primary);"></i>Alım</h1>
+    <div class="d-flex gap-2">
+        <a asp-action="Index" class="btn btn-outline-primary btn-sm">
+            <i class="fa-solid fa-clipboard-list me-1"></i>Alım Geçmişi
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+    </div>
+</div>
+
+<!-- Barcode Scanner -->
+<div class="detail-card mb-3" id="purchaseScannerBar">
+    <div class="detail-card__body py-2 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <i class="fa-solid fa-barcode" style="font-size:1.1rem;color:var(--primary);"></i>
+            <span class="fw-semibold" style="font-size:.8125rem;">Barkod Tarayıcı</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-fill">
+            <span id="purchScannerStatus" style="display:inline-flex;align-items:center;gap:4px;font-size:.75rem;color:var(--success);">
+                <i class="fa-solid fa-circle" style="font-size:.45rem;"></i>Hazır
+            </span>
+            <span id="purchScannerLastResult" class="text-muted d-none" style="font-size:.75rem;margin-left:auto;"></span>
+        </div>
+        <input type="text" id="purchBarcodeScannerInput" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;width:1px;height:1px;" tabindex="-1" />
+    </div>
+</div>
+
+<!-- ??? Tab Navigation ??? -->
+<div class="sales-tabs mb-3">
+    <button class="sales-tab sales-tab--active" data-tab="device" id="tabDeviceBtn">
+        <i class="fa-solid fa-mobile-retro me-2"></i>2. El Telefon Alımı
+    </button>
+    <button class="sales-tab" data-tab="stock" id="tabStockBtn">
+        <i class="fa-solid fa-boxes-stacked me-2"></i>Aksesuar &amp; Yedek Parça
+    </button>
+    <button class="sales-tab" data-tab="newdevice" id="tabNewDeviceBtn">
+        <i class="fa-solid fa-mobile-screen me-2"></i>Sıfır Cihaz Alımı
+    </button>
+</div>
+
+<!-- ???????????????????????????????????????????????????????????????
+     TAB 1: 2. El Telefon Alımı
+     ??????????????????????????????????????????????????????????????? -->
+<div id="tabDevice" class="sales-panel">
+    <div class="row g-3">
+        <!-- Left Column: Seller & Device Entry -->
+        <div class="col-lg-7">
+            <!-- Customer Info (Entered once per purchase) -->
+            <div class="detail-card mb-3">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <h6 class="detail-card__title">Satıcı Bilgileri</h6>
+                    <div class="form-check form-switch ms-auto" style="margin-bottom:0;">
+                        <input class="form-check-input" type="checkbox" id="shNewCustomerToggle" />
+                        <label class="form-check-label fw-semibold" for="shNewCustomerToggle" style="font-size:.8rem;">Yeni Müşteri</label>
+                    </div>
+                </div>
+                <div class="detail-card__body">
+                    <!-- Existing customer search mode -->
+                    <div id="shCustomerSearchMode">
+                        <div class="row g-2 mb-2">
+                            <div class="col-12" style="position:relative;">
+                                <label class="form-label">Müşteri Ara</label>
+                                <div class="d-flex gap-2">
+                                    <div class="flex-fill" style="position:relative;">
+                                        <input type="text" id="shCustomerSearchInput" class="form-control" placeholder="Ad soyad veya telefon numarası yazın..." autocomplete="off" />
+                                        <div id="shCustomerSearchResults" class="dropdown-menu w-100" style="max-height:220px;overflow-y:auto;"></div>
+                                    </div>
+                                    <button type="button" id="shCustomerClearBtn" class="btn btn-outline-secondary d-none" title="Temizle" style="padding:.375rem .75rem;">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row g-2 d-none" id="shCustomerSelectedFields">
+                            <div class="col-md-4">
+                                <label class="form-label">Ad Soyad</label>
+                                <input type="text" id="shSelCustomerName" class="form-control" readonly />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Telefon</label>
+                                <input type="text" id="shSelCustomerPhone" class="form-control" readonly />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">TC / Pasaport No</label>
+                                <input type="text" id="shSelCustomerIdNumber" class="form-control" placeholder="Kimlik numarası" />
+                            </div>
+                            <div class="col-12 mt-2">
+                                <label class="form-label">Adres</label>
+                                <input type="text" id="shSelCustomerAddress" class="form-control" placeholder="Satıcı adresi" />
+                            </div>
+                        </div>
+                    </div>
+                    <!-- New customer mode -->
+                    <div id="shCustomerNewMode" class="d-none">
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label">Ad Soyad</label>
+                                <input type="text" id="shNewCustomerName" class="form-control" placeholder="Satıcı adı soyadı" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Telefon</label>
+                                <input type="text" id="shNewCustomerPhone" class="form-control" placeholder="05XX XXX XX XX" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">E-posta <span class="text-muted small">(Opsiyonel)</span></label>
+                                <input type="email" id="shNewCustomerEmail" class="form-control" placeholder="ornek@mail.com" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">TC / Pasaport No</label>
+                                <input type="text" id="shNewCustomerIdNumber" class="form-control" placeholder="Kimlik numarası" />
+                            </div>
+                            <div class="col-12 mt-2">
+                                <label class="form-label">Adres</label>
+                                <input type="text" id="shNewCustomerAddress" class="form-control" placeholder="Satıcı adresi" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kimlik Fotoğrafları -->
+            <div class="detail-card mb-3">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-id-card"></i>
+                    </div>
+                    <h6 class="detail-card__title">Kimlik Fotoğrafları <span class="text-muted small">(Tutanak için)</span></h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">Kimlik Ön Yüzü</label>
+                            <div class="d-flex gap-2">
+                                <input type="file" id="shIdentityFront" class="form-control form-control-sm" accept="image/*" />
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="openIdCamera('shIdentityFront')" title="Kameradan Çek">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
+                            <div id="shIdentityFrontPreview" class="mt-1"></div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Kimlik Arka Yüzü</label>
+                            <div class="d-flex gap-2">
+                                <input type="file" id="shIdentityBack" class="form-control form-control-sm" accept="image/*" />
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="openIdCamera('shIdentityBack')" title="Kameradan Çek">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
+                            <div id="shIdentityBackPreview" class="mt-1"></div>
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mt-2" style="font-size:.7rem;">
+                        <i class="fa-solid fa-circle-info me-1" style="color:var(--info);"></i>
+                        Kimlik fotoğrafları alım tutanağında kullanılacaktır. Kamera butonu ile doğrudan çekim yapabilirsiniz.
+                    </small>
+                </div>
+            </div>
+
+            <!-- Webcam Modal -->
+            <div class="modal fade" id="idCameraModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header py-2">
+                            <h6 class="modal-title"><i class="fa-solid fa-camera me-2"></i>Kimlik Fotoğrafı Çek</h6>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                        </div>
+                        <div class="modal-body text-center p-2">
+                            <video id="idCamVideo" autoplay playsinline style="width:100%;max-height:340px;border-radius:8px;background:#000;"></video>
+                            <canvas id="idCamCanvas" class="d-none"></canvas>
+                        </div>
+                        <div class="modal-footer py-2 justify-content-center">
+                            <button type="button" class="btn btn-primary" id="idCamCaptureBtn">
+                                <i class="fa-solid fa-camera me-1"></i>Fotoğraf Çek
+                            </button>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Device Info Entry Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label">Marka <span class="text-danger">*</span></label>
+                            <select id="shBrandSelect" class="form-select">
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Model <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2">
+                                <div class="flex-fill">
+                                    <select id="shModelSelect" class="form-select">
+                                        <option value="">Önce marka seçin</option>
+                                    </select>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm quick-add-model-btn" data-brand-select="shBrandSelect" data-model-select="shModelSelect">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-5">
+                            <label class="form-label" id="shImeiLabel">IMEI <span class="text-danger" id="shImeiRequired">*</span></label>
+                            <div class="input-group">
+                                <input type="text" id="shImei" class="form-control" placeholder="15 haneli IMEI" maxlength="15" />
+                                <button type="button" id="shImeiLookupBtn" class="btn btn-outline-secondary" title="Geçmiş kayıttan bilgileri getir">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </button>
+                            </div>
+                            <div id="shImeiLookupMsg" class="d-none mt-1" style="font-size:.75rem;"></div>
+                            <a href="https://www.turkiye.gov.tr/imei-sorgulama" target="_blank" rel="noopener noreferrer" class="d-inline-block mt-1" style="font-size:.75rem;">
+                                <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>IMEI Sorgula
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Durum <span class="text-danger">*</span></label>
+                            <select id="shCondition" class="form-select">
+                                <option value="A+">A+ (Mükemmel)</option>
+                                <option value="A">A (Çok İyi)</option>
+                                <option value="B">B (İyi)</option>
+                                <option value="C">C (Orta)</option>
+                                <option value="Yedek Parça">Yedek Parça</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Menşei</label>
+                            <select id="shOrigin" class="form-select">
+                                <option value="TR">TR</option>
+                                <option value="Yurtdışı">Yurtdışı</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Hafıza <span class="text-danger">*</span></label>
+                            <select id="shStorage" class="form-select">
+                                <option value="16GB">16GB</option>
+                                <option value="32GB">32GB</option>
+                                <option value="64GB">64GB</option>
+                                <option value="128GB" selected>128GB</option>
+                                <option value="256GB">256GB</option>
+                                <option value="512GB">512GB</option>
+                                <option value="1TB">1TB</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Renk</label>
+                            <select id="shColorSelect" class="form-select mb-2">
+                                <option value="">Renk seçiniz</option>
+                                <option value="Siyah">Siyah</option>
+                                <option value="Beyaz">Beyaz</option>
+                                <option value="Kırmızı">Kırmızı</option>
+                                <option value="Lacivert">Lacivert</option>
+                                <option value="Pembe">Pembe</option>
+                                <option value="Turuncu">Turuncu</option>
+                                <option value="Gri">Gri</option>
+                                <option value="Mor">Mor</option>
+                                <option value="DIĞER">Diğer...</option>
+                            </select>
+                            <input type="text" id="shColorOther" class="form-control d-none" placeholder="Özel renk giriniz..." />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Pil Sağlığı (%) <span class="text-danger">*</span></label>
+                            <input type="number" id="shBattery" class="form-control" min="1" max="100" placeholder="85" />
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label" id="shPurchasePriceLabel">Alış Fiyatı <span class="text-danger">*</span></label>
+                            <input type="number" id="shPurchasePrice" class="form-control" step="0.01" placeholder="0.00" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" id="shSalePriceLabel">Satış Fiyatı <span class="text-muted small">(Opsiyonel)</span></label>
+                            <input type="number" id="shSalePrice" class="form-control" step="0.01" placeholder="0.00" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Ek Maliyet <span class="text-muted small">(Opsiyonel)</span></label>
+                            <input type="number" id="shAdditionalCost" class="form-control" step="0.01" min="0" placeholder="0.00" />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" id="shHasInvoice" />
+                                <label class="form-check-label" for="shHasInvoice">Fatura Var</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" id="shHasBox" />
+                                <label class="form-check-label" for="shHasBox">Kutu Var</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" id="shHasWarranty" />
+                                <label class="form-check-label" for="shHasWarranty">Garanti Var</label>
+                            </div>
+                            <div id="shWarrantyDateWrapper" class="mt-2 d-none">
+                                <label class="form-label small">Garanti Bitiş</label>
+                                <input type="date" id="shWarrantyEndDate" class="form-control form-control-sm" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Notlar</label>
+                        <textarea id="shNotes" class="form-control" rows="1" placeholder="Cihaz notu..."></textarea>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">Cihaz Foto 1</label>
+                            <input type="file" id="shPhoto1" class="form-control form-control-sm" accept="image/*" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Cihaz Foto 2</label>
+                            <input type="file" id="shPhoto2" class="form-control form-control-sm" accept="image/*" />
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-sm btn-outline-primary w-100" id="shAddDeviceBtn">
+                            <i class="fa-solid fa-plus me-1"></i>Listeye Ekle
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Cart & Final Summary -->
+        <div class="col-lg-5">
+            <!-- Cart Card -->
+            <div class="detail-card mb-3">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--orange">
+                        <i class="fa-solid fa-cart-shopping"></i>
+                    </div>
+                    <h6 class="detail-card__title">Alım Sepeti</h6>
+                    <span class="badge rounded-pill bg-primary ms-auto" id="shCartBadge">0</span>
+                </div>
+                <div class="detail-card__body p-0">
+                    <div id="shCartEmpty" class="text-center py-5 text-muted">
+                        <i class="fa-solid fa-mobile-screen fa-2x mb-2 d-block" style="opacity:.2;"></i>
+                        Henüz cihaz eklenmedi.
+                    </div>
+                    <div id="shCartItems" style="max-height:450px;overflow-y:auto;"></div>
+                </div>
+            </div>
+
+            <!-- Summary & Submit Card -->
+            <div class="detail-card">
+                <div class="detail-card__body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Cihaz Sayısı:</span>
+                        <span class="fw-bold" id="shSummaryCount">0</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3 align-items-center">
+                        <span class="text-muted fw-semibold">Toplam Tutar:</span>
+                         <span class="fw-bold text-primary" style="font-size:1.5rem;" id="shGrandTotal">₺0,00</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Para Birimi</label>
+                        <div class="btn-group btn-group-sm w-100">
+                            <input type="radio" class="btn-check sh-currency-radio" name="shTempCurrency" id="shCurrencyTl" value="TL" checked>
+                            <label class="btn btn-outline-primary" for="shCurrencyTl">₺ TL</label>
+                            <input type="radio" class="btn-check sh-currency-radio" name="shTempCurrency" id="shCurrencyUsd" value="USD">
+                            <label class="btn btn-outline-primary" for="shCurrencyUsd">$ USD</label>
+                        </div>
+                    </div>
+                    <div class="mb-3 d-none" id="shExchangeRateWrapper">
+                        <label class="form-label fw-semibold">Dolar Kuru <span class="text-danger">*</span></label>
+                        <input type="number" id="shExchangeRate" class="form-control" step="0.0001" placeholder="Örn: 36.45" />
+                        <div id="shTlCalcDisplay" class="mt-1 d-none">
+                            <small class="text-muted">Yaklaşık: <span id="shTlCalcValue" class="fw-bold text-success">₺0</span></small>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check form-switch purchase-deferred-toggle">
+                            <input class="form-check-input" type="checkbox" id="shIsDeferred" />
+                            <label class="form-check-label fw-semibold" for="shIsDeferred">
+                                <i class="fa-solid fa-calendar-clock me-1" style="color:var(--warning);"></i>Vadeli Alım
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mb-3 d-none" id="shDueDateWrapper">
+                        <label class="form-label">Vade Tarihi</label>
+                        <input type="date" id="shDueDate" class="form-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Alım Notları</label>
+                        <textarea id="shNotesMaster" class="form-control" rows="1" placeholder="Genel notlar..."></textarea>
+                    </div>
+
+                    <button type="button" id="shSubmitBtn" class="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled>
+                        <i class="fa-solid fa-check-double"></i>
+                        <span>Alımı Tamamla</span>
+                    </button>
+                    
+                    <div class="mt-3 p-2 rounded" style="background:rgba(59,130,246,.06);font-size:.7rem;color:var(--text-secondary);">
+                        <i class="fa-solid fa-circle-info me-1" style="color:var(--info);"></i>
+                        Cihazlar otomatik envantere eklenecektir.
+                    </div>
+
+                    <!-- Son Satış Bilgisi (IMEI lookup sonrası gösterilir) -->
+                    <div id="shLastSaleCard" class="d-none mt-3 p-3 rounded" style="background:rgba(139,92,246,.05);border:1px solid rgba(139,92,246,.15);">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="fa-solid fa-clipboard-list" style="color:#8b5cf6;font-size:.85rem;"></i>
+                            <span class="fw-bold" style="font-size:.8rem;color:#8b5cf6;">Son Satış Bilgisi</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1" style="font-size:.78rem;">
+                            <span class="text-muted">Tarih:</span>
+                            <span class="fw-semibold" id="shLastSaleDate">-</span>
+                        </div>
+                        <div class="d-flex justify-content-between" style="font-size:.78rem;">
+                            <span class="text-muted">Fiyat:</span>
+                            <span class="fw-bold" id="shLastSalePrice" style="color:#8b5cf6;">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ???????????????????????????????????????????????????????????????
+     TAB 2: Aksesuar & Yedek Parça Alımı
+     ??????????????????????????????????????????????????????????????? -->
+<div id="tabStock" class="sales-panel d-none">
+    <form asp-action="PurchaseStock" method="post" id="stockPurchaseForm">
+        <div class="row g-3">
+            <!-- Left Column: Supplier & Items -->
+            <div class="col-lg-7">
+
+                <!-- Supplier Selection Card -->
+                <div class="detail-card mb-3">
+                    <div class="detail-card__header">
+                        <div class="detail-card__icon detail-card__icon--blue">
+                            <i class="fa-solid fa-truck-field"></i>
+                        </div>
+                        <h6 class="detail-card__title">Tedarikçi</h6>
+                    </div>
+                    <div class="detail-card__body">
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label">Tedarikçi</label>
+                                <div class="d-flex gap-2">
+                                    <div class="flex-fill">
+                                        <select name="supplierId" id="stockSupplier" class="form-select">
+                                            <option value="">Seçiniz</option>
+                                        </select>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" id="quickAddSupplierBtn" title="Yeni Tedarikçi Ekle">
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Ürün Tipi</label>
+                                <select name="itemType" id="stockItemType" class="form-select" required>
+                                    <option value="">Seçiniz</option>
+                                    <option value="Aksesuar">Aksesuar</option>
+                                    <option value="YedekParca">Yedek Parça</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Para Birimi</label>
+                                <select name="currency" id="stockCurrency" class="form-select">
+                                    <option value="TL">Türk Lirası (₺)</option>
+                                    <option value="USD">Amerikan Doları ($)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Items List Card -->
+                <div class="detail-card">
+                    <div class="detail-card__header">
+                        <div class="detail-card__icon detail-card__icon--purple">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                        <h6 class="detail-card__title">Ürünler</h6>
+                    </div>
+                    <div class="detail-card__body">
+                        <!-- Empty State -->
+                        <div id="stockItemsEmpty" class="text-center py-4">
+                            <i class="fa-solid fa-boxes-stacked fa-2x mb-2 d-block" style="opacity:.2;"></i>
+                            <span class="text-muted" style="font-size:.8125rem;">Önce ürün tipi seçin, ardından ürün ekleyin.</span>
+                        </div>
+
+                        <!-- Items Container -->
+                        <div id="stockItemsContainer" class="d-none">
+                            <div id="stockItemRows"></div>
+
+                            <!-- Add Item Row (Aksesuar/YedekParca) -->
+                            <div class="purchase-add-row mt-2 p-3 rounded" style="background:var(--surface-hover);border:1px dashed var(--border-light);" id="stockAddItemRow">
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-xl-3 col-lg-3 col-md-4 col-sm-6">
+                                        <label class="form-label" style="font-size:.75rem;">Kategori</label>
+                                        <div class="d-flex gap-2">
+                                            <div class="flex-fill">
+                                                <select id="stockNewCategory" class="form-select form-select-sm">
+                                                    <option value="">Seçiniz</option>
+                                                </select>
+                                            </div>
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="quickAddStockCategoryBtn" title="Yeni Kategori Ekle">
+                                                <i class="fa-solid fa-plus"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-xl-4 col-lg-4 col-md-5 col-sm-6">
+                                        <label class="form-label" style="font-size:.75rem;">Ürün</label>
+                                        <div class="d-flex gap-2">
+                                            <div class="flex-fill" style="min-width:0;">
+                                                <select id="stockNewItem" class="form-select form-select-sm">
+                                                    <option value="">Önce kategori seçin</option>
+                                                </select>
+                                            </div>
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="quickAddStockItemBtn" title="Yeni Ürün Ekle">
+                                                <i class="fa-solid fa-plus"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-xl-1 col-lg-1 col-md-3 col-sm-4">
+                                        <label class="form-label" style="font-size:.75rem;">Miktar</label>
+                                        <input type="number" id="stockNewQty" class="form-control form-control-sm" min="1" value="1" />
+                                    </div>
+                                    <div class="col-xl-2 col-lg-2 col-md-4 col-sm-4">
+                                        <label class="form-label" style="font-size:.75rem;">Birim Maliyet</label>
+                                        <input type="number" id="stockNewCost" class="form-control form-control-sm" step="0.01" min="0" placeholder="0,00" />
+                                    </div>
+                                    <div class="col-xl-2 col-lg-2 col-md-4 col-sm-4 d-none" id="stockSalePriceCol">
+                                        <label class="form-label" style="font-size:.75rem;">Sat&#305;&#351; Fiyat&#305; <span class="text-muted" style="font-size:.6rem;">(ops.)</span></label>
+                                        <input type="number" id="stockNewSalePrice" class="form-control form-control-sm" step="0.01" min="0" placeholder="0,00" />
+                                    </div>
+                                    <div class="col-xl-2 col-lg-2 col-md-5 col-sm-4">
+                                        <button type="button" class="btn btn-sm btn-primary w-100" id="stockConfirmAddBtn" style="white-space:nowrap;">
+                                            <i class="fa-solid fa-plus me-1"></i>Ekle
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Alım Özeti -->
+            <div class="col-lg-5">
+                <div class="detail-card" style="position:sticky;top:80px;">
+                    <div class="detail-card__header">
+                        <div class="detail-card__icon detail-card__icon--green">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                        <h6 class="detail-card__title">
+                            Alım Özeti
+                            <span class="cart-badge d-none" id="stockBadge" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:10px;font-size:.675rem;font-weight:700;padding:0 5px;background:var(--primary);color:#fff;margin-left:.5rem;">0</span>
+                        </h6>
+                    </div>
+                    <div class="detail-card__body">
+                        <div class="mb-3">
+                            <label class="form-label">Fatura Numarası <span class="text-muted" style="font-size:.7rem;">(opsiyonel)</span></label>
+                            <input type="text" name="invoiceNumber" class="form-control" placeholder="Fatura no" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Notlar <span class="text-muted" style="font-size:.7rem;">(opsiyonel)</span></label>
+                            <textarea name="notes" class="form-control" rows="2" placeholder="Alım hakkında ek bilgiler..."></textarea>
+                        </div>
+
+                        <!-- Cart Items List -->
+                        <div class="mb-3 rounded" style="border:1px solid var(--border-light);overflow:hidden;" id="stockCartPanel">
+                            <div class="px-3 py-2 d-flex justify-content-between align-items-center" style="background:var(--surface-hover);border-bottom:1px solid var(--border-light);">
+                                <span class="fw-bold" style="font-size:.8rem;">
+                                    <i class="fa-solid fa-list-check me-1"></i>Ürünler
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="stockClearAllBtn" style="font-size:.7rem;padding:.15rem .5rem;">
+                                    <i class="fa-solid fa-trash me-1"></i>Temizle
+                                </button>
+                            </div>
+                            <div id="stockCartItems" style="max-height:300px;overflow-y:auto;">
+                                <div class="text-center text-muted py-4" id="stockCartEmpty" style="font-size:.8125rem;">
+                                    <i class="fa-solid fa-hand-pointer fa-2x mb-2 d-block" style="opacity:.2;"></i>
+                                    Ürün ekleyerek alım özeti oluşturun.
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Summary Totals -->
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-2" style="font-size:.8rem;">
+                                <span class="text-muted">Ürün Sayısı</span>
+                                <span class="fw-semibold" id="stockSummaryCount">0</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2" style="font-size:.8rem;">
+                                <span class="text-muted">Toplam Adet</span>
+                                <span class="fw-semibold" id="stockSummaryQty">0</span>
+                            </div>
+                        </div>
+
+                        <!-- Grand Total -->
+                        <div class="p-3 rounded" style="background:rgba(16,185,129,.04);border:1px solid rgba(16,185,129,.1);">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold" style="font-size:.875rem;"><i class="fa-solid fa-calculator me-1"></i>Genel Toplam</span>
+                <span class="fw-bold" style="font-size:1.375rem;color:var(--success);" id="stockGrandTotal">0,00</span>
+                            </div>
+                        </div>
+
+                        <!-- Vadeli Alım -->
+                        <div class="mt-3 mb-3">
+                            <div class="form-check form-switch purchase-deferred-toggle">
+                                <input class="form-check-input" type="checkbox" name="isDeferred" id="stockIsDeferred" value="true" />
+                                <label class="form-check-label fw-semibold" for="stockIsDeferred">
+                                    <i class="fa-solid fa-calendar-clock me-1" style="color:var(--warning);"></i>Vadeli Alım
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-3 d-none" id="stockDueDateWrapper">
+                            <label class="form-label">Vade Tarihi</label>
+                            <input type="date" name="dueDate" id="stockDueDate" class="form-control" />
+                        </div>
+
+                        <!-- Dolar Kuru (USD + Peşin) -->
+                        <div class="mb-3 d-none" id="stockExchangeRateWrapper">
+                            <label class="form-label fw-semibold"><i class="fa-solid fa-dollar-sign me-1" style="color:var(--info);"></i>Dolar Kuru (₺) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">₺</span>
+                                <input type="number" name="exchangeRate" id="stockExchangeRate" class="form-control" step="0.0001" min="0.0001" placeholder="Örn: 32.4500" />
+                            </div>
+                            <div id="stockTlCalcDisplay" class="mt-2 p-2 rounded d-none" style="background:rgba(16,185,129,.05);border:1px dashed var(--success);font-size:.8rem;">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">TL Karşılığı:</span>
+                                    <span class="fw-bold text-success" id="stockTlCalcValue">₺0.00</span>
+                                </div>
+                            </div>
+                            <div class="form-text mt-1" style="font-size:.7rem;"><i class="fa-solid fa-circle-info me-1"></i>Girilen kur üzerinden TL maliyeti hesaplanacaktır.</div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-4">
+                            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary flex-fill">
+                                <i class="fa-solid fa-xmark me-1"></i>İptal
+                            </a>
+                            <button type="submit" class="btn btn-primary flex-fill" id="stockSubmitBtn" disabled>
+                                <i class="fa-solid fa-cart-plus me-1"></i>Alımı Tamamla
+                            </button>
+                        </div>
+
+                        <div class="mt-3 p-2 rounded" style="background:rgba(59,130,246,.06);font-size:.75rem;color:var(--text-secondary);">
+                            Alım tamamlandığında stok miktarları otomatik olarak güncellenecektir.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div id="tabNewdevice" class="sales-panel d-none">
+    <div class="row g-3">
+        <!-- Left Column: Supplier/Seller & Device Entry -->
+        <div class="col-lg-7">
+            <!-- Supplier/Customer Info (Once per purchase) -->
+            <div class="detail-card mb-3">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-truck-ramp-box"></i>
+                    </div>
+                    <h6 class="detail-card__title">Tedarikçi / Satıcı Bilgileri</h6>
+                    <div class="form-check form-switch ms-auto" style="margin-bottom:0;">
+                        <input class="form-check-input" type="checkbox" id="ndNewCustomerToggle" />
+                        <label class="form-check-label fw-semibold" for="ndNewCustomerToggle" style="font-size:.8rem;">Yeni Kayıt / Manuel Giriş</label>
+                    </div>
+                </div>
+                <div class="detail-card__body">
+                    <!-- Existing customer search mode -->
+                    <div id="ndCustomerSearchMode">
+                        <div class="row g-2 mb-2">
+                            <div class="col-12" style="position:relative;">
+                                <label class="form-label">Tedarikçi/Müşteri Ara</label>
+                                <div class="d-flex gap-2">
+                                    <div class="flex-fill" style="position:relative;">
+                                        <input type="text" id="ndCustomerSearchInput" class="form-control" placeholder="Ad veya telefon ile ara..." autocomplete="off" />
+                                        <div id="ndCustomerSearchResults" class="dropdown-menu w-100" style="max-height:220px;overflow-y:auto;"></div>
+                                    </div>
+                                    <button type="button" id="ndCustomerClearBtn" class="btn btn-outline-secondary d-none" title="Temizle" style="padding:.375rem .75rem;">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row g-2 d-none" id="ndCustomerSelectedFields">
+                            <div class="col-md-6">
+                                <label class="form-label">Ad Soyad / Firma</label>
+                                <input type="text" id="ndSelCustomerName" class="form-control" readonly />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Telefon</label>
+                                <input type="text" id="ndSelCustomerPhone" class="form-control" readonly />
+                            </div>
+                        </div>
+                    </div>
+                    <!-- New mode -->
+                    <div id="ndCustomerNewMode" class="d-none">
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label">Ad Soyad / Firma <span class="text-danger">*</span></label>
+                                <input type="text" id="ndNewCustomerName" class="form-control" placeholder="Tedarikçi Adı" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Telefon <span class="text-danger">*</span></label>
+                                <input type="text" id="ndNewCustomerPhone" class="form-control" placeholder="05XX XXX XX XX" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">E-posta <span class="text-muted small">(Opsiyonel)</span></label>
+                                <input type="email" id="ndNewCustomerEmail" class="form-control" placeholder="ornek@mail.com" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- New Device Info Entry Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-mobile-screen"></i>
+                    </div>
+                    <h6 class="detail-card__title">Sıfır Cihaz Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Marka <span class="text-danger">*</span></label>
+                            <select id="ndBrandSelect" class="form-select">
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Model <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2">
+                                <div class="flex-fill">
+                                    <select id="ndModelSelect" class="form-select">
+                                        <option value="">Önce marka seçin</option>
+                                    </select>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm quick-add-model-btn" data-brand-select="ndBrandSelect" data-model-select="ndModelSelect">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label" id="ndImeiLabel">IMEI / Seri No <span class="text-danger" id="ndImeiRequired">*</span></label>
+                            <input type="text" id="ndImei" class="form-control" placeholder="IMEI veya Seri No" maxlength="15" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Durum <span class="text-danger">*</span></label>
+                            <select id="ndCondition" class="form-select">
+                                <option value="Sıfır" selected>Sıfır</option>
+                                <option value="Yenilenmiş">Yenilenmiş</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Menşei</label>
+                            <select id="ndOrigin" class="form-select">
+                                <option value="TR" selected>TR</option>
+                                <option value="Yurtdışı">Yurtdışı</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Hafıza <span class="text-danger">*</span></label>
+                            <select id="ndStorage" class="form-select">
+                                <option value="16GB">16GB</option>
+                                <option value="32GB">32GB</option>
+                                <option value="64GB">64GB</option>
+                                <option value="128GB" selected>128GB</option>
+                                <option value="256GB">256GB</option>
+                                <option value="512GB">512GB</option>
+                                <option value="1TB">1TB</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Renk</label>
+                            <select id="ndColorSelect" class="form-select mb-2">
+                                <option value="">Renk seçiniz</option>
+                                <option value="Siyah">Siyah</option>
+                                <option value="Beyaz">Beyaz</option>
+                                <option value="Kırmızı">Kırmızı</option>
+                                <option value="Lacivert">Lacivert</option>
+                                <option value="Pembe">Pembe</option>
+                                <option value="Turuncu">Turuncu</option>
+                                <option value="Gri">Gri</option>
+                                <option value="Mor">Mor</option>
+                                <option value="DIĞER">Diğer...</option>
+                            </select>
+                            <input type="text" id="ndColorOther" class="form-control d-none" placeholder="Özel renk giriniz..." />
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label" id="ndPurchasePriceLabel">Birim Alış Fiyatı <span class="text-danger">*</span></label>
+                            <input type="number" id="ndPurchasePrice" class="form-control" step="0.01" placeholder="0.00" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" id="ndSalePriceLabel">Birim Satış Fiyatı (Opsiyonel)</label>
+                            <input type="number" id="ndSalePrice" class="form-control" step="0.01" placeholder="0.00" />
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-sm btn-outline-primary w-100" id="ndAddDeviceBtn">
+                            <i class="fa-solid fa-plus me-1"></i>Listeye Ekle
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Cart & Final Summary -->
+        <div class="col-lg-5">
+            <!-- Cart Card -->
+            <div class="detail-card mb-3">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-cart-shopping"></i>
+                    </div>
+                    <h6 class="detail-card__title">Alım Sepeti</h6>
+                    <span class="badge rounded-pill bg-primary ms-auto" id="ndCartBadge">0</span>
+                </div>
+                <div class="detail-card__body p-0">
+                    <div id="ndCartEmpty" class="text-center py-5 text-muted">
+                        <i class="fa-solid fa-mobile-screen fa-2x mb-2 d-block" style="opacity:.2;"></i>
+                        Henüz cihaz eklenmedi.
+                    </div>
+                    <div id="ndCartItems" style="max-height:450px;overflow-y:auto;"></div>
+                </div>
+            </div>
+
+            <!-- Summary Card -->
+            <div class="detail-card">
+                <div class="detail-card__body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Toplam Cihaz:</span>
+                        <span class="fw-bold" id="ndSummaryCount">0</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3 align-items-center">
+                        <span class="text-muted fw-semibold">Toplam Tutar:</span>
+                         <span class="fw-bold text-success" style="font-size:1.5rem;" id="ndGrandTotal">₺0,00</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Para Birimi</label>
+                        <div class="btn-group btn-group-sm w-100">
+                            <input type="radio" class="btn-check nd-currency-radio" name="ndTempCurrency" id="ndCurrencyTl" value="TL" checked>
+                            <label class="btn btn-outline-primary" for="ndCurrencyTl">₺ TL</label>
+                            <input type="radio" class="btn-check nd-currency-radio" name="ndTempCurrency" id="ndCurrencyUsd" value="USD">
+                            <label class="btn btn-outline-primary" for="ndCurrencyUsd">$ USD</label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check form-switch purchase-deferred-toggle">
+                            <input class="form-check-input" type="checkbox" id="ndIsDeferred" />
+                            <label class="form-check-label fw-semibold" for="ndIsDeferred">
+                                <i class="fa-solid fa-calendar-clock me-1" style="color:var(--warning);"></i>Vadeli Alım
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mb-3 d-none" id="ndDueDateWrapper">
+                        <label class="form-label">Vade Tarihi</label>
+                        <input type="date" id="ndDueDate" class="form-control" />
+                    </div>
+
+                    <div class="mb-3 d-none" id="ndExchangeRateWrapper">
+                        <label class="form-label fw-semibold">Dolar Kuru <span class="text-danger">*</span></label>
+                        <input type="number" id="ndExchangeRate" class="form-control" step="0.0001" placeholder="32.4500" />
+                        <div id="ndTlCalcDisplay" class="mt-2 p-2 rounded d-none" style="background:rgba(16,185,129,.05);border:1px dashed var(--success);font-size:.8rem;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted">TL Karşılığı:</span>
+                                <span class="fw-bold text-success" id="ndTlCalcValue">₺0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="ndSubmitBtn" class="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled>
+                        <i class="fa-solid fa-check"></i>
+                        <span>Alımı Tamamla</span>
+                    </button>
+                    
+                    <div class="mt-3">
+                        <label class="form-label small">Alım Notları</label>
+                        <textarea id="ndNotes" class="form-control" rows="1" placeholder="Notlarınız..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JSON data containers -->
+<script type="application/json" id="purchBrandsData">@Html.Raw(ViewBag.BrandsJson)</script>
+<script type="application/json" id="purchModelsData">@Html.Raw(ViewBag.ModelsJson)</script>
+<script type="application/json" id="purchSuppliersData">@Html.Raw(ViewBag.SuppliersJson)</script>
+<script type="application/json" id="purchAccCategoriesData">@Html.Raw(ViewBag.AccCategoriesJson)</script>
+<script type="application/json" id="purchAccessoriesData">@Html.Raw(ViewBag.AccessoriesJson)</script>
+<script type="application/json" id="purchPartCategoriesData">@Html.Raw(ViewBag.PartCategoriesJson)</script>
+<script type="application/json" id="purchPartsData">@Html.Raw(ViewBag.PartsJson)</script>
+
+@section Scripts {
+<script>
+$(function () {
+    // Select2 defaults
+    var s2opts = { theme: 'bootstrap-5', language: 'tr', width: '100%', placeholder: 'Seçiniz', allowClear: true };
+
+    console.log("Purchase page script initializing...");
+
+    // --- Data Safety Helper ---
+    function safeParse(id) {
+        try {
+            var text = $('#' + id).text();
+            if (!text || text.trim() === "") return [];
+            return JSON.parse(text);
+        } catch (e) {
+            console.error("JSON parse error for " + id + ":", e);
+            return [];
+        }
+    }
+
+    // --- Data ---
+    var brands         = safeParse('purchBrandsData');
+    var models         = safeParse('purchModelsData');
+    var suppliers      = safeParse('purchSuppliersData');
+    var accCategories  = safeParse('purchAccCategoriesData');
+    var accessories    = safeParse('purchAccessoriesData');
+    var partCategories = safeParse('purchPartCategoriesData');
+    var parts          = safeParse('purchPartsData');
+
+    var stockItems = [];
+    var shCartItems = [];
+    var ndCartItems = [];
+    var rowCounter = 0;
+
+    // --- Tab Switching ---
+    $('.sales-tab').on('click', function () {
+        var target = $(this).data('tab');
+        $('.sales-tab').removeClass('sales-tab--active');
+        $(this).addClass('sales-tab--active');
+        $('.sales-panel').addClass('d-none');
+        
+        var panelId = 'tab' + target.charAt(0).toUpperCase() + target.slice(1);
+        if (target === 'newdevice') panelId = 'tabNewdevice'; // Match lowercase 'd' in HTML
+        
+        var $panel = $('#' + panelId);
+        if ($panel.length) $panel.removeClass('d-none');
+    });
+
+    // --- General Init ---
+    // --- Color Select Logic ---
+    $('#shColorSelect').on('change', function () {
+        var val = $(this).val();
+        if (val === 'DIĞER') $('#shColorOther').removeClass('d-none').val('').focus();
+        else $('#shColorOther').addClass('d-none').val('');
+    });
+    $('#ndColorSelect').on('change', function () {
+        var val = $(this).val();
+        if (val === 'DIĞER') $('#ndColorOther').removeClass('d-none').val('').focus();
+        else $('#ndColorOther').addClass('d-none').val('');
+    });
+
+    // (Currency logic is now handled in tab-specific functions at the end of the file)
+
+    // --- Brand/Model Cascade Helpers ---
+    function setupBrandModelCascade(brandSelId, modelSelId) {
+        var $brand = $('#' + brandSelId), $model = $('#' + modelSelId);
+        $brand.on('change', function() {
+            var brandId = parseInt($(this).val()) || 0;
+            $model.empty().append('<option value="">' + (brandId ? 'Seçiniz' : 'Önce marka seçin') + '</option>');
+            if (brandId) {
+                var filtered = models.filter(function(m) { return m.brandId === brandId; });
+                $.each(filtered, function(i, m) { $model.append($('<option>').val(m.id).text(m.name)); });
+            }
+            $model.trigger('change.select2');
+        });
+    }
+
+    // --- Tab 1: Customer Search ---
+    var customerSearchUrl = '@Url.Action("Search", "Customer")';
+    function initCustomerSearch(prefix) {
+        var $search = $('#' + (prefix ? prefix + 'Customer' : 'customer') + 'SearchInput');
+        var $results = $('#' + (prefix ? prefix + 'Customer' : 'customer') + 'SearchResults');
+        var $clear = $('#' + (prefix ? prefix + 'Customer' : 'customer') + 'ClearBtn');
+        var $fields = $('#' + (prefix ? prefix + 'Customer' : 'customer') + 'SelectedFields');
+        var $name = $('#' + (prefix ? prefix + 'Sel' : 'sel') + 'CustomerName');
+        var $phone = $('#' + (prefix ? prefix + 'Sel' : 'sel') + 'CustomerPhone');
+        var $idNum = $('#' + (prefix ? prefix + 'Sel' : 'sel') + 'CustomerIdNumber');
+        var $custId = prefix === 'nd' ? $('#ndCustomerId') : null;
+        var selected = false;
+        var searchTimeout = null;
+
+        $search.on('input', function() {
+            var q = $(this).val().trim();
+            if (selected || q.length < 2) { $results.removeClass('show').empty(); return; }
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(function() {
+                $.ajax({ url: customerSearchUrl, data: { q: q }, success: function(data) {
+                    $results.empty();
+                    if (!data || data.length === 0) {
+                        $results.append('<div class="dropdown-item text-muted" style="font-size:.8rem;pointer-events:none;"><i class="fa-solid fa-info-circle me-1"></i>Sonuç bulunamadı</div>');
+                    } else {
+                        $.each(data, function(i, c) {
+                            var item = $('<button type="button" class="dropdown-item" style="font-size:.8rem;"></button>');
+                            item.html('<span class="fw-semibold">' + c.fullName + '</span> <span class="text-muted ms-2">' + c.phoneNumber + '</span>');
+                            item.on('click', function() {
+                                selected = true;
+                                $search.val(c.fullName + ' — ' + c.phoneNumber).prop('readonly', true);
+                                $results.removeClass('show').empty(); $clear.removeClass('d-none');
+                                $name.val(c.fullName); $phone.val(c.phoneNumber); $idNum.val('');
+                                if ($custId) $custId.val(c.id);
+                                $fields.show();
+                            });
+                            $results.append(item);
+                        });
+                    }
+                    $results.addClass('show');
+                }});
+            }, 300);
+        });
+
+        $search.on('blur', function() { setTimeout(function() { $results.removeClass('show'); }, 200); });
+        $search.on('focus', function() { if ($results.children().length > 0 && !selected) $results.addClass('show'); });
+        $clear.on('click', function() {
+            selected = false; $search.val('').prop('readonly', false).focus(); $clear.addClass('d-none');
+            $name.val(''); $phone.val(''); $idNum.val(''); if ($custId) $custId.val('');
+            $fields.hide(); $results.empty();
+        });
+    }
+    initCustomerSearch('sh'); // Tab 1
+    initCustomerSearch('nd'); // Tab 3
+
+    // New Customer Toggles
+
+    function setupCustomerToggle(toggleId, searchModeId, newModeId, selFieldsGroup, newFieldsGroup, inputHiddenId) {
+        $('#' + toggleId).on('change', function() {
+            var isNew = this.checked;
+            $('#' + searchModeId).toggleClass('d-none', isNew); 
+            $('#' + newModeId).toggleClass('d-none', !isNew);
+            if (inputHiddenId) $('#' + inputHiddenId).val(isNew);
+            $(selFieldsGroup).prop('disabled', isNew); $(newFieldsGroup).prop('disabled', !isNew);
+        });
+        $(newFieldsGroup).prop('disabled', true);
+    }
+    setupCustomerToggle('shNewCustomerToggle', 'shCustomerSearchMode', 'shCustomerNewMode', '#shCustomerSelectedFields input', '#shCustomerNewMode input', null);
+    setupCustomerToggle('ndNewCustomerToggle', 'ndCustomerSearchMode', 'ndCustomerNewMode', '#ndCustomerSelectedFields input', '#ndCustomerNewMode input', null);
+
+
+    // --- Validation Helpers ---
+    function showFieldError($field, message) {
+        $field.addClass('is-invalid');
+        if (!$field.next('.invalid-feedback.js-validation').length) {
+            $field.after('<div class="invalid-feedback js-validation" style="display:block">' + message + '</div>');
+        }
+    }
+    $(document).on('input change', '.is-invalid', function() { $(this).removeClass('is-invalid').next('.invalid-feedback.js-validation').remove(); });
+
+    // --- Tab 1 Validation ---
+    $('#devicePurchaseForm').on('submit', function (e) {
+        $(this).find('.is-invalid').removeClass('is-invalid').next('.invalid-feedback.js-validation').remove();
+        var errors = [], isNew = $('#shNewCustomerToggle').is(':checked');
+        if (isNew) {
+            var nVal = $('#shNewCustomerName').val();
+            var pVal = $('#shNewCustomerPhone').val();
+            if (!nVal || nVal.trim().length === 0) { showFieldError($('#shNewCustomerName'), 'Ad Soyad giriniz'); errors.push('n'); }
+            if (!pVal || pVal.trim().length === 0) { showFieldError($('#shNewCustomerPhone'), 'Telefon giriniz'); errors.push('p'); }
+        } else {
+            var sVal = $('#shSelCustomerName').val();
+            if (!sVal || sVal.trim().length === 0) { showFieldError($('#shCustomerSearchInput'), 'Müşteri seçiniz'); errors.push('s'); }
+        }
+
+        // Battery validation on submit too
+        var batt = $('#shBattery').val();
+        if (batt) {
+             var b = parseInt(batt);
+             if (b < 1 || b > 100) { showFieldError($('#shBattery'), 'Pil sağlığı 1-100 arasında olmalıdır'); errors.push('bt'); }
+        }
+
+        if (errors.length > 0) e.preventDefault();
+    });
+
+    // --- IMEI Lookup (2. El only) ---
+    var imeiLookupUrl = '@Url.Action("LookupDeviceByImei", "Purchase")';
+
+    function doImeiLookup() {
+        var imei = $('#shImei').val().trim();
+        if (!imei) return;
+        var $msg = $('#shImeiLookupMsg');
+        $msg.removeClass('d-none text-success text-danger').addClass('text-muted').html('<i class="fa-solid fa-spinner fa-spin me-1"></i>Aranıyor...');
+        $.ajax({
+            url: imeiLookupUrl,
+            data: { imei: imei },
+            success: function (data) {
+                if (data && data.found) {
+                    if (data.brandId) {
+                        $('#shBrandSelect').val(data.brandId).trigger('change');
+                        setTimeout(function () {
+                            if (data.modelId) {
+                                $('#shModelSelect').val(data.modelId).trigger('change.select2');
+                            }
+                        }, 200);
+                    }
+                    if (data.storage) { $('#shStorage').val(data.storage).trigger('change'); }
+                    if (data.color) { 
+                        if ($('#shColorSelect option[value="' + data.color + '"]').length > 0) {
+                            $('#shColorSelect').val(data.color);
+                            $('#shColorOther').addClass('d-none').val('');
+                        } else {
+                            $('#shColorSelect').val('DIĞER');
+                            $('#shColorOther').removeClass('d-none').val(data.color);
+                        }
+                    }
+                    if (data.condition) { $('#shCondition').val(data.condition); }
+                    if (data.batteryPercentage != null && data.batteryPercentage !== '') { $('#shBattery').val(data.batteryPercentage); }
+                    if (data.origin) { $('#shOrigin').val(data.origin); }
+                    $('#shHasInvoice').prop('checked', !!data.hasInvoice);
+                    $('#shHasBox').prop('checked', !!data.hasBox);
+                    $('#shHasWarranty').prop('checked', !!data.hasWarranty);
+                    $('#shWarrantyDateWrapper').toggleClass('d-none', !data.hasWarranty);
+                    if (data.warrantyEndDate) { $('#shWarrantyEndDate').val(data.warrantyEndDate); }
+                    var successHtml = '<i class="fa-solid fa-circle-check me-1"></i>Geçmiş kayıt bulundu, bilgiler getirildi.';
+                    successHtml += '<br/><span style="color:#b45309;"><i class="fa-solid fa-triangle-exclamation me-1"></i>Verilerin doğruluğunu teyit edin, kaydı ona göre tamamlayın.</span>';
+                    if (data.lastSoldDate) {
+                        $('#shLastSaleDate').text(data.lastSoldDate);
+                        $('#shLastSalePrice').text(data.lastSoldPrice != null ? data.lastSoldPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ba' : '-');
+                        $('#shLastSaleCard').removeClass('d-none');
+                    } else {
+                        $('#shLastSaleCard').addClass('d-none');
+                    }
+                    $msg.removeClass('d-none text-muted text-danger').addClass('text-success')
+                        .html(successHtml);
+                } else {
+                    $msg.removeClass('d-none text-muted text-success').addClass('text-danger')
+                        .html('<i class="fa-solid fa-circle-xmark me-1"></i>Bu IMEI ile kayıt bulunamadı.');
+                }
+            },
+            error: function () {
+                $msg.removeClass('d-none text-muted text-success').addClass('text-danger')
+                    .html('<i class="fa-solid fa-triangle-exclamation me-1"></i>Arama sırasında hata oluştu.');
+            }
+        });
+    }
+
+    $('#shImeiLookupBtn').on('click', doImeiLookup);
+    $('#shImei').on('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); doImeiLookup(); }
+    });
+    $('#shImei').on('input', function () {
+        $('#shImeiLookupMsg').addClass('d-none');
+        $('#shLastSaleCard').addClass('d-none');
+    });
+
+    $('#shBattery').on('input paste', function() {
+        var val = $(this).val();
+        if (val === "" || val === null) return;
+        var n = parseInt(val);
+        if (isNaN(n)) return;
+        if (n > 100) $(this).val(100);
+        if (n < 1 && val.length > 0) $(this).val(1);
+    });
+
+    // Global Label Cleanup (Remove redundant currency symbols)
+    $('label').each(function() {
+        var $bt = $(this);
+        var html = $bt.html();
+        if (html.includes('(₺)') || html.includes('($)') || html.includes('(TL)') || html.includes('(USD)')) {
+            $bt.html(html.replace(/\(₺\)/g, '').replace(/\(\$\)/g, '').replace(/\(TL\)/g, '').replace(/\(USD\)/g, ''));
+        }
+    });
+
+    // --- Global Population & Select2 ---
+    $.each(brands, function(i, b) { $('#shBrandSelect, #ndBrandSelect').append($('<option>').val(b.id).text(b.name)); });
+    $.each(suppliers, function(i, s) { $('#stockSupplier').append($('<option>').val(s.id).text(s.companyName)); });
+    
+    $('#shHasWarranty').on('change', function() { $('#shWarrantyDateWrapper').toggleClass('d-none', !this.checked); });
+
+    $('#shBrandSelect, #ndBrandSelect').select2($.extend({}, s2opts, { placeholder: 'Marka seçiniz' }));
+    $('#shModelSelect, #ndModelSelect').select2($.extend({}, s2opts, { placeholder: 'Model seçiniz' }));
+    $('#stockSupplier').select2($.extend({}, s2opts, { placeholder: 'Tedarikçi seçiniz' }));
+    $('#stockNewCategory, #ndCategory').select2($.extend({}, s2opts, { placeholder: 'Kategori seçiniz' }));
+    $('#stockNewItem').select2($.extend({}, s2opts, { placeholder: 'Ürün seçiniz' }));
+    $('#ndStorage').select2(s2opts);
+
+    setupBrandModelCascade('shBrandSelect', 'shModelSelect');
+    setupBrandModelCascade('ndBrandSelect', 'ndModelSelect');
+
+    // --- Quick Add Model ---
+    $(document).on('click', '.quick-add-model-btn', function() {
+        var $btn = $(this);
+        var bId = $('#' + $btn.data('brand-select')).val();
+        var mSelId = $btn.data('model-select');
+        var bName = $('#' + $btn.data('brand-select') + ' option:selected').text();
+        
+        if (!bId) { 
+            Swal.fire({ title: 'Hata', text: 'Önce bir marka seçmelisiniz.', icon: 'warning', confirmButtonText: 'Tamam' }); 
+            return; 
+        }
+
+        Swal.fire({
+            title: bName + ' için Yeni Model',
+            input: 'text',
+            inputLabel: 'Model Adı',
+            inputPlaceholder: 'Model adını yazın...',
+            showCancelButton: true,
+            confirmButtonText: 'Ekle',
+            cancelButtonText: 'İptal',
+            showLoaderOnConfirm: true,
+            preConfirm: (name) => {
+                if (!name || name.trim().length === 0) return Swal.showValidationMessage('Model adı boş olamaz');
+                
+                var fd = new FormData();
+                fd.append('brandId', bId);
+                fd.append('modelName', name.trim());
+                
+                var token = $('input[name="__RequestVerificationToken"]').val() || $('meta[name="RequestVerificationToken"]').attr('content');
+
+                return fetch('@Url.Action("CreateQuickModel", "Purchase")', {
+                    method: 'POST',
+                    body: fd,
+                    headers: { 'RequestVerificationToken': token }
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error('Sunucu hatası: ' + response.statusText);
+                    return response.json();
+                })
+                .then(data => {
+                    if (!data.success) throw new Error(data.message || 'Model eklenemedi.');
+                    return data;
+                })
+                .catch(error => {
+                    console.error('Quick Add Model Error:', error);
+                    Swal.showValidationMessage(`Hata: ${error.message}`);
+                });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then((result) => {
+            if (result.isConfirmed) {
+                var newModel = result.value;
+                var modelObj = {
+                    id: newModel.id || newModel.Id,
+                    name: (newModel.name || newModel.Name).trim(),
+                    brandId: parseInt(newModel.brandId || newModel.BrandId)
+                };
+                
+                // Add to global models array
+                models.push(modelObj);
+                
+                // Sync ALL model selects that use this brand
+                $('.quick-add-model-btn[data-brand-select="' + $btn.data('brand-select') + '"]').each(function() {
+                     var targetId = $(this).data('model-select');
+                     var $target = $('#' + targetId);
+                     var newOption = new Option(modelObj.name, modelObj.id, true, true);
+                     $target.append(newOption).trigger('change');
+                });
+                
+                Swal.fire({ title: 'Başarılı!', text: `${modelObj.name} modeli başarıyla eklendi ve seçildi.`, icon: 'success', timer: 2000, showConfirmButton: false });
+            }
+        });
+    });
+
+    // --- Quick Add Category (Accessory/Part) ---
+    $('#quickAddStockCategoryBtn').on('click', function() {
+        var t = $('#stockItemType').val();
+        if (!t) { Swal.fire('Hata', 'Önce ürün tipi seçmelisiniz.', 'warning'); return; }
+        
+        var title = t === 'Aksesuar' ? 'Yeni Aksesuar Kategorisi' : 'Yeni Yedek Parça Kategorisi';
+        var action = t === 'Aksesuar' ? '@Url.Action("CreateQuickAccessoryCategory", "Purchase")' : '@Url.Action("CreateQuickPartCategory", "Purchase")';
+
+        Swal.fire({
+            title: title,
+            input: 'text',
+            inputLabel: 'Kategori Adı',
+            inputPlaceholder: 'Kategori adını yazın...',
+            showCancelButton: true,
+            confirmButtonText: 'Ekle',
+            cancelButtonText: 'İptal',
+            showLoaderOnConfirm: true,
+            preConfirm: (name) => {
+                if (!name || name.trim().length === 0) return Swal.showValidationMessage('Kategori adı boş olamaz');
+                var fd = new FormData();
+                fd.append('name', name.trim());
+                var token = $('input[name="__RequestVerificationToken"]').val() || $('meta[name="RequestVerificationToken"]').attr('content') || '';
+                var headers = {}; if (token) headers['RequestVerificationToken'] = token;
+                return fetch(action, { method: 'POST', body: fd, headers: headers })
+                .then(r => r.ok ? r.json() : Promise.reject('Sunucu hatası'))
+                .then(d => d.success ? d : Promise.reject(d.message || 'Hata oluştu'))
+                .catch(e => Swal.showValidationMessage(e));
+            }
+        }).then((res) => {
+            if (res.isConfirmed) {
+                var newCat = { id: res.value.id, name: res.value.name };
+                if (t === 'Aksesuar') accCategories.push(newCat); else partCategories.push(newCat);
+                var $sel = $('#stockNewCategory');
+                $sel.append(new Option(newCat.name, newCat.id, true, true)).trigger('change');
+                Swal.fire({ title: 'Başarılı!', text: 'Kategori eklendi.', icon: 'success', timer: 1500, showConfirmButton: false });
+            }
+        });
+    });
+
+    // --- Quick Add Item (Accessory/Part) ---
+    $('#quickAddStockItemBtn').on('click', function() {
+        var t = $('#stockItemType').val();
+        var cid = parseInt($('#stockNewCategory').val()) || 0;
+        if (!t || !cid) { Swal.fire('Hata', 'Önce ürün tipi ve kategori seçmelisiniz.', 'warning'); return; }
+        
+        var cName = $('#stockNewCategory option:selected').text();
+        var title = t === 'Aksesuar' ? cName + ' için Yeni Aksesuar' : cName + ' için Yeni Yedek Parça';
+        var action = t === 'Aksesuar' ? '@Url.Action("CreateQuickAccessory", "Purchase")' : '@Url.Action("CreateQuickPart", "Purchase")';
+
+        Swal.fire({
+            title: title,
+            input: 'text',
+            inputLabel: 'Ürün Adı',
+            inputPlaceholder: 'Ürün adını yazın...',
+            showCancelButton: true,
+            confirmButtonText: 'Ekle',
+            cancelButtonText: 'İptal',
+            showLoaderOnConfirm: true,
+            preConfirm: (name) => {
+                if (!name || name.trim().length === 0) return Swal.showValidationMessage('Ürün adı boş olamaz');
+                var fd = new FormData();
+                fd.append('categoryId', cid);
+                fd.append('name', name.trim());
+                var token = $('input[name="__RequestVerificationToken"]').val() || $('meta[name="RequestVerificationToken"]').attr('content') || '';
+                var headers = {}; if (token) headers['RequestVerificationToken'] = token;
+                return fetch(action, { method: 'POST', body: fd, headers: headers })
+                .then(r => r.ok ? r.json() : Promise.reject('Sunucu hatası'))
+                .then(d => d.success ? d : Promise.reject(d.message || 'Hata oluştu'))
+                .catch(e => Swal.showValidationMessage(e));
+            }
+        }).then((res) => {
+            if (res.isConfirmed) {
+                var newItem = { id: res.value.id, name: res.value.name, categoryId: res.value.categoryId, categoryName: cName, stockQuantity: 0, purchasePrice: 0, salePrice: 0 };
+                if (t === 'Aksesuar') accessories.push(newItem); else parts.push(newItem);
+                var $sel = $('#stockNewItem');
+                $sel.append(new Option(newItem.name + ' (Stok: 0)', newItem.id, true, true)).trigger('change');
+                Swal.fire({ title: 'Başarılı!', text: 'Ürün eklendi.', icon: 'success', timer: 1500, showConfirmButton: false });
+            }
+        });
+    });
+
+    // --- Quick Add Supplier ---
+    $('#quickAddSupplierBtn').on('click', function() {
+        Swal.fire({
+            title: 'Yeni Tedarikçi Ekle',
+            html:
+                '<div class="mb-3 text-start"><label class="form-label small">Firma Adı *</label><input id="swal-supplier-name" class="form-control form-control-sm" placeholder="Firma adı"></div>' +
+                '<div class="mb-3 text-start"><label class="form-label small">İletişim Kişisi</label><input id="swal-supplier-contact" class="form-control form-control-sm" placeholder="İletişim kişisi (opsiyonel)"></div>' +
+                '<div class="mb-3 text-start"><label class="form-label small">Telefon</label><input id="swal-supplier-phone" class="form-control form-control-sm" placeholder="Telefon (opsiyonel)"></div>' +
+                '<div class="mb-0 text-start"><label class="form-label small">Tedarikçi Tipi</label><select id="swal-supplier-type" class="form-select form-select-sm"><option value="2">Her İkisi</option><option value="0">Aksesuar</option><option value="1">Yedek Parça</option></select></div>',
+            focusConfirm: false,
+            showCancelButton: true,
+            confirmButtonText: 'Ekle',
+            cancelButtonText: 'İptal',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                var name = $('#swal-supplier-name').val();
+                if (!name || name.trim().length === 0) return Swal.showValidationMessage('Firma adı zorunludur');
+                
+                var fd = new FormData();
+                fd.append('companyName', name.trim());
+                fd.append('contactPerson', $('#swal-supplier-contact').val());
+                fd.append('phone', $('#swal-supplier-phone').val());
+                fd.append('supplierType', $('#swal-supplier-type').val());
+                
+                var token = $('input[name="__RequestVerificationToken"]').val() || $('meta[name="RequestVerificationToken"]').attr('content');
+                return fetch('@Url.Action("CreateQuickSupplier", "Purchase")', { method: 'POST', body: fd, headers: { 'RequestVerificationToken': token } })
+                .then(r => r.ok ? r.json() : Promise.reject('Sunucu hatası'))
+                .then(d => d.success ? d : Promise.reject(d.message || 'Hata oluştu'))
+                .catch(e => Swal.showValidationMessage(e));
+            }
+        }).then((res) => {
+            if (res.isConfirmed) {
+                var newSup = { id: res.value.id, companyName: res.value.companyName, supplierType: res.value.supplierType };
+                suppliers.push(newSup);
+                var $sel = $('#stockSupplier');
+                $sel.append(new Option(newSup.companyName, newSup.id, true, true)).trigger('change');
+                Swal.fire({ title: 'Başarılı!', text: 'Tedarikçi eklendi.', icon: 'success', timer: 1500, showConfirmButton: false });
+            }
+        });
+    });
+
+    // --- Photos (Updated) ---
+    $('.purch-photo-file').on('change', function() {
+        var f = this.files[0]; if (!f) return;
+        var nameId = this.id.replace('input', ''); // e.g. inputPhotoFront -> PhotoFront
+        var $prev = $('#prev' + nameId);
+        var $cont = $('#cont' + nameId);
+        var rd = new FileReader();
+        rd.onload = (e) => { 
+            $prev.find('img').attr('src', e.target.result); 
+            $prev.removeClass('d-none'); 
+            $cont.addClass('d-none'); 
+        };
+        rd.readAsDataURL(f);
+    });
+
+    $('.purch-photo-rem').on('click', function() {
+        var nameId = $(this).data('target');
+        $('#input' + nameId).val('');
+        $('#prev' + nameId).addClass('d-none').find('img').attr('src', '');
+        $('#cont' + nameId).removeClass('d-none');
+    });
+
+    // --- Tab 3 Extra: event bindings moved to consolidated section below ---
+
+    $('#newDevicePurchaseForm').on('submit', function(e) {
+        $(this).find('.is-invalid').removeClass('is-invalid').next('.invalid-feedback.js-validation').remove();
+        var errs = [], isNew = $('#ndNewCustomerToggle').is(':checked');
+        
+        if (isNew) {
+            var nVal = $('#ndNewCustomerName').val();
+            var pVal = $('#ndNewCustomerPhone').val();
+            if (!nVal || nVal.trim().length === 0) { showFieldError($('#ndNewCustomerName'), 'Ad Soyad giriniz'); errs.push('n'); }
+            if (!pVal || pVal.trim().length === 0) { showFieldError($('#ndNewCustomerPhone'), 'Telefon giriniz'); errs.push('p'); }
+        } else {
+            // Optional search check
+        }
+
+        if (!$('#ndBrandSelect').val()) { showFieldError($('#ndBrandSelect'), 'Marka seçiniz'); errs.push('b'); }
+        if (!$('#ndModelSelect').val()) { showFieldError($('.quick-add-model-btn[data-model-select="ndModelSelect"]'), 'Model seçiniz'); errs.push('m'); }
+        if (errs.length > 0) e.preventDefault();
+    });
+
+    // --- Tab 2: Stock Logic ---
+    $('#stockItemType').on('change', function() {
+        var t = $(this).val(), $cs = $('#stockNewCategory').empty().append('<option value="">Seçiniz</option>');
+        $('#stockNewItem').empty().append('<option value="">Önce kategori seçin</option>');
+        if (!t) {
+            $('#stockItemsEmpty').removeClass('d-none');
+            $('#stockItemsContainer').addClass('d-none');
+            return;
+        }
+        
+        $('#stockItemsEmpty').addClass('d-none');
+        $('#stockItemsContainer').removeClass('d-none');
+
+        // Satış Fiyatı alanı sadece Aksesuar için görünsün
+        if (t === 'Aksesuar') {
+            $('#stockSalePriceCol').removeClass('d-none');
+        } else {
+            $('#stockSalePriceCol').addClass('d-none');
+            $('#stockNewSalePrice').val('');
+        }
+
+        var cats = t === 'Aksesuar' ? accCategories : partCategories;
+        $.each(cats, function(i, c) { $cs.append($('<option>').val(c.id).text(c.name)); });
+        $('#stockNewCategory, #stockNewItem').trigger('change.select2');
+    });
+
+    $('#stockNewCategory').on('change', function() {
+        var cid = parseInt($(this).val())||0, t = $('#stockItemType').val(), $is = $('#stockNewItem').empty().append('<option value="">Seçiniz</option>');
+        if (cid) {
+            var items = t === 'Aksesuar' ? accessories : parts;
+            items.filter(it => it.categoryId === cid).forEach(it => $is.append($('<option>').val(it.id).text(it.name + ' (Stok: ' + it.stockQuantity + ')')));
+        }
+        $is.trigger('change.select2');
+    });
+
+    function addStockItem() {
+        var t = $('#stockItemType').val(), id = parseInt($('#stockNewItem').val())||0, q = parseInt($('#stockNewQty').val())||0, c = parseFloat($('#stockNewCost').val())||0;
+        var sp = t === 'Aksesuar' ? (parseFloat($('#stockNewSalePrice').val())||0) : 0;
+        if (!id || q <= 0) return;
+        var list = t === 'Aksesuar' ? accessories : parts, it = list.find(x => x.id === id);
+        if (!it) return;
+        var cost = c > 0 ? c : it.purchasePrice;
+        stockItems.push({ rowId: ++rowCounter, type: 'stock', id: it.id, name: it.name, categoryName: it.categoryName || $('#stockNewCategory option:selected').text(), itemType: t, qty: q, cost: cost, salePrice: sp, total: q * cost, currentAvgCost: it.purchasePrice, currentStock: it.stockQuantity });
+        $('#stockNewQty').val(1); $('#stockNewCost').val(''); $('#stockNewSalePrice').val(''); $('#stockNewItem').val('').trigger('change.select2');
+        renderAllItems();
+    }
+    $('#stockConfirmAddBtn').on('click', addStockItem);
+    $('#stockClearAllBtn').on('click', () => { stockItems = []; renderAllItems(); });
+
+    function removeItem(rid) { stockItems = stockItems.filter(x => x.rowId !== rid); renderAllItems(); }
+
+    function getCurrencySymbol() { return $('#stockCurrency').val() === 'USD' ? '$' : '₺'; }
+
+    function renderAllItems() {
+        var $rows = $('#stockItemRows').empty(), $cart = $('#stockCartItems').empty();
+        $('#stockPurchaseForm').find('input[name="itemIds"], input[name="quantities"], input[name="unitCosts"], input[name="salePrices"], input[name="itemTypes"]').remove();
+        var totalQty = 0, grandTotal = 0, sym = getCurrencySymbol();
+
+        stockItems.forEach(it => {
+            totalQty += it.qty; grandTotal += it.total;
+            var ic = it.itemType === 'Aksesuar' ? 'fa-headphones' : 'fa-microchip';
+            var icStyle = it.itemType === 'Aksesuar' ? 'background:rgba(245,158,11,.1);color:#f59e0b;' : 'background:rgba(59,130,246,.1);color:#3b82f6;';
+            
+            var $r = $('<div class="d-flex align-items-center gap-2 p-2 mb-2 rounded" style="background:var(--surface-hover);border:1px solid var(--border-light);font-size:.8125rem"></div>');
+            $r.html('<div class="flex-fill"><span class="fw-semibold">'+it.name+'</span><br><span class="text-muted" style="font-size:.7rem;">'+it.categoryName+' · '+it.itemType+'</span></div>' +
+                   '<div class="text-center" style="min-width:50px"><span class="text-muted" style="font-size:.7rem;">Adet</span><br><span class="fw-semibold">'+it.qty+'</span></div>' +
+                   '<div class="text-end" style="min-width:70px"><span class="text-muted" style="font-size:.7rem;">Birim</span><br><span class="fw-semibold">'+sym+it.cost.toFixed(2)+'</span></div>' +
+                   '<div class="text-end" style="min-width:80px"><span class="text-muted" style="font-size:.7rem;">Toplam</span><br><span class="fw-bold" style="color:var(--primary);">'+sym+it.total.toFixed(2)+'</span></div>');
+            var $del = $('<button type="button" class="btn btn-sm btn-outline-danger ms-2"><i class="fa-solid fa-trash"></i></button>').on('click', () => removeItem(it.rowId));
+            $r.append($del); $rows.append($r);
+
+            var $ci = $('<div style="display:flex;align-items:center;gap:.75rem;padding:.65rem .75rem;border-bottom:1px solid var(--border-light);font-size:.8rem"></div>');
+            $ci.append($('<div style="width:32px;height:32px;border-radius:.5rem;display:flex;align-items:center;justify-content:center;font-size:.75rem;flex-shrink:0"></div>').css('cssText', icStyle).html('<i class="fa-solid '+ic+'"></i>'));
+            var cartMeta = it.qty+' adet \u00b7 '+sym+it.cost.toFixed(2)+'/adet';
+            if (it.itemType === 'Aksesuar' && it.salePrice > 0) cartMeta += ' \u00b7 Sat\u0131\u015f: '+sym+it.salePrice.toFixed(2);
+            $ci.append($('<div style="flex:1;min-width:0"></div>').html('<div class="fw-semibold" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+it.name+'</div><div style="font-size:.7rem;color:var(--text-muted);">'+cartMeta+'</div>'));
+            $ci.append($('<div style="font-weight:700;white-space:nowrap;color:var(--primary)"></div>').text(sym+it.total.toFixed(2)));
+            var $cdel = $('<button type="button" style="width:24px;height:24px;border-radius:50%;border:none;background:rgba(239,68,68,.08);color:var(--danger);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.65rem;flex-shrink:0"><i class="fa-solid fa-xmark"></i></button>').on('click', () => removeItem(it.rowId));
+            $ci.append($cdel); $cart.append($ci);
+
+            $('#stockPurchaseForm').append($('<input type="hidden" name="itemIds">').val(it.id), $('<input type="hidden" name="quantities">').val(it.qty), $('<input type="hidden" name="unitCosts">').val(it.cost), $('<input type="hidden" name="salePrices">').val(it.salePrice || 0), $('<input type="hidden" name="itemTypes">').val(it.itemType));
+        });
+
+        $('#stockBadge').toggleClass('d-none', stockItems.length === 0).text(stockItems.length);
+        $('#stockCartEmpty').toggleClass('d-none', stockItems.length > 0);
+        $('#stockSubmitBtn').prop('disabled', stockItems.length === 0);
+        $('#stockSummaryCount').text(stockItems.length); $('#stockSummaryQty').text(totalQty);
+        $('#stockGrandTotal').text(sym + grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 }));
+    }
+
+    // Scanner
+    var $si = $('#purchBarcodeScannerInput');
+    function focusScanner() { if (!document.activeElement || !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { if ($si.length) $si[0].focus({ preventScroll: true }); } }
+    $(document).on('click focusout', () => setTimeout(focusScanner, 100));
+    $si.on('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); var c = $si.val().trim(); $si.val(''); if (c) handleScan(c); } });
+
+    function handleScan(code) {
+        if ($('#tabStock').hasClass('d-none')) return Swal.fire('Hata', 'Barkod tarama stok sekmesinde çalışır', 'info');
+        $.ajax({ url: '@Url.Action("Lookup", "Barcode")', data: { barcodeNumber: code }, success: function(d) {
+            if (!d || !d.found) return Swal.fire('Hata', 'Ürün bulunamadı', 'error');
+            var list = d.productType === 'accessory' ? accessories : parts, it = list.find(x => x.id === d.id);
+            if (!it) return;
+            var ex = stockItems.find(x => x.id === it.id && x.itemType === (d.productType === 'accessory' ? 'Aksesuar' : 'YedekParca'));
+            if (ex) { ex.qty++; ex.total = ex.qty * ex.cost; }
+            else stockItems.push({ rowId: ++rowCounter, id: it.id, name: it.name, categoryName: it.categoryName, itemType: d.productType === 'accessory' ? 'Aksesuar' : 'YedekParca', qty: 1, cost: it.purchasePrice, salePrice: 0, total: it.purchasePrice });
+            renderAllItems();
+        }});
+    }
+
+    // Deferred & Exchange Rate Tabs 1 & 2
+    $('#stockIsDeferred').on('change', function() { $('#stockDueDateWrapper').toggleClass('d-none', !this.checked); updateStockExchangeRateVisibility(); });
+    function updateStockExchangeRateVisibility() {
+        var isUsd = $('#stockCurrency').val() === 'USD', isDef = $('#stockIsDeferred').is(':checked');
+        $('#stockExchangeRateWrapper').toggleClass('d-none', !(isUsd && !isDef));
+        updateStockTlCalc();
+    }
+    function updateStockTlCalc() {
+        var r = parseFloat($('#stockExchangeRate').val())||0, totalText = $('#stockGrandTotal').text().replace(/[^0-9.,]/g,'').replace('.','').replace(',','.');
+        var total = parseFloat(totalText)||0;
+        if ($('#stockCurrency').val() === 'USD' && !$('#stockIsDeferred').is(':checked') && r > 0) {
+            $('#stockTlCalcValue').text('₺' + (total*r).toLocaleString('tr-TR'));
+            $('#stockTlCalcDisplay').removeClass('d-none');
+        } else $('#stockTlCalcDisplay').addClass('d-none');
+        
+        // Update Stock UI placeholders and labels if needed (clean)
+        var symbol = $('#stockCurrency').val() === 'USD' ? '$' : '₺';
+        $('#stockNewCost').attr('placeholder', '0.00 ' + symbol);
+    }
+    $('#stockExchangeRate').on('input', updateStockTlCalc);
+    $('#stockCurrency').on('change', function() { updateStockExchangeRateVisibility(); renderAllItems(); });
+
+    // --- Tab 1 Currency/Exchange logic ---
+    $('#shIsDeferred').on('change', function() { $('#shDueDateWrapper').toggleClass('d-none', !this.checked); updateShExchangeRateVisibility(); });
+
+    // --- UI Helpers for Exchange Rate & TL Calc ---
+    function updateNdExchangeRateVisibility() {
+        var isUsd = $('.nd-currency-radio:checked').val() === 'USD', isDef = $('#ndIsDeferred').is(':checked');
+        $('#ndExchangeRateWrapper').toggleClass('d-none', !(isUsd && !isDef));
+        $('#ndExchangeRate').prop('required', isUsd && !isDef);
+        updateNdTlCalc();
+        renderNdCart();
+    }
+    function updateNdTlCalc() {
+        var p = parseFloat($('#ndPurchasePrice').val())||0, r = parseFloat($('#ndExchangeRate').val())||0;
+        var isUsd = $('.nd-currency-radio:checked').val() === 'USD', isDef = $('#ndIsDeferred').is(':checked');
+        if (isUsd && !isDef && r > 0) {
+            $('#ndTlCalcValue').text('₺' + (p*r).toLocaleString('tr-TR'));
+            $('#ndTlCalcDisplay').removeClass('d-none');
+        } else $('#ndTlCalcDisplay').addClass('d-none');
+    }
+
+    function updateShExchangeRateVisibility() {
+        var isUsd = $('.sh-currency-radio:checked').val() === 'USD', isDef = $('#shIsDeferred').is(':checked');
+        $('#shExchangeRateWrapper').toggleClass('d-none', !(isUsd && !isDef));
+        $('#shExchangeRate').prop('required', isUsd && !isDef);
+        updateShTlCalc();
+        renderShCart();
+    }
+    function updateShTlCalc() {
+        var p = parseFloat($('#shPurchasePrice').val())||0, r = parseFloat($('#shExchangeRate').val())||0;
+        var isUsd = $('.sh-currency-radio:checked').val() === 'USD', isDef = $('#shIsDeferred').is(':checked');
+        if (isUsd && !isDef && r > 0) {
+            $('#shTlCalcValue').text('₺' + (p*r).toLocaleString('tr-TR'));
+            $('#shTlCalcDisplay').removeClass('d-none');
+        } else $('#shTlCalcDisplay').addClass('d-none');
+    }
+    $('.sh-currency-radio').on('change', updateShExchangeRateVisibility);
+    $('.nd-currency-radio').on('change', updateNdExchangeRateVisibility);
+    $('#shExchangeRate, #shPurchasePrice').on('input', updateShTlCalc);
+    $('#ndExchangeRate, #ndPurchasePrice').on('input', updateNdTlCalc);
+    $('#ndIsDeferred').on('change', function() { $('#ndDueDateWrapper').toggleClass('d-none', !this.checked); updateNdExchangeRateVisibility(); });
+    // --- End UI Helpers ---
+
+    // --- Tab 1: Second-Hand Device Cart Logic ---
+    function renderShCart() {
+        var $items = $('#shCartItems').empty();
+        var $empty = $('#shCartEmpty');
+        var total = 0;
+        var isUsd = $('.sh-currency-radio:checked').val() === 'USD';
+        var isDef = $('#shIsDeferred').is(':checked');
+        var rate = parseFloat($('#shExchangeRate').val()) || 0;
+        var sym = isUsd ? '$' : '₺';
+
+        if (shCartItems.length === 0) {
+            $empty.removeClass('d-none');
+            $('#shSubmitBtn').prop('disabled', true);
+        } else {
+            $empty.addClass('d-none');
+            $('#shSubmitBtn').prop('disabled', false);
+            
+            $.each(shCartItems, function(i, it) {
+                total += it.purchasePrice;
+                var $row = $('<div class="d-flex align-items-center gap-2 p-2 mb-2 rounded" style="background:var(--surface-hover);border:1px solid var(--border-light);font-size:.8rem"></div>');
+                
+                var brandObj = brands.find(b => b.id == it.brandId);
+                var brandName = brandObj ? brandObj.name : 'Belirsiz';
+                var modelName = it.modelText;
+                
+                $row.html('<div class="flex-fill"><div class="fw-bold">' + brandName + ' ' + modelName + '</div>' +
+                          '<div class="text-muted small">' + it.imei + ' · ' + it.storage + ' · ' + it.condition + '</div></div>' +
+                          '<div class="text-end fw-bold text-primary" style="min-width:80px">' + sym + it.purchasePrice.toLocaleString('tr-TR', {minimumFractionDigits:2}) + '</div>');
+                
+                var $del = $('<button type="button" class="btn btn-sm btn-outline-danger ms-2"><i class="fa-solid fa-trash"></i></button>');
+                $del.on('click', function() { shCartItems.splice(i, 1); renderShCart(); });
+                
+                $row.append($del);
+                $items.append($row);
+            });
+        }
+        
+        $('#shCartBadge').text(shCartItems.length);
+        $('#shSummaryCount').text(shCartItems.length);
+        
+        if (isUsd && !isDef && rate > 0) {
+            $('#shGrandTotal').html('<span style="font-size:1rem;color:var(--text-secondary)">$' + total.toLocaleString('tr-TR', {minimumFractionDigits:2}) + '</span><br>₺' + (total * rate).toLocaleString('tr-TR', {minimumFractionDigits:2}));
+        } else {
+            $('#shGrandTotal').text(sym + total.toLocaleString('tr-TR', {minimumFractionDigits:2}));
+        }
+    }
+
+    $('#shAddDeviceBtn').on('click', function() {
+        var isNew = $('#shNewCustomerToggle').is(':checked');
+        var bId = $('#shBrandSelect').val();
+        var mId = $('#shModelSelect').val();
+        var imei = $('#shImei').val();
+        var cond = $('#shCondition').val();
+        var stor = $('#shStorage').val();
+        var batt = $('#shBattery').val();
+        var price = parseFloat($('#shPurchasePrice').val());
+        
+        var errors = [];
+        if (!bId) { showFieldError($('#shBrandSelect'), 'Marka seçiniz'); errors.push('b'); }
+        if (!mId) { showFieldError($('#shModelSelect'), 'Model seçiniz'); errors.push('m'); }
+        var shOriginVal = $('#shOrigin').val();
+        if (shOriginVal !== 'Yurtdışı' && !imei) { showFieldError($('#shImei'), 'IMEI giriniz'); errors.push('i'); }
+        var battVal = parseInt(batt);
+        if (!batt || isNaN(battVal) || battVal < 1 || battVal > 100) { showFieldError($('#shBattery'), 'Pil sağlığı 1-100 arasında olmalıdır'); errors.push('bt'); }
+        if (isNaN(price) || price <= 0) { showFieldError($('#shPurchasePrice'), 'Geçerli fiyat giriniz'); errors.push('p'); }
+        
+        if (errors.length > 0) return;
+
+        var newItem = {
+            brandId: bId,
+            modelId: mId,
+            modelText: $('#shModelSelect option:selected').text(),
+            imei: imei,
+            condition: cond,
+            origin: $('#shOrigin').val(),
+            storage: stor,
+            color: $('#shColorSelect').val() === 'DIĞER' ? $('#shColorOther').val() : $('#shColorSelect').val(),
+            batteryPercentage: batt,
+            purchasePrice: price,
+            salePrice: parseFloat($('#shSalePrice').val()) || 0,
+            additionalCost: parseFloat($('#shAdditionalCost').val()) || 0,
+            hasInvoice: $('#shHasInvoice').is(':checked'),
+            hasBox: $('#shHasBox').is(':checked'),
+            hasWarranty: $('#shHasWarranty').is(':checked'),
+            warrantyEndDate: $('#shWarrantyEndDate').val() || null,
+            notes: $('#shNotes').val() || '',
+            // Seller Info (captured per purchase at submission, but kept here for reference if needed)
+            customerEmail: isNew ? $('#shNewCustomerEmail').val() : '',
+            customerIdNumber: isNew ? $('#shNewCustomerIdNumber').val() : $('#shSelCustomerIdNumber').val(),
+            // Capture files
+            devicePhoto1: $('#shPhoto1')[0].files[0],
+            devicePhoto2: $('#shPhoto2')[0].files[0]
+        };
+
+        shCartItems.push(newItem);
+        renderShCart();
+        
+        // Clear ALL device fields but KEEP Seller info
+        $('#shBrandSelect, #shModelSelect').val('').trigger('change.select2');
+        $('#shImei, #shColorOther, #shBattery, #shPurchasePrice, #shSalePrice, #shAdditionalCost, #shNotes, #shWarrantyEndDate').val('');
+        $('#shColorSelect').val('');
+        $('#shCondition').val($('#shCondition option:first').val());
+        $('#shOrigin').val($('#shOrigin option:first').val());
+        $('#shStorage').val('128GB');
+        $('#shHasInvoice, #shHasBox, #shHasWarranty').prop('checked', false);
+        $('#shWarrantyDateWrapper').addClass('d-none');
+        $('#shPhoto1, #shPhoto2').val('');
+        
+        // Keep Seller info visible but reset only if needed (usually kept for bulk)
+        // We also need to capture EMAIL during submission
+        
+        // Keep ID photos as they are part of seller info, but they will be captured per-item anyway
+        // Or should we clear them? Usually seller photos are uploaded once.
+        
+        Swal.fire({ title: 'Eklendi', text: 'Cihaz listeye eklendi.', icon: 'success', timer: 1000, showConfirmButton: false });
+    });
+
+    $('#shSubmitBtn').on('click', function() {
+        if (shCartItems.length === 0) return;
+        
+        var isNew = $('#shNewCustomerToggle').is(':checked');
+        var custName = isNew ? $('#shNewCustomerName').val() : $('#shSelCustomerName').val();
+        var custPhone = isNew ? $('#shNewCustomerPhone').val() : $('#shSelCustomerPhone').val();
+        
+        if (!custName || !custName.trim()) {
+            Swal.fire('Hata', 'Müşteri/Satıcı adı giriniz.', 'warning');
+            return;
+        }
+        if (!custPhone || !custPhone.trim()) {
+            Swal.fire('Hata', 'Müşteri/Satıcı telefonu giriniz.', 'warning');
+            return;
+        }
+
+        // Vadeli alım -> vade tarihi zorunlu
+        var isDeferred = $('#shIsDeferred').is(':checked');
+        if (isDeferred) {
+            var dueDate = $('#shDueDate').val();
+            if (!dueDate) {
+                Swal.fire('Hata', 'Vadeli alım seçildi, lütfen vade tarihini giriniz.', 'warning');
+                return;
+            }
+        }
+
+        var fd = new FormData();
+        var token = $('input[name="__RequestVerificationToken"]').val();
+        fd.append('__RequestVerificationToken', token);
+        
+        fd.append('CustomerName', custName.trim());
+        fd.append('CustomerPhone', custPhone.trim());
+        fd.append('CustomerEmail', isNew ? ($('#shNewCustomerEmail').val() || '') : '');
+        fd.append('CustomerIdNumber', isNew ? ($('#shNewCustomerIdNumber').val() || '') : ($('#shSelCustomerIdNumber').val() || ''));
+        fd.append('CustomerAddress', isNew ? ($('#shNewCustomerAddress').val() || '') : ($('#shSelCustomerAddress').val() || ''));
+        fd.append('IsNewCustomer', isNew);
+        fd.append('IsDeferred', isDeferred);
+        fd.append('DueDate', isDeferred ? $('#shDueDate').val() : '');
+        fd.append('Currency', $('.sh-currency-radio:checked').val() || 'TL');
+        var exRate = $('#shExchangeRate').val();
+        if (exRate) fd.append('ExchangeRate', exRate);
+        fd.append('Notes', $('#shNotesMaster').val() || '');
+
+        $.each(shCartItems, function(i, it) {
+            fd.append('Items[' + i + '].DeviceDto.BrandId', it.brandId);
+            fd.append('Items[' + i + '].DeviceDto.ModelId', it.modelId);
+            fd.append('Items[' + i + '].DeviceDto.IMEI', it.imei);
+            fd.append('Items[' + i + '].DeviceDto.Condition', it.condition);
+            fd.append('Items[' + i + '].DeviceDto.Origin', it.origin);
+            fd.append('Items[' + i + '].DeviceDto.Storage', it.storage);
+            fd.append('Items[' + i + '].DeviceDto.Color', it.color);
+            fd.append('Items[' + i + '].DeviceDto.BatteryPercentage', it.batteryPercentage);
+            fd.append('Items[' + i + '].DeviceDto.PurchasePrice', it.purchasePrice);
+            fd.append('Items[' + i + '].DeviceDto.SalePrice', it.salePrice);
+            fd.append('Items[' + i + '].DeviceDto.AdditionalCost', it.additionalCost);
+            fd.append('Items[' + i + '].DeviceDto.HasInvoice', it.hasInvoice);
+            fd.append('Items[' + i + '].DeviceDto.HasBox', it.hasBox);
+            fd.append('Items[' + i + '].DeviceDto.HasWarranty', it.hasWarranty);
+            if (it.warrantyEndDate) fd.append('Items[' + i + '].DeviceDto.WarrantyEndDate', it.warrantyEndDate);
+            
+            fd.append('Items[' + i + '].DeviceDto.Notes', it.notes || '');
+
+            if (it.devicePhoto1) fd.append('Items[' + i + '].DevicePhoto1', it.devicePhoto1);
+            if (it.devicePhoto2) fd.append('Items[' + i + '].DevicePhoto2', it.devicePhoto2);
+
+            // Identity photos (same for all items from the shared seller)
+            var idFrontFile = $('#shIdentityFront')[0].files[0];
+            var idBackFile = $('#shIdentityBack')[0].files[0];
+            if (idFrontFile) fd.append('Items[' + i + '].IdentityFrontPhoto', idFrontFile);
+            if (idBackFile) fd.append('Items[' + i + '].IdentityBackPhoto', idBackFile);
+        });
+
+        Swal.fire({ title: 'İşleniyor...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+
+        $.ajax({
+            url: '@Url.Action("PurchaseBulkDevice", "Purchase")',
+            type: 'POST',
+            data: fd,
+            processData: false,
+            contentType: false,
+            success: function(res) {
+                Swal.close();
+                if (res && res.success) {
+                    var deviceIdsStr = (res.deviceIds || []).join(',');
+                    Swal.fire({
+                        title: 'Başarılı!',
+                        text: res.message || 'Alım kaydedildi.',
+                        icon: 'success',
+                        showCancelButton: true,
+                        confirmButtonText: '🖨️ Alım Tutanağı Yazdır',
+                        cancelButtonText: 'Kapat',
+                        confirmButtonColor: '#3b82f6'
+                    }).then(function(result) {
+                        if (result.isConfirmed && deviceIdsStr) {
+                            window.open('@Url.Action("Receipt", "Purchase")' + '?deviceIds=' + encodeURIComponent(deviceIdsStr), '_blank');
+                            window.location.reload();
+                        } else {
+                            window.location.reload();
+                        }
+                    });
+                } else {
+                    Swal.fire('Hata', (res && res.message) || 'Bilinmeyen hata oluştu.', 'error');
+                }
+            },
+            error: function(xhr) {
+                var msg = 'İşlem sırasında bir hata oluştu.';
+                try { if (xhr.responseText) msg += '\n' + xhr.responseText.substring(0, 200); } catch(e) {}
+                Swal.fire('Hata', msg, 'error');
+            }
+        });
+    });
+
+    // --- Tab 3: New Device Cart Logic ---
+    function renderNdCart() {
+        var $items = $('#ndCartItems').empty();
+        var $empty = $('#ndCartEmpty');
+        var total = 0;
+        var isUsd = $('.nd-currency-radio:checked').val() === 'USD';
+        var isDef = $('#ndIsDeferred').is(':checked');
+        var rate = parseFloat($('#ndExchangeRate').val()) || 0;
+        var sym = isUsd ? '$' : '₺';
+
+        if (ndCartItems.length === 0) {
+            $empty.removeClass('d-none');
+            $('#ndSubmitBtn').prop('disabled', true);
+        } else {
+            $empty.addClass('d-none');
+            $('#ndSubmitBtn').prop('disabled', false);
+            
+            $.each(ndCartItems, function(i, it) {
+                total += it.purchasePrice;
+                var $row = $('<div class="d-flex align-items-center gap-2 p-2 mb-2 rounded" style="background:var(--surface-hover);border:1px solid var(--border-light);font-size:.8rem"></div>');
+                
+                var brandObj = brands.find(b => b.id == it.brandId);
+                var brandName = brandObj ? brandObj.name : 'Belirsiz';
+                var modelName = it.modelText;
+                
+                $row.html('<div class="flex-fill"><div class="fw-bold">' + brandName + ' ' + modelName + '</div>' +
+                          '<div class="text-muted small">' + it.imei + ' · ' + it.storage + ' · ' + it.condition + '</div></div>' +
+                          '<div class="text-end fw-bold text-success" style="min-width:80px">' + sym + it.purchasePrice.toLocaleString('tr-TR', {minimumFractionDigits:2}) + '</div>');
+                
+                var $del = $('<button type="button" class="btn btn-sm btn-outline-danger ms-2"><i class="fa-solid fa-trash"></i></button>');
+                $del.on('click', function() { ndCartItems.splice(i, 1); renderNdCart(); });
+                
+                $row.append($del);
+                $items.append($row);
+            });
+        }
+        
+        $('#ndCartBadge').text(ndCartItems.length);
+        $('#ndSummaryCount').text(ndCartItems.length);
+        if (isUsd && !isDef && rate > 0) {
+            $('#ndGrandTotal').html('<span style="font-size:1rem;color:var(--text-secondary)">$' + total.toLocaleString('tr-TR', {minimumFractionDigits:2}) + '</span><br>₺' + (total * rate).toLocaleString('tr-TR', {minimumFractionDigits:2}));
+        } else {
+            $('#ndGrandTotal').text(sym + total.toLocaleString('tr-TR', {minimumFractionDigits:2}));
+        }
+    }
+
+    $('#ndAddDeviceBtn').on('click', function() {
+        var isNew = $('#ndNewCustomerToggle').is(':checked');
+        var bId = $('#ndBrandSelect').val();
+        var mId = $('#ndModelSelect').val();
+        var imei = $('#ndImei').val();
+        var price = parseFloat($('#ndPurchasePrice').val());
+        
+        var errors = [];
+        if (!bId) { showFieldError($('#ndBrandSelect'), 'Marka seçiniz'); errors.push('b'); }
+        if (!mId) { showFieldError($('#ndModelSelect'), 'Model seçiniz'); errors.push('m'); }
+        var ndOriginVal = $('#ndOrigin').val();
+        if (ndOriginVal !== 'Yurtdışı' && !imei) { showFieldError($('#ndImei'), 'IMEI giriniz'); errors.push('i'); }
+        if (isNaN(price) || price <= 0) { showFieldError($('#ndPurchasePrice'), 'Geçerli fiyat giriniz'); errors.push('p'); }
+        
+        if (errors.length > 0) return;
+
+        var newItem = {
+            brandId: bId,
+            modelId: mId,
+            modelText: $('#ndModelSelect option:selected').text(),
+            imei: imei,
+            condition: $('#ndCondition').val(),
+            origin: $('#ndOrigin').val(),
+            storage: $('#ndStorage').val(),
+            color: $('#ndColorSelect').val() === 'DIĞER' ? $('#ndColorOther').val() : $('#ndColorSelect').val(),
+            purchasePrice: price,
+            salePrice: parseFloat($('#ndSalePrice').val()) || null,
+            hasWarranty: false,
+            warrantyEndDate: null,
+            category: 'Telefon',
+            customerEmail: isNew ? $('#ndNewCustomerEmail').val() : ''
+        };
+
+        ndCartItems.push(newItem);
+        renderNdCart();
+        
+        // Clear ALL device fields but KEEP Seller info
+        $('#ndBrandSelect, #ndModelSelect').val('').trigger('change.select2');
+        $('#ndImei, #ndColorOther, #ndPurchasePrice, #ndSalePrice').val('');
+        $('#ndColorSelect').val('');
+        $('#ndCondition').val($('#ndCondition option:first').val());
+        $('#ndOrigin').val('TR');
+        $('#ndStorage').val('128GB').trigger('change.select2');
+        Swal.fire({ title: 'Eklendi', text: 'Cihaz listeye eklendi.', icon: 'success', timer: 1000, showConfirmButton: false });
+    });
+
+    $('#ndSubmitBtn').on('click', function() {
+        if (ndCartItems.length === 0) return;
+        
+        var isNew = $('#ndNewCustomerToggle').is(':checked');
+        var custId = $('#ndCustomerId').val();
+        var custName = isNew ? $('#ndNewCustomerName').val() : $('#ndSelCustomerName').val();
+        var custPhone = isNew ? $('#ndNewCustomerPhone').val() : $('#ndSelCustomerPhone').val();
+
+        if (!custName || !custName.trim()) {
+            Swal.fire('Hata', 'Müşteri/Satıcı adı giriniz.', 'warning');
+            return;
+        }
+        if (!custPhone || !custPhone.trim()) {
+            Swal.fire('Hata', 'Müşteri/Satıcı telefonu giriniz.', 'warning');
+            return;
+        }
+
+        // Vadeli alım -> vade tarihi zorunlu
+        var isDeferred = $('#ndIsDeferred').is(':checked');
+        if (isDeferred) {
+            var dueDate = $('#ndDueDate').val();
+            if (!dueDate) {
+                Swal.fire('Hata', 'Vadeli alım seçildi, lütfen vade tarihini giriniz.', 'warning');
+                return;
+            }
+        }
+        
+        var fd = new FormData();
+        var token = $('input[name="__RequestVerificationToken"]').val();
+        fd.append('__RequestVerificationToken', token);
+        
+        fd.append('CustomerId', custId || '');
+        fd.append('IsNewCustomer', isNew);
+        fd.append('CustomerName', custName.trim());
+        fd.append('CustomerPhone', custPhone.trim());
+        fd.append('CustomerEmail', isNew ? ($('#ndNewCustomerEmail').val() || '') : '');
+        fd.append('CustomerIdNumber', isNew ? ($('#ndNewCustomerIdNumber').val() || '') : ($('#ndSelCustomerIdNumber').val() || ''));
+        fd.append('IsDeferred', isDeferred);
+        fd.append('DueDate', isDeferred ? $('#ndDueDate').val() : '');
+        fd.append('Currency', $('.nd-currency-radio:checked').val() || 'TL');
+        var exRate = $('#ndExchangeRate').val();
+        if (exRate) fd.append('ExchangeRate', exRate);
+        fd.append('Notes', $('#ndNotes').val() || '');
+
+        $.each(ndCartItems, function(i, it) {
+            fd.append('Items[' + i + '].BrandId', it.brandId);
+            fd.append('Items[' + i + '].ModelId', it.modelId);
+            fd.append('Items[' + i + '].IMEI', it.imei || '');
+            fd.append('Items[' + i + '].Category', it.category);
+            fd.append('Items[' + i + '].Origin', it.origin || 'TR');
+            fd.append('Items[' + i + '].Storage', it.storage || '');
+            fd.append('Items[' + i + '].Color', it.color || '');
+            fd.append('Items[' + i + '].PurchasePrice', it.purchasePrice);
+            fd.append('Items[' + i + '].SalePrice', it.salePrice === null ? '' : it.salePrice);
+            fd.append('Items[' + i + '].HasWarranty', it.hasWarranty);
+            fd.append('Items[' + i + '].WarrantyEndDate', it.warrantyEndDate || '');
+        });
+
+        Swal.fire({ title: 'İşleniyor...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+
+        $.ajax({
+            url: '@Url.Action("PurchaseBulkNewDevice", "Purchase")',
+            type: 'POST',
+            data: fd,
+            processData: false,
+            contentType: false,
+            success: function(res) {
+                Swal.close();
+                if (res && res.success) {
+                    Swal.fire({ title: 'Başarılı!', text: res.message || 'Alım kaydedildi.', icon: 'success', timer: 2000, showConfirmButton: false }).then(function() { window.location.reload(); });
+                } else {
+                    Swal.fire('Hata', (res && res.message) || 'Bilinmeyen hata oluştu.', 'error');
+                }
+            },
+            error: function(xhr) {
+                var msg = 'İşlem sırasında bir hata oluştu.';
+                try { if (xhr.responseText) msg += '\n' + xhr.responseText.substring(0, 200); } catch(e) {}
+                Swal.fire('Hata', msg, 'error');
+            }
+        });
+    });
+
+    renderAllItems();
+    renderShCart();
+    renderNdCart();
+    
+    // Initial visibility
+    updateShExchangeRateVisibility();
+    updateNdExchangeRateVisibility();
+    updateStockExchangeRateVisibility();
+
+    // --- IMEI required asterisk toggle based on Origin ---
+    function updateShImeiRequired() {
+        var isForeign = $('#shOrigin').val() === 'Yurtdışı';
+        $('#shImeiRequired').toggleClass('d-none', isForeign);
+        $('#shImei').attr('placeholder', isForeign ? 'Opsiyonel (Yurtdışı)' : '15 haneli IMEI');
+    }
+    function updateNdImeiRequired() {
+        var isForeign = $('#ndOrigin').val() === 'Yurtdışı';
+        $('#ndImeiRequired').toggleClass('d-none', isForeign);
+        $('#ndImei').attr('placeholder', isForeign ? 'Opsiyonel (Yurtdışı)' : 'IMEI veya Seri No');
+    }
+    $('#shOrigin').on('change', updateShImeiRequired);
+    $('#ndOrigin').on('change', updateNdImeiRequired);
+    updateShImeiRequired();
+    updateNdImeiRequired();
+});
+
+function syncCameraFile(camInput, fileInputId) {
+    if (camInput.files && camInput.files.length > 0) {
+        var fileInput = document.getElementById(fileInputId);
+        try {
+            var dt = new DataTransfer();
+            dt.items.add(camInput.files[0]);
+            fileInput.files = dt.files;
+            fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch(e) { }
+        camInput.value = '';
+    }
+}
+
+function syncIdPhoto(camInput, fileInputId) {
+    if (camInput.files && camInput.files.length > 0) {
+        var fileInput = document.getElementById(fileInputId);
+        try {
+            var dt = new DataTransfer();
+            dt.items.add(camInput.files[0]);
+            fileInput.files = dt.files;
+            fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch(e) { }
+        camInput.value = '';
+    }
+}
+
+// --- Webcam Camera for Identity Photos ---
+var _idCamTargetInput = null;
+var _idCamStream = null;
+
+function openIdCamera(targetInputId) {
+    _idCamTargetInput = targetInputId;
+    var video = document.getElementById('idCamVideo');
+    var modal = new bootstrap.Modal(document.getElementById('idCameraModal'));
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } })
+        .then(function(stream) {
+            _idCamStream = stream;
+            video.srcObject = stream;
+            modal.show();
+        })
+        .catch(function(err) {
+            console.error('Kamera erisim hatasi:', err);
+            Swal.fire('Kamera Hatası', 'Kameraya erişilemedi. Lütfen tarayıcı izinlerini kontrol edin veya dosya seçimi kullanın.', 'warning');
+        });
+}
+
+function stopIdCamera() {
+    if (_idCamStream) {
+        _idCamStream.getTracks().forEach(function(t) { t.stop(); });
+        _idCamStream = null;
+    }
+    var video = document.getElementById('idCamVideo');
+    if (video) video.srcObject = null;
+}
+
+$('#idCamCaptureBtn').on('click', function() {
+    var video = document.getElementById('idCamVideo');
+    var canvas = document.getElementById('idCamCanvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+
+    canvas.toBlob(function(blob) {
+        if (!blob || !_idCamTargetInput) return;
+        var file = new File([blob], 'kimlik_' + Date.now() + '.jpg', { type: 'image/jpeg' });
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        var input = document.getElementById(_idCamTargetInput);
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+
+        bootstrap.Modal.getInstance(document.getElementById('idCameraModal')).hide();
+    }, 'image/jpeg', 0.85);
+});
+
+$('#idCameraModal').on('hidden.bs.modal', function() {
+    stopIdCamera();
+});
+
+// Identity photo previews
+$('#shIdentityFront').on('change', function() {
+    var preview = $('#shIdentityFrontPreview');
+    preview.empty();
+    if (this.files && this.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            preview.html('<img src="' + e.target.result + '" style="max-height:60px;border-radius:4px;border:1px solid #ddd;" />');
+        };
+        reader.readAsDataURL(this.files[0]);
+    }
+});
+
+$('#shIdentityBack').on('change', function() {
+    var preview = $('#shIdentityBackPreview');
+    preview.empty();
+    if (this.files && this.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            preview.html('<img src="' + e.target.result + '" style="max-height:60px;border-radius:4px;border:1px solid #ddd;" />');
+        };
+        reader.readAsDataURL(this.files[0]);
+    }
+});
+</script>
+}

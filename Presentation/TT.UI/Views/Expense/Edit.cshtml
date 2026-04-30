@@ -1,0 +1,123 @@
+@model ExpenseUpdateDto
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-pen-to-square me-2" style="color:var(--info);"></i>Gider Düzenle</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Geri</a>
+</div>
+
+<form asp-action="Edit" method="post">
+    <input asp-for="Id" type="hidden" />
+    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-tags"></i>
+                    </div>
+                    <h6 class="detail-card__title">Gider Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label asp-for="ExpenseCategory" class="form-label">Kategori</label>
+                        <select asp-for="ExpenseCategory" asp-items="@ViewBag.ExpenseCategories" class="form-select" id="categorySelect">
+                            <option value="">Seçiniz</option>
+                        </select>
+                        <span asp-validation-for="ExpenseCategory" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3" id="customCategoryWrapper" style="display:none;">
+                        <label asp-for="CustomCategoryName" class="form-label">Özel Kategori Adı</label>
+                        <input asp-for="CustomCategoryName" class="form-control" />
+                        <span asp-validation-for="CustomCategoryName" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Amount" class="form-label">Tutar (&#8378;)</label>
+                        <input asp-for="Amount" class="form-control" type="number" step="0.01" min="0" />
+                        <span asp-validation-for="Amount" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-0">
+                        <label asp-for="Description" class="form-label">Açıklama</label>
+                        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-calendar-days"></i>
+                    </div>
+                    <h6 class="detail-card__title">Tarih & Periyot</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label asp-for="ExpenseDate" class="form-label">Gider Tarihi</label>
+                        <input asp-for="ExpenseDate" class="form-control" type="date" />
+                        <span asp-validation-for="ExpenseDate" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input asp-for="IsRecurring" class="form-check-input" type="checkbox" id="isRecurringToggle" />
+                            <label asp-for="IsRecurring" class="form-check-label">Tekrarlayan Gider</label>
+                        </div>
+                    </div>
+                    <div class="mb-0" id="periodWrapper" style="display:none;">
+                        <label asp-for="Period" class="form-label">Periyot</label>
+                        <select asp-for="Period" asp-items="@ViewBag.ExpensePeriods" class="form-select" id="periodSelect">
+                            <option value="">Seçiniz</option>
+                        </select>
+                        <span asp-validation-for="Period" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Güncelle</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+    (function () {
+        var catSelect = document.getElementById('categorySelect');
+        var customWrap = document.getElementById('customCategoryWrapper');
+        var otherValue = '@((int)ExpenseCategory.Other)';
+
+        function toggleCustom() {
+            customWrap.style.display = catSelect.value === otherValue ? '' : 'none';
+        }
+        catSelect.addEventListener('change', toggleCustom);
+        toggleCustom();
+
+        var recurToggle = document.getElementById('isRecurringToggle');
+        var periodWrap = document.getElementById('periodWrapper');
+        var periodSelect = document.getElementById('periodSelect');
+        var oneTimeValue = '@((int)ExpensePeriod.OneTime)';
+
+        function togglePeriod() {
+            if (recurToggle.checked) {
+                periodWrap.style.display = '';
+                if (periodSelect.value === oneTimeValue || periodSelect.value === '') {
+                    periodSelect.value = '';
+                }
+            } else {
+                periodWrap.style.display = 'none';
+                periodSelect.value = oneTimeValue;
+            }
+        }
+        recurToggle.addEventListener('change', togglePeriod);
+        togglePeriod();
+    })();
+    </script>
+}

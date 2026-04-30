@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>0b758e9b-e06f-4d2e-a44a-2263b19f27a0</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.22">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="8.0.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\TT.Application\TT.Application.csproj" />
+    <ProjectReference Include="..\..\Core\TT.Contract\TT.Contract.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\TT.InnerInfrastructure\TT.InnerInfrastructure.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\TT.OuterInfrastructure\TT.OuterInfrastructure.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\TT.Persistence\TT.Persistence.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\TT.Validator\TT.Validator.csproj" />
+  </ItemGroup>
+
+</Project>

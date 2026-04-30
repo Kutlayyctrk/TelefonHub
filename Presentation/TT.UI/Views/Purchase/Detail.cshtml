@@ -1,0 +1,338 @@
+@using TT.Domain.Utilities
+@using TT.Domain.Utilities
+@model TT.Domain.Entities.Purchase
+@{
+    ViewData["Title"] = "Alım Detayı";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h1 class="mb-0">
+            <i class="fa-solid fa-file-invoice-dollar me-2" style="color:var(--primary);"></i>
+            Alım Detayı: #@Model.Id
+        </h1>
+        <p class="text-muted small mb-0">@Model.CreatedDate.ToString("dd.MM.yyyy HH:mm") tarihinde kaydedildi.</p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (!Model.IsCancelled)
+        {
+            <a asp-action="EditPurchase" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                <i class="fa-solid fa-pen-to-square me-1"></i>Düzenle
+            </a>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPurchaseModal">
+                <i class="fa-solid fa-ban me-1"></i>İptal Et
+            </button>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Bu alımı silmek istediğinize emin misiniz? Stoklar geri çekilecektir.');">
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i>Sil
+                </button>
+            </form>
+        }
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+    </div>
+</div>
+
+@if (Model.IsCancelled)
+{
+    <div class="alert alert-danger shadow-sm mb-4 d-flex align-items-start gap-3" style="border-left: 4px solid var(--danger);">
+        <i class="fa-solid fa-ban fa-lg mt-1 text-danger"></i>
+        <div class="flex-grow-1">
+            <h6 class="mb-1 fw-bold text-danger">Bu alım iptal edilmiştir</h6>
+            <div class="small">
+                <strong>İptal Tarihi:</strong> @(Model.CancelledAt.HasValue ? Model.CancelledAt.Value.ToString("dd.MM.yyyy HH:mm") : "-")
+            </div>
+            <div class="small">
+                <strong>İptal Sebebi:</strong> @(string.IsNullOrWhiteSpace(Model.CancellationReason) ? "-" : Model.CancellationReason)
+            </div>
+        </div>
+        <form asp-action="RevertCancelPurchase" asp-route-id="@Model.Id" method="post" class="m-0"
+              onsubmit="return confirm('İptali geri çekmek istediğinize emin misiniz? Stoklar tekrar eklenecektir.');">
+            <button type="submit" class="btn btn-sm btn-success fw-bold">
+                <i class="fa-solid fa-rotate-left me-1"></i>İptali Geri Çek
+            </button>
+        </form>
+    </div>
+}
+
+<div class="row">
+<div class="col-lg-8">
+    <div class="table-card mb-4">
+        <div class="card-header bg-transparent border-bottom py-3">
+            <h5 class="mb-0"><i class="fa-solid fa-circle-info me-2 text-primary"></i>Alım Bilgileri</h5>
+        </div>
+        <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-sm-6">
+                        <label class="text-muted small d-block">Alım Türü</label>
+                        <span class="fw-semibold">
+                            @switch (Model.PurchaseType)
+                            {
+                                case "Cihaz":
+                                    <i class="fa-solid fa-mobile-screen-button me-1"></i> @:2. El Cihaz
+                                    break;
+                                case "SıfırCihaz":
+                                    <i class="fa-solid fa-box-open me-1"></i> @:Sıfır Cihaz
+                                    break;
+                                case "Aksesuar":
+                                    <i class="fa-solid fa-headphones me-1"></i> @:Aksesuar
+                                    break;
+                                case "YedekParca":
+                                    <i class="fa-solid fa-microchip me-1"></i> @:Yedek Parça
+                                    break;
+                                case "Karma":
+                                    <i class="fa-solid fa-layer-group me-1"></i> @:Karma
+                                    break;
+                                default:
+                                    <i class="fa-solid fa-boxes-stacked me-1"></i> @Model.PurchaseType
+                                    break;
+                            }
+                        </span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="text-muted small d-block">Fatura No</label>
+                        <span class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.InvoiceNumber) ? "-" : Model.InvoiceNumber)</span>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="text-muted small d-block">Toplam Ürün</label>
+                        <span class="fw-semibold">@Model.ItemCount Çeşit</span>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="text-muted small d-block">Toplam Adet</label>
+                        <span class="fw-semibold">@Model.TotalQuantity Adet</span>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="text-muted small d-block">Toplam Tutar</label>
+                        @if (Model.Currency == "USD" && !Model.IsPaid && Model.TotalAmount == 0 && Model.PurchaseItems != null)
+                        {
+                            var origUsdTotal = Model.PurchaseItems.Sum(pi => pi.Quantity * pi.UnitPrice);
+                            <span class="fw-bold text-primary fs-5">$@origUsdTotal.ToString("N2")</span>
+                            <span class="badge bg-info ms-1" style="font-size:.65rem;">USD - Ödeme Bekleniyor</span>
+                        }
+                        else if (Model.Currency == "USD" && Model.ExchangeRate.HasValue)
+                        {
+                            <span class="fw-bold text-primary fs-5">₺@Model.TotalAmount.ToString("N2")</span>
+                            <span class="badge bg-info ms-1" style="font-size:.65rem;">Kur: @Model.ExchangeRate.Value.ToString("N4")</span>
+                        }
+                        else
+                        {
+                            <span class="fw-bold text-primary fs-5">₺@Model.TotalAmount.ToString("N2")</span>
+                        }
+                    </div>
+
+                    <div class="col-12 mt-4 pt-3 border-top">
+                        <label class="text-muted small d-block mb-1">Notlar</label>
+                        <div class="p-3 bg-light rounded text-dark">
+                            @(string.IsNullOrWhiteSpace(Model.Notes) ? "Not eklenmemiş." : Model.Notes)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.PurchaseItems != null && Model.PurchaseItems.Any())
+        {
+            <div class="table-card mb-4">
+                <div class="card-header bg-transparent border-bottom py-3">
+                    <h5 class="mb-0"><i class="fa-solid fa-list-ul me-2 text-primary"></i>Al&#305;m Kalemleri</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>&#220;r&#252;n T&#252;r&#252;</th>
+                                <th>ID</th>
+                                <th class="text-center">Adet</th>
+                                <th class="text-end">Birim Fiyat</th>
+                                <th class="text-end">Toplam</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                var itemNames = (Dictionary<int, string>?)ViewBag.ItemNames ?? new Dictionary<int, string>();
+                            }
+                            @foreach (var item in Model.PurchaseItems)
+                            {
+                                var sym = Model.Currency == "USD" ? "$" : "₺";
+                                var tlSym = "₺";
+                                var displayType = item.ItemType switch
+                                {
+                                    "Aksesuar" => "Aksesuar",
+                                    "YedekParca" => "Yedek Parça",
+                                    "Device" => "Cihaz",
+                                    _ => item.ItemType
+                                };
+                                var itemName = itemNames.ContainsKey(item.Id) ? itemNames[item.Id] : $"#{item.ItemId}";
+                                <tr>
+                                    <td>
+                                        <span class="d-block fw-semibold">@itemName</span>
+                                        <span class="text-muted" style="font-size:.7rem;">@displayType</span>
+                                    </td>
+                                    <td>#@item.ItemId</td>
+                                    <td class="text-center">@item.Quantity</td>
+                                    <td class="text-end">@sym@item.UnitPrice.ToString("N2")</td>
+                                    <td class="text-end fw-semibold">
+                                        @if (Model.Currency == "USD" && Model.IsPaid && Model.ExchangeRate.HasValue)
+                                        {
+                                            @:@tlSym@item.TotalPrice.ToString("N2")
+                                            <span class="text-muted" style="font-size:.7rem;">(@sym@((item.Quantity * item.UnitPrice).ToString("N2")))</span>
+                                        }
+                                        else
+                                        {
+                                            @:@sym@item.TotalPrice.ToString("N2")
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Ödeme Durumu -->
+        <div class="table-card mb-4 @(Model.IsPaid ? "border-success" : (Model.IsDeferred && Model.DueDate < TTDateTime.Now ? "border-danger" : ""))">
+            <div class="card-header bg-transparent border-bottom py-3">
+                <h5 class="mb-0"><i class="fa-solid fa-credit-card me-2 text-primary"></i>Ödeme Durumu</h5>
+            </div>
+            <div class="card-body">
+                @if (Model.IsPaid)
+                {
+                    <div class="text-center py-2">
+                        <div class="display-6 text-success mb-2"><i class="fa-solid fa-circle-check"></i></div>
+                        <h4 class="text-success mb-0">Ödendi</h4>
+                        <p class="text-muted small">Bu alım için ödeme tamamlanmıştır.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-2">
+                        @if (Model.IsDeferred)
+                        {
+                            <div class="display-6 text-warning mb-2"><i class="fa-solid fa-calendar-day"></i></div>
+                            <h4 class="text-warning mb-1">Vadeli Alım</h4>
+                            <p class="mb-2">Vade Tarihi: <span class="fw-bold">@Model.DueDate?.ToString("dd.MM.yyyy")</span></p>
+
+                            @if (Model.DueDate < TTDateTime.Now)
+                            {
+                                <div class="alert alert-danger py-2 px-3 small">
+                                    <i class="fa-solid fa-triangle-exclamation me-1"></i> Vadesi geçmiş!
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="display-6 text-primary mb-2"><i class="fa-solid fa-money-bill-wave"></i></div>
+                            <h4 class="text-primary mb-0">Peşin</h4>
+                            <p class="text-muted small">Peşin ödeme olarak kaydedildi.</p>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Kişi/Tedarikçi Bilgileri -->
+        <div class="table-card">
+            <div class="card-header bg-transparent border-bottom py-3">
+                @if (Model.PurchaseType == "Cihaz" || Model.Customer != null)
+                {
+                    <h5 class="mb-0"><i class="fa-solid fa-user-tag me-2 text-primary"></i>Müşteri (Satıcı)</h5>
+                }
+                else
+                {
+                    <h5 class="mb-0"><i class="fa-solid fa-truck-field me-2 text-primary"></i>Tedarikçi</h5>
+                }
+            </div>
+            <div class="card-body">
+                @if (Model.Customer != null)
+                {
+                    <div class="mb-3">
+                        <label class="text-muted small d-block">Ad Soyad</label>
+                        <span class="fw-semibold">@Model.Customer.FullName</span>
+                    </div>
+                    <div class="mb-3">
+                        <label class="text-muted small d-block">Telefon</label>
+                        <span class="fw-semibold">@Model.Customer.PhoneNumber</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.Customer.Email))
+                    {
+                        <div class="mb-0">
+                            <label class="text-muted small d-block">E-Posta</label>
+                            <span class="fw-semibold">@Model.Customer.Email</span>
+                        </div>
+                    }
+                }
+                else if (Model.Supplier != null)
+                {
+                    <div class="mb-3">
+                        <label class="text-muted small d-block">Firma Adı</label>
+                        <span class="fw-semibold">@Model.Supplier.CompanyName</span>
+                    </div>
+                    <div class="mb-3">
+                        <label class="text-muted small d-block">Yetkili</label>
+                        <span class="fw-semibold">@Model.Supplier.ContactPerson</span>
+                    </div>
+                    <div class="mb-0">
+                        <label class="text-muted small d-block">Telefon</label>
+                        <span class="fw-semibold">@Model.Supplier.Phone</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-3 text-muted">
+                        <i class="fa-solid fa-user-slash d-block mb-2 fs-3 opacity-50"></i>
+                         @if (Model.PurchaseType == "Cihaz")
+                        {
+                            @:Müşteri bilgisi bulunmuyor.
+                        }
+                        else
+                        {
+                            @:Tedarikçi bilgisi bulunmuyor.
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Receipt removed -->
+
+@if (!Model.IsCancelled)
+{
+    <!-- Cancel Purchase Modal -->
+    <div class="modal fade" id="cancelPurchaseModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width:450px;">
+            <div class="modal-content border-0 shadow-lg">
+                <form asp-action="CancelPurchase" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div class="modal-header bg-danger text-white py-3">
+                        <h5 class="modal-title fw-bold" style="font-size:1.1rem;">
+                            <i class="fa-solid fa-ban me-2"></i>Alım İptali (#@Model.Id)
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="alert alert-warning py-2 px-3 mb-3" style="font-size:.85rem;">
+                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                            Bu alım iptal edildiğinde ilgili stoklar geri çekilecektir. Bu işlem geri alınamaz.
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">İptal Sebebi</label>
+                            <textarea name="cancellationReason" class="form-control" rows="3" placeholder="İptal sebebini giriniz..." maxlength="500"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 p-4 pt-0">
+                        <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="submit" class="btn btn-danger flex-fill fw-bold">
+                            <i class="fa-solid fa-ban me-1"></i>İptal Et
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+

@@ -1,0 +1,170 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>@ViewData["Title"] - Super Admin</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    @{ var tokenSet = Antiforgery.GetAndStoreTokens(ViewContext.HttpContext); }
+    <meta name="RequestVerificationToken" content="@tokenSet.RequestToken" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body class="admin-body">
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <div id="sidebarOverlay" class="position-fixed top-0 start-0 w-100 h-100 d-none" style="background:rgba(0,0,0,.4);z-index:1035;"></div>
+
+        <aside id="sidebar" class="sidebar admin-sidebar">
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span class="sidebar-brand__text">Super Admin</span>
+                <button id="sidebarCollapseBtn" class="sidebar-collapse-btn" title="Daralt / Genişlet">
+                    <i class="fa-solid fa-angles-left"></i>
+                </button>
+            </div>
+            <ul class="sidebar-menu">
+                <li class="menu-header"><span>Platform Yönetimi</span></li>
+                <li>
+                    <a href="/Admin/Dashboard" class="@(ViewData["ActiveMenu"]?.ToString() == "Dashboard" ? "active" : "")" title="Dashboard">
+                        <i class="fa-solid fa-gauge-high"></i> <span>Dashboard</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/Tenants" class="@(ViewData["ActiveMenu"]?.ToString() == "Tenants" ? "active" : "")" title="Aboneler">
+                        <i class="fa-solid fa-users"></i> <span>Aboneler</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/SubscriptionRequests" class="@(ViewData["ActiveMenu"]?.ToString() == "SubscriptionRequests" ? "active" : "")" title="Abonelik Talepleri">
+                        <i class="fa-solid fa-file-invoice"></i> <span>Abonelik Talepleri</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/SmsPackageRequests" class="@(ViewData["ActiveMenu"]?.ToString() == "SmsPackageRequests" ? "active" : "")" title="SMS Paketi Talepleri">
+                        <i class="fa-solid fa-comment-sms"></i> <span>SMS Paketi Talepleri</span>
+                    </a>
+                </li>
+
+                <li>
+                    <a href="/Admin/Notifications" class="@(ViewData["ActiveMenu"]?.ToString() == "Notifications" ? "active" : "")" title="Bildirimler">
+                        <i class="fa-solid fa-bell"></i> <span>Bildirimler</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/Complaints" class="@(ViewData["ActiveMenu"]?.ToString() == "Complaints" ? "active" : "")" title="Şikayet ve Öneriler">
+                        <i class="fa-solid fa-comments"></i> <span>Şikayet ve Öneriler</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/PromoCodes" class="@(ViewData["ActiveMenu"]?.ToString() == "PromoCodes" ? "active" : "")" title="Promosyon Kodları">
+                        <i class="fa-solid fa-ticket"></i> <span>Promosyon Kodlar&#305;</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/SupportChat" class="@(ViewData["ActiveMenu"]?.ToString() == "SupportChat" ? "active" : "")" title="Destek Sohbetleri">
+                        <i class="fa-solid fa-headset"></i> <span>Destek Sohbetleri</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/PassiveRecords" class="@(ViewData["ActiveMenu"]?.ToString() == "PassiveRecords" ? "active" : "")" title="Pasif Veriler">
+                        <i class="fa-solid fa-trash-can"></i> <span>Pasif Veriler</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/TenantOwners" class="@(ViewData["ActiveMenu"]?.ToString() == "TenantOwners" ? "active" : "")" title="Patron Yönetimi">
+                        <i class="fa-solid fa-building-user"></i> <span>Patron Y&#246;netimi</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/IyzicoSetup" class="@(ViewData["ActiveMenu"]?.ToString() == "IyzicoSetup" ? "active" : "")" title="Iyzico Kurulumu">
+                        <i class="fa-solid fa-credit-card"></i> <span>Iyzico Kurulumu</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Admin/Settings" class="@(ViewData["ActiveMenu"]?.ToString() == "Settings" ? "active" : "")" title="Ayarlar">
+                        <i class="fa-solid fa-gear"></i> <span>Ayarlar</span>
+                    </a>
+                </li>
+            </ul>
+        </aside>
+
+        <div class="main-content">
+            <div class="topbar admin-topbar">
+                <div class="d-flex align-items-center">
+                    <button id="sidebarToggle" class="btn-sidebar-toggle me-3">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0">
+                            <li class="breadcrumb-item"><a href="/Admin/Dashboard"><i class="fa-solid fa-shield-halved me-1"></i>Super Admin</a></li>
+                            @if (ViewData["Breadcrumb"] != null)
+                            {
+                                <li class="breadcrumb-item active">@ViewData["Breadcrumb"]</li>
+                            }
+                        </ol>
+                    </nav>
+                </div>
+                <div class="user-dropdown">
+                    <div class="dropdown">
+                        <button class="btn btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-user-shield me-1"></i> Super Admin
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li>
+                                <a class="dropdown-item" href="/Admin/Profile">
+                                    <i class="fa-solid fa-user-gear me-2"></i>Profilim
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form action="/Admin/Logout" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="dropdown-item">
+                                        <i class="fa-solid fa-right-from-bracket me-2"></i>Çıkış Yap
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page-content">
+                <partial name="_Notifications" />
+                @RenderBody()
+            </div>
+        </div>
+    }
+    else
+    {
+        @RenderBody()
+    }
+
+    <!-- Delete Confirmation Modal -->
+    <partial name="_DeleteConfirmModal" />
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="d-none" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,.7);z-index:9999;display:flex;align-items:center;justify-content:center;">
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status" style="width:3rem;height:3rem;">
+                <span class="visually-hidden">Yükleniyor...</span>
+            </div>
+            <div class="mt-2 fw-semibold text-muted" style="font-size:.875rem;">İşleniyor...</div>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="~/js/app.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

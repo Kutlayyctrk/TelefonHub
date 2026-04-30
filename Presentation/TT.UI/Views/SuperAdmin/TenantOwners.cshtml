@@ -1,0 +1,159 @@
+@model List<TT.Application.Services.TenantOwnerListDto>
+@using TT.Domain.Enums
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Patron Yönetimi";
+    ViewData["Breadcrumb"] = "Patron Yönetimi";
+    ViewData["ActiveMenu"] = "TenantOwners";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="admin-section-header mb-0">
+        <i class="fa-solid fa-building-user me-2" style="color:#6366f1;"></i>Patron Y&#246;netimi
+    </h4>
+    <a href="/Admin/TenantOwners/Create" class="btn btn-admin-primary btn-sm">
+        <i class="fa-solid fa-plus me-1"></i>Yeni Patron Olu&#351;tur
+    </a>
+</div>
+
+<!-- Filter -->
+<div class="admin-filter-card mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <input type="text" id="searchInput" class="form-control" placeholder="Ad veya e-posta ara..."
+                   style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;" />
+        </div>
+        <div class="col-md-3">
+            <select id="statusFilter" class="form-select" style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;">
+                <option value="">T&#252;m Durumlar</option>
+                <option value="Aktif">Aktif</option>
+                <option value="Pasif">Pasif</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="admin-chart-card">
+    <div class="table-responsive">
+        <table class="table admin-table mb-0" id="ownersTable">
+            <thead>
+                <tr>
+                    <th>Ad Soyad</th>
+                    <th>E-posta</th>
+                    <th class="text-center">&#350;ube Say&#305;s&#305;</th>
+                    <th>Durum</th>
+                    <th>Olu&#351;turulma</th>
+                    <th>&#304;&#351;lemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model)
+                {
+                    string status = o.Status == DataStatus.Passive ? "Pasif" : "Aktif";
+                    string badgeClass = o.Status == DataStatus.Passive ? "badge-expired" : "badge-active";
+
+                    <tr data-name="@o.FullName.ToLower()" data-email="@o.Email.ToLower()" data-status="@status">
+                        <td><strong>@o.FullName</strong></td>
+                        <td>@o.Email</td>
+                        <td class="text-center">
+                            <span class="badge badge-trial" style="font-size:.85rem;">@o.BranchCount</span>
+                        </td>
+                        <td><span class="badge @badgeClass">@status</span></td>
+                        <td>@o.CreatedDate.ToString("dd.MM.yyyy")</td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="/Admin/TenantOwners/Edit/@o.Id" class="btn btn-sm btn-admin-outline" title="Detay / D&#252;zenle">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                @if (o.Status != DataStatus.Passive)
+                                {
+                                    <form action="/Admin/TenantOwners/Deactivate" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@o.Id" />
+                                        <button type="submit" class="btn btn-sm btn-admin-danger" title="Pasife Al">
+                                            <i class="fa-solid fa-ban"></i>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form action="/Admin/TenantOwners/Activate" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@o.Id" />
+                                        <button type="submit" class="btn btn-sm btn-admin-success" title="Aktifle&#351;tir">
+                                            <i class="fa-solid fa-check"></i>
+                                        </button>
+                                    </form>
+                                }
+                                <form action="/Admin/TenantOwners/Delete" method="post" id="deleteOwnerForm-@o.Id" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@o.Id" />
+                                    <button type="button" class="btn btn-sm btn-admin-danger" title="Kal&#305;c&#305; Sil" onclick="confirmDeleteOwner(@o.Id, '@o.FullName', @o.BranchCount)">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center" style="color:#64748b;">Hen&#252;z patron bulunmuyor</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.getElementById('searchInput').addEventListener('input', filterTable);
+    document.getElementById('statusFilter').addEventListener('change', filterTable);
+
+    function filterTable() {
+        var search = document.getElementById('searchInput').value.toLowerCase();
+        var status = document.getElementById('statusFilter').value;
+        var rows = document.querySelectorAll('#ownersTable tbody tr[data-name]');
+        rows.forEach(function (row) {
+            var name = row.getAttribute('data-name');
+            var email = row.getAttribute('data-email');
+            var rowStatus = row.getAttribute('data-status');
+            var matchSearch = !search || name.includes(search) || email.includes(search);
+            var matchStatus = !status || rowStatus === status;
+            row.style.display = (matchSearch && matchStatus) ? '' : 'none';
+        });
+    }
+
+    function confirmDeleteOwner(id, name, branchCount) {
+        if (branchCount > 0) {
+            Swal.fire({
+                title: 'Silinemez',
+                text: '\u00d6nce \u015fubeleri patrondan ay\u0131r\u0131n.',
+                icon: 'error',
+                confirmButtonColor: '#6366f1',
+                confirmButtonText: 'Tamam',
+                background: '#1e1e2d',
+                color: '#fff'
+            });
+            return;
+        }
+        Swal.fire({
+            title: 'Emin misiniz?',
+            text: name + ' patronunu kal\u0131c\u0131 olarak silmek \u00fczeresiniz. Bu i\u015flem geri al\u0131namaz!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Evet, Sil',
+            cancelButtonText: 'Vazge\u00e7',
+            background: '#1e1e2d',
+            color: '#fff'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById('deleteOwnerForm-' + id).submit();
+            }
+        });
+    }
+</script>
+}

@@ -1,0 +1,317 @@
+@* 
+@*
+    Shared barcode section for product edit pages.
+    Usage: <partial name="_BarcodeSection" model="new BarcodeSectionModel { ... }" />
+
+    Required ViewData/model properties:
+    - ProductId (int)
+    - BarcodeNumber (string? — null if not yet generated)
+    - GenerateUrl (string — POST url for generate/reprint)
+    - PreviewUrl (string — GET url for barcode preview images)
+    - ProductName (string? — product name for TSPL label)
+    - SalePrice (decimal? — sale price for TSPL label)
+*@
+
+@{
+    var productId = (int)ViewData["ProductId"]!;
+    var barcodeNumber = ViewData["BarcodeNumber"] as string;
+    var generateUrl = ViewData["GenerateUrl"] as string;
+    var previewUrl = ViewData["PreviewUrl"] as string;
+    var tsplProductName = ViewData["ProductName"] as string ?? "";
+    decimal tsplSalePrice = ViewData["SalePrice"] as decimal? ?? 0m;
+    int? tsplBatteryPercentage = ViewData["BatteryPercentage"] as int?;
+    var tsplWarrantyEndDate = ViewData["WarrantyEndDate"] as DateTime?;
+    bool hasBarcode = !string.IsNullOrEmpty(barcodeNumber);
+}
+
+<div class="detail-card">
+    <div class="detail-card__header">
+        <div class="detail-card__icon" style="background:rgba(99,102,241,.08);color:#6366f1;">
+            <i class="fa-solid fa-barcode"></i>
+        </div>
+        <h6 class="detail-card__title">Barkod</h6>
+    </div>
+    <div class="detail-card__body">
+        @if (hasBarcode)
+        {
+            <div class="text-center mb-3">
+                    <div class="text-center">
+                        <div id="code128Container_@productId" style="min-height:60px;">
+                            <div class="spinner-border spinner-border-sm text-muted" role="status"></div>
+                        </div>
+                        <small class="text-muted d-block mt-1" style="font-family:monospace;font-size:.75rem;">@barcodeNumber</small>
+                    </div>
+            </div>
+            <div class="text-center">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="openBarcodeModal_@(productId)()">
+                    <i class="fa-solid fa-print me-1"></i>Yeniden Yazdir
+                </button>
+            </div>
+
+            <script>
+                (function () {
+                    fetch('@Html.Raw(previewUrl)')
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data.error) {
+                                document.getElementById('code128Container_@productId').innerHTML = '<span class="text-danger small" style="font-size:0.6rem;">' + data.message + '</span>';
+                                return;
+                            }
+                            document.getElementById('code128Container_@productId').innerHTML =
+                                '<img src="data:image/png;base64,' + data.code128Base64 + '" alt="Barkod" style="max-width:200px;height:auto;" />';
+                        })
+                        .catch(err => {
+                            document.getElementById('code128Container_@productId').innerHTML = '<span class="text-danger small">Yuklenemedi</span>';
+                            console.error(err);
+                        });
+                })();
+            </script>
+        }
+        else
+        {
+            <div class="text-center py-2">
+                <i class="fa-solid fa-barcode d-block mb-2" style="font-size:2rem;opacity:.2;"></i>
+                <p class="text-muted small mb-3">Bu urun icin henuz barkod olusturulmadi.</p>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openBarcodeModal_@(productId)()">
+                    <i class="fa-solid fa-plus me-1"></i>Barkod Olustur
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Barcode Modal -->
+<div class="modal fade" id="barcodeModal_@productId" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="border:none;border-radius:var(--radius-lg);overflow:hidden;">
+            <div class="modal-header" style="background:rgba(99,102,241,.04);border-bottom:1px solid rgba(99,102,241,.1);">
+                <h5 class="modal-title fw-bold" style="font-size:.9375rem;color:#4338ca;">
+                    <i class="fa-solid fa-barcode me-2"></i>
+                    @(hasBarcode ? "Etiket Yazdir" : "Barkod Olustur")
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @if (hasBarcode)
+                {
+                <div class="mb-3 text-center">
+                    <span style="font-size:.95rem;font-weight:700;font-family:monospace;color:#4338ca;">@barcodeNumber</span>
+                </div>
+                }
+
+                <!-- Standard format selector: XPrinter (USB) or A4 (PDF) -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size:.8125rem;">Yazici Formati</label>
+                    <div class="d-flex flex-column gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary format-btn_@productId" data-format="xprinter">
+                            <i class="fa-solid fa-tag me-1"></i>XPrinter 40x30 (USB)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary format-btn_@productId" data-format="a4">
+                            <i class="fa-solid fa-file me-1"></i>A4 (PDF)
+                        </button>
+                    </div>
+                    <input type="hidden" id="labelFormat_@productId" value="xprinter" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size:.8125rem;">Kac adet etiket basilacak?</label>
+                    <input type="number" id="barcodeQty_@productId" class="form-control" value="1" min="1" max="500" />
+                </div>
+
+
+
+                <div class="form-check form-switch pt-1 mb-2">
+                    <input class="form-check-input" type="checkbox" id="includeBarcode_@productId" checked>
+                    <label class="form-check-label small fw-semibold" for="includeBarcode_@productId">
+                        Cizgi barkod olsun (yalnizca XPrinter)
+                    </label>
+                </div>
+
+                @if (hasBarcode)
+                {
+                <div class="mb-1">
+                    <button type="button" class="btn btn-outline-info btn-sm w-100" onclick="downloadBarcodePng_@(productId)()">
+                        <i class="fa-solid fa-image me-1"></i>PNG Indir
+                    </button>
+                </div>
+                <div id="tsplResult_@productId" class="mt-2 d-none text-center" style="font-size:.75rem;"></div>
+                <input type="hidden" id="tsplData_@productId"
+                       data-barcode="@barcodeNumber"
+                       data-product="@tsplProductName"
+                       data-price="@tsplSalePrice"
+                       data-battery="@(tsplBatteryPercentage?.ToString() ?? "")"
+                       data-warranty="@(tsplWarrantyEndDate?.ToString("yyyy-MM-dd") ?? "")"
+                       data-url="@Url.Action("PrintTSPL", "Barcode")" />
+                }
+            </div>
+            <div class="modal-footer" style="border-top:1px solid var(--border-light);">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i>Iptal
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="barcodeSubmit_@productId" onclick="submitBarcode_@(productId)()">
+                    <i class="fa-solid fa-print me-1"></i>Yazdir
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // WebUSB helper is loaded from /js/webusb-printer.js (via Layout)
+
+    function openBarcodeModal_@(productId)() {
+        // Restore saved format preference (default = xprinter)
+        var saved = localStorage.getItem('tp_label_format') || 'xprinter';
+        if (saved !== 'xprinter' && saved !== 'a4') saved = 'xprinter';
+        document.getElementById('labelFormat_@productId').value = saved;
+        var btns = document.querySelectorAll('.format-btn_@productId');
+        btns.forEach(function(b) {
+            b.classList.toggle('btn-primary', b.dataset.format === saved);
+            b.classList.toggle('btn-outline-secondary', b.dataset.format !== saved);
+        });
+
+        var modal = new bootstrap.Modal(document.getElementById('barcodeModal_@productId'));
+        modal.show();
+    }
+
+    // Format button click handlers
+    document.querySelectorAll('.format-btn_@productId').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var fmt = this.dataset.format;
+            document.getElementById('labelFormat_@productId').value = fmt;
+            localStorage.setItem('tp_label_format', fmt);
+            document.querySelectorAll('.format-btn_@productId').forEach(function(b) {
+                b.classList.toggle('btn-primary', b.dataset.format === fmt);
+                b.classList.toggle('btn-outline-secondary', b.dataset.format !== fmt);
+            });
+        });
+    });
+
+    // ── Unified print submit (branches on selected format) ──
+    function submitBarcode_@(productId)() {
+        var labelFormat = document.getElementById('labelFormat_@productId').value;
+        var btn = document.getElementById('barcodeSubmit_@productId');
+        var originalHtml = '<i class="fa-solid fa-print me-1"></i>Yazdir';
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Hazirlaniyor...';
+
+        var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                 || document.querySelector('meta[name="RequestVerificationToken"]')?.content || '';
+
+        var qty = parseInt(document.getElementById('barcodeQty_@productId').value) || 1;
+        if (qty < 1) qty = 1;
+        var includeBarcode = document.getElementById('includeBarcode_@productId').checked;
+        var body = 'id=@productId&quantity=' + qty + '&includeBarcode=' + includeBarcode + '&format=' + labelFormat;
+
+        var resultDiv = document.getElementById('tsplResult_@productId');
+        if (resultDiv) resultDiv.className = 'mt-2 d-none';
+
+        var doFetch = function() {
+            return fetch('@Html.Raw(generateUrl)', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': token
+                },
+                body: body
+            });
+        };
+
+        var processResponse = async function(response) {
+            var contentType = response.headers.get("content-type");
+            if (contentType && contentType.includes("application/json")) {
+                var data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.message || 'Hata olustu');
+                }
+                
+                await window.printToUsbDevice(data.commands);
+                
+                if (resultDiv) {
+                    resultDiv.className = 'mt-2 text-center text-success';
+                    resultDiv.innerHTML = '<i class="fa-solid fa-circle-check me-1"></i>Yazdirma basarili.';
+                }
+                setTimeout(function() {
+                    bootstrap.Modal.getInstance(document.getElementById('barcodeModal_@productId'))?.hide();
+                    @if (!hasBarcode)
+                    {
+                        @:window.location.reload();
+                    }
+                }, 800);
+            } else {
+                if (!response.ok) {
+                    var errorText = await response.text();
+                    throw new Error(errorText || 'Hata olustu');
+                }
+                var blob = await response.blob();
+                var url = URL.createObjectURL(blob);
+                var printWin = window.open(url, '_blank');
+                if (printWin) {
+                    printWin.addEventListener('load', function() {
+                        printWin.focus();
+                        printWin.print();
+                    });
+                } else {
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'etiket-@(barcodeNumber ?? "yeni").pdf';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+
+                bootstrap.Modal.getInstance(document.getElementById('barcodeModal_@productId'))?.hide();
+                @if (!hasBarcode)
+                {
+                    @:window.location.reload();
+                }
+            }
+        };
+
+        if (labelFormat === 'xprinter') {
+            window.ensureUsbDevice()
+            .then(doFetch)
+            .then(processResponse)
+            .catch(function(err) {
+                if (resultDiv) {
+                    resultDiv.className = 'mt-2 text-center text-danger';
+                    resultDiv.innerHTML = '<i class="fa-solid fa-circle-exclamation me-1"></i>' + (err.message || 'Bilinmeyen hata');
+                } else {
+                    alert('Yazdirma hatasi: ' + (err.message || 'Bilinmeyen hata'));
+                }
+                console.error(err);
+            })
+            .finally(function() {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            });
+        } else {
+            doFetch()
+            .then(processResponse)
+            .catch(function(err) {
+                alert('Barkod olusturulurken hata olustu. Lutfen tekrar deneyin.');
+                console.error(err);
+            })
+            .finally(function() {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            });
+        }
+    }
+
+    // ── PNG Download ──
+    function downloadBarcodePng_@(productId)() {
+        var img = document.querySelector('#code128Container_@productId img');
+        if (!img) {
+            alert('Barkod gorseli henuz yuklenmedi.');
+            return;
+        }
+        var a = document.createElement('a');
+        a.href = img.src;
+        a.download = 'barkod-@(barcodeNumber ?? "yeni").png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+</script>

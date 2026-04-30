@@ -1,0 +1,243 @@
+@model AccessoryUpdateDto
+@using System.Globalization
+
+<!-- ??? Page Header ??? -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-pen-to-square me-2" style="color:var(--success);"></i>Aksesuar Düzenle</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Geri</a>
+</div>
+
+<form asp-action="Edit" method="post">
+    <input asp-for="Id" type="hidden" />
+    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+    <div class="row g-3">
+        <!-- ?? Left Column ?? -->
+        <div class="col-lg-6">
+
+            <!-- 1. Genel Bilgiler Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-tag"></i>
+                    </div>
+                    <h6 class="detail-card__title">Genel Bilgiler</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="mb-3">
+                        <label asp-for="CategoryId" class="form-label">Kategori</label>
+                        <select asp-for="CategoryId" asp-items="@ViewBag.Categories" class="form-select">
+                            <option value="">Seçiniz</option>
+                        </select>
+                        <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label">Aksesuar Adı</label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-0">
+                        <label asp-for="Description" class="form-label">Açıklama</label>
+                        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Fiyatlandırma Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fiyatlandırma</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="PurchasePrice" class="form-label">Alış Fiyatı (&#8378;)</label>
+                            <input asp-for="PurchasePrice" class="form-control" type="number" step="any" min="0" />
+                            <span asp-validation-for="PurchasePrice" class="text-danger small"></span>
+                            <small class="text-muted" style="font-size:.6rem;"><i class="fa-solid fa-calculator me-1"></i>Ağırlıklı ortalama maliyet — alım faturasında otomatik hesaplanır, manuel de düzenlenebilir.</small>
+                            @if (ViewBag.HasUnpaidDeferredPurchase == true)
+                            {
+                                <div class="mt-2 p-2 rounded" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);font-size:.7rem;color:#92400e;line-height:1.5;">
+                                    <i class="fa-solid fa-triangle-exclamation me-1" style="color:#f59e0b;"></i>
+                                    Bu ürün vadeli ödemeyi bekleyen stoğa sahiptir. Vadeli alımdaki alış fiyatı bu hesaplamaya dahil edilmemiştir.
+                                </div>
+                            }
+                            @{
+                                decimal? lastPurchasePrice = ViewBag.LastPurchasePrice;
+                            }
+                            @if (lastPurchasePrice.HasValue)
+                            {
+                                <div class="mt-2 p-2 rounded" style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.15);font-size:.75rem;color:#1e40af;line-height:1.5;">
+                                    <i class="fa-solid fa-clock-rotate-left me-1" style="color:#3b82f6;"></i>
+                                    Son Alım Fiyatı: <strong>@lastPurchasePrice.Value.ToString("C")</strong>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="mt-2" style="font-size:.65rem;color:var(--text-muted);">
+                                    <i class="fa-solid fa-info-circle me-1"></i>Bu ürün için henüz alım kaydı bulunmamaktadır.
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="SalePrice" class="form-label">Satış Fiyatı (&#8378;)</label>
+                            <input asp-for="SalePrice" class="form-control" type="number" step="any" />
+                            <span asp-validation-for="SalePrice" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ?? Right Column ?? -->
+        <div class="col-lg-6">
+
+            <!-- 3. Stok Yönetimi Card -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--orange">
+                        <i class="fa-solid fa-warehouse"></i>
+                    </div>
+                    <h6 class="detail-card__title">Stok Yönetimi</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="StockQuantity" class="form-label">Stok Miktarı</label>
+                            <input asp-for="StockQuantity" class="form-control" type="number" min="0" />
+                            <span asp-validation-for="StockQuantity" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="MinStockLevel" class="form-label">Min. Stok Seviyesi</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input asp-for="MinStockLevel" class="form-control" type="number" min="0" id="accMinStock" />
+                                <span asp-validation-for="MinStockLevel" class="text-danger small"></span>
+                            </div>
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" id="accTrackStockToggle" @(Model.MinStockLevel < 0 ? "checked" : "")>
+                                <label class="form-check-label" for="accTrackStockToggle" style="font-size:.75rem;color:var(--text-secondary);">Stok takibini kapat</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 p-2 rounded" style="background:rgba(245,158,11,.06);font-size:.75rem;color:var(--text-secondary);">
+                        <i class="fa-solid fa-circle-info me-1" style="color:var(--warning);"></i>
+                        Stok miktarı minimum seviyenin altına düştüğünde uyarı gösterilir. <strong>0</strong> girerseniz sadece stok tükendiğinde uyarı gelir. Takibi kapatırsanız hiçbir stok uyarısı gelmez.
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Barkod -->
+            @{
+                ViewData["ProductId"] = Model.Id;
+                ViewData["BarcodeNumber"] = ViewBag.BarcodeNumber as string;
+                ViewData["GenerateUrl"] = Url.Action("GenerateAccessory", "Barcode");
+                ViewData["PreviewUrl"] = Url.Action("PreviewAccessory", "Barcode", new { id = Model.Id });
+                ViewData["ProductName"] = Model.Name;
+                ViewData["SalePrice"] = Model.SalePrice;
+            }
+            <partial name="_BarcodeSection" />
+
+        </div>
+    </div>
+
+    <!-- ??? Action Buttons ??? -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Güncelle</button>
+        </div>
+    </div>
+</form>
+
+@{
+    var tenantRoleClaim = User.FindFirst(TT.Domain.Constants.ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TT.Domain.Enums.TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(TT.Domain.Constants.RoleConstants.SuperAdmin) || userRoles.HasFlag(TT.Domain.Enums.TenantRole.Yonetici);
+    int totalSold = ViewBag.TotalSoldQuantity ?? 0;
+    decimal totalRevenue = ViewBag.TotalSoldRevenue ?? 0m;
+    decimal defaultSalePrice = ViewBag.DefaultSalePrice ?? 0m;
+}
+@if (isYonetici && totalSold > 0)
+{
+    <div class="row g-3">
+        <div class="col-lg-6 offset-lg-6">
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon" style="background:rgba(239,68,68,.1);color:#ef4444;">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </div>
+                    <h6 class="detail-card__title">Sat&#305;&#351; &#304;ptal / D&#252;zeltme</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="d-flex gap-3 mb-3" style="font-size:.8rem;">
+                        <span class="text-muted">Toplam Sat&#305;lan: <strong class="text-body">@totalSold adet</strong></span>
+                        <span class="text-muted">Toplam Has&#305;lat: <strong class="text-body">&#8378;@totalRevenue.ToString("N2")</strong></span>
+                    </div>
+                    <p style="font-size:.75rem;color:var(--text-muted);margin-bottom:.75rem;">
+                        <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                        &#304;ptal edilen miktar stoka geri eklenir, sat&#305;&#351; verileri d&#252;zeltilir.
+                    </p>
+                    <form asp-action="UndoSale" method="post"
+                          onsubmit="return confirm('Bu aksesuar sat\u0131\u015f\u0131n\u0131 iptal etmek istedi\u011finize emin misiniz?');">
+                        <input type="hidden" name="accessoryId" value="@Model.Id" />
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label" style="font-size:.75rem;">&#304;ptal Miktar&#305;</label>
+                                <input type="number" name="quantity" class="form-control form-control-sm" min="1" max="@totalSold" value="1" required />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" style="font-size:.75rem;">Birim Sat&#305;&#351; Fiyat&#305; (&#8378;)</label>
+                                <input type="number" name="unitSalePrice" class="form-control form-control-sm" step="0.01" min="0" value="@defaultSalePrice.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" required />
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                            <i class="fa-solid fa-rotate-left me-1"></i>Sat&#305;&#351;&#305; &#304;ptal Et
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+    $(function () {
+        $('#CategoryId').select2({ theme: 'bootstrap-5', language: 'tr', width: '100%', placeholder: 'Seçiniz', allowClear: true });
+
+        var minStockInput = document.getElementById('accMinStock');
+        var toggle = document.getElementById('accTrackStockToggle');
+        var savedVal = 0;
+        if (parseInt(minStockInput.value) < 0) {
+            toggle.checked = true;
+            minStockInput.disabled = true;
+            minStockInput.value = '0';
+        }
+        toggle.addEventListener('change', function () {
+            if (this.checked) {
+                savedVal = minStockInput.value;
+                minStockInput.disabled = true;
+                minStockInput.value = '0';
+            } else {
+                minStockInput.disabled = false;
+                minStockInput.value = savedVal;
+            }
+        });
+        minStockInput.closest('form').addEventListener('submit', function () {
+            if (toggle.checked) {
+                minStockInput.disabled = false;
+                minStockInput.value = '-1';
+                minStockInput.removeAttribute('min');
+                $(minStockInput).rules('remove', 'min');
+            }
+        });
+    });
+    </script>
+}

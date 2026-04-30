@@ -1,0 +1,25 @@
+﻿<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+<script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+<script>
+    // Override jQuery Validation default English messages with Turkish
+    $.extend($.validator.messages, {
+        required: "Bu alan zorunludur.",
+        remote: "Lütfen bu alanı düzeltin.",
+        email: "Lütfen geçerli bir e-posta adresi giriniz.",
+        url: "Lütfen geçerli bir web adresi (URL) giriniz.",
+        date: "Lütfen geçerli bir tarih giriniz.",
+        dateISO: "Lütfen geçerli bir tarih giriniz (ISO formatında).",
+        number: "Lütfen geçerli bir sayı giriniz.",
+        digits: "Lütfen sadece sayı giriniz.",
+        creditcard: "Lütfen geçerli bir kredi kartı numarası giriniz.",
+        equalTo: "Lütfen aynı değeri tekrar giriniz.",
+        extension: "Lütfen geçerli bir uzantıya sahip dosya seçiniz.",
+        maxlength: $.validator.format("Lütfen en fazla {0} karakter giriniz."),
+        minlength: $.validator.format("Lütfen en az {0} karakter giriniz."),
+        rangelength: $.validator.format("Lütfen {0} ile {1} arasında karakter giriniz."),
+        range: $.validator.format("Lütfen {0} ile {1} arasında bir değer giriniz."),
+        max: $.validator.format("Lütfen {0} değerine eşit veya daha küçük bir değer giriniz."),
+        min: $.validator.format("Lütfen {0} değerine eşit veya daha büyük bir değer giriniz."),
+        step: $.validator.format("Lütfen {0}'ın katı olan bir değer giriniz.")
+    });
+</script>

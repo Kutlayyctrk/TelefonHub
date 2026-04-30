@@ -1,0 +1,310 @@
+@model TT.Application.Services.SuperAdminTenantDetailsDto
+@using TT.Domain.Enums
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = Model.CompanyName;
+    ViewData["Breadcrumb"] = "Abone Detayı";
+    ViewData["ActiveMenu"] = "Tenants";
+
+    bool isTrial = Model.PlanName == "Trial";
+    bool isActive = Model.Status.StartsWith("Aktif Abonelik");
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="admin-section-header mb-0">
+        <i class="fa-solid fa-user me-2" style="color:#6366f1;"></i>@Model.CompanyName
+    </h4>
+    <a href="/Admin/Tenants" class="btn btn-admin-outline btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i>Geri Dön
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- Business Info -->
+    <div class="col-lg-6">
+        <div class="admin-detail-card h-100">
+            <h5 class="mb-3"><i class="fa-solid fa-info-circle me-2" style="color:#6366f1;"></i>İşletme Bilgileri</h5>
+            <div class="row g-3">
+                <div class="col-6">
+                    <div class="detail-label">İşletme Adı</div>
+                    <div class="detail-value">@Model.CompanyName</div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">E-posta</div>
+                    <div class="detail-value">@Model.Email</div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">Telefon</div>
+                    <div class="detail-value">@Model.Phone</div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">Adres</div>
+                    <div class="detail-value">@(string.IsNullOrEmpty(Model.Address) ? "-" : Model.Address)</div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">Kayıt Tarihi</div>
+                    <div class="detail-value">@Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")</div>
+                </div>
+                <div class="col-6">
+                    @if (isTrial)
+                    {
+                        <div class="detail-label">Deneme Bitiş Tarihi</div>
+                        <div class="detail-value">@Model.TrialEndDate.ToString("dd.MM.yyyy")</div>
+                    }
+                    else if (isActive)
+                    {
+                        <div class="detail-label">Abonelik Bitiş Tarihi</div>
+                        <div class="detail-value">@(Model.SubscriptionEndDate?.ToString("dd.MM.yyyy") ?? "-")</div>
+                    }
+                    else
+                    {
+                        <div class="detail-label">Durum</div>
+                        <div class="detail-value">
+                            @{
+                                string badgeClass = Model.Status switch
+                                {
+                                    "Deneme" => "badge-trial",
+                                    _ when Model.Status.StartsWith("Aktif Abonelik") => "badge-active",
+                                    "Askıya Alındı" => "badge-suspended",
+                                    _ => "badge-expired"
+                                };
+                            }
+                            <span class="badge @badgeClass">@Model.Status</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subscription Info -->
+    <div class="col-lg-6">
+        <div class="admin-detail-card h-100">
+            <h5 class="mb-3"><i class="fa-solid fa-credit-card me-2" style="color:#22c55e;"></i>Abonelik Bilgileri</h5>
+            <div class="row g-3">
+                <div class="col-6">
+                    <div class="detail-label">Plan Türü</div>
+                    <div class="detail-value">
+                        @(Model.BillingPeriod == BillingPeriod.Annual ? "Yıllık" : "Aylık")
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="detail-label">Abonelik Bitiş</div>
+                    <div class="detail-value">@(Model.SubscriptionEndDate?.ToString("dd.MM.yyyy") ?? "-")</div>
+                </div>
+                <div class="col-12">
+                    <div class="detail-label">Abonelik Durumu</div>
+                    <div class="detail-value">
+                        @{
+                            string statusBadge = Model.Status switch
+                            {
+                                "Deneme" => "badge-trial",
+                                _ when Model.Status.StartsWith("Aktif Abonelik") => "badge-active",
+                                "Askıya Alındı" => "badge-suspended",
+                                _ => "badge-expired"
+                            };
+                        }
+                        <span class="badge @statusBadge">@Model.Status</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Actions -->
+<div class="admin-detail-card">
+    <h5 class="mb-3"><i class="fa-solid fa-bolt me-2" style="color:#fdba74;"></i>&#304;&#351;lemler</h5>
+    <div class="row g-3">
+        <!-- Manuel Abonelik Tan&#305;mla -->
+        <div class="col-md-12">
+            <div class="p-3" style="background:#12141d;border-radius:8px;border:1px solid rgba(34,197,94,0.2);">
+                <div class="mb-2" style="font-size:.8rem;font-weight:600;color:#22c55e;">
+                    <i class="fa-solid fa-hand-holding-dollar me-1"></i>Manuel Abonelik Tan&#305;mla (Nakit &#214;deme)
+                </div>
+                <form action="/Admin/Tenants/AssignManualSubscription" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="tenantId" value="@Model.Id" />
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label small" style="color:#64748b;">Plan Se&#231;in</label>
+                            @{
+                                var planOptions = new[] { ("Solo", "Solo"), ("Ekip", "Ekip"), ("Zincir", "Zincir") };
+                            }
+                            <select name="plan" class="form-select form-select-sm"
+                                    style="background:#0f1117;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;">
+                                @foreach (var (val, label) in planOptions)
+                                {
+                                    if (Model.PlanName == val)
+                                    {
+                                        @:<option value="@val" selected>@label</option>
+                                    }
+                                    else
+                                    {
+                                        @:<option value="@val">@label</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small" style="color:#64748b;">&#214;deme Periyodu</label>
+                            <select name="billingPeriod" class="form-select form-select-sm"
+                                    style="background:#0f1117;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;">
+                                @if (Model.BillingPeriod == BillingPeriod.Monthly)
+                                {
+                                    @:<option value="Monthly" selected>Ayl&#305;k</option>
+                                    @:<option value="Annual">Y&#305;ll&#305;k</option>
+                                }
+                                else
+                                {
+                                    @:<option value="Monthly">Ayl&#305;k</option>
+                                    @:<option value="Annual" selected>Y&#305;ll&#305;k</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small" style="color:#64748b;">Abonelik Biti&#351; Tarihi</label>
+                            <input type="date" name="endDate"
+                                   value="@DateTime.UtcNow.AddMonths(1).ToString("yyyy-MM-dd")"
+                                   class="form-control form-control-sm"
+                                   style="background:#0f1117;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;" />
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-sm w-100" style="background:linear-gradient(90deg,#22c55e,#16a34a);color:#fff;border:none;font-weight:600;"
+                                    onclick="return confirm('Bu kullan&#305;c&#305;ya manuel abonelik tan&#305;mlamak istedi&#287;inize emin misiniz?');">
+                                <i class="fa-solid fa-check-circle me-1"></i>Abonelik Tan&#305;mla
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-2" style="font-size:.7rem;color:#64748b;">
+                        <i class="fa-solid fa-info-circle me-1"></i>Nakit &#246;deme al&#305;nan kullan&#305;c&#305;lara bu alan&#305; kullanarak manuel abonelik tan&#305;mlayabilirsiniz. Se&#231;ilen plan&#305;n t&#252;m &#246;zellikleri an&#305;nda aktif olacakt&#305;r.
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Update Trial End Date -->
+        <div class="col-md-6">
+            <div class="p-3" style="background:#12141d;border-radius:8px;border:1px solid rgba(99,102,241,0.12);@(!isTrial ? "opacity:0.5;" : "")">
+                <div class="mb-2" style="font-size:.8rem;font-weight:600;color:#94a3b8;">
+                    <i class="fa-solid fa-calendar-plus me-1"></i>Deneme S&#252;resi Biti&#351; Tarihini G&#252;ncelle
+                </div>
+                <form action="/Admin/Tenants/UpdateTrialEndDate" method="post" class="d-flex gap-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="tenantId" value="@Model.Id" />
+                    <div>
+                        <label class="form-label small" style="color:#64748b;">Yeni Biti&#351; Tarihi</label>
+                        <input type="date" name="trialEndDate"
+                               value="@Model.TrialEndDate.ToString("yyyy-MM-dd")"
+                               class="form-control form-control-sm"
+                               style="width:160px;background:#0f1117;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;"
+                               @(!isTrial ? "disabled" : "") />
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-admin-primary" @(!isTrial ? "disabled" : "")>
+                        <i class="fa-solid fa-floppy-disk me-1"></i>Kaydet
+                    </button>
+                </form>
+                @if (!isTrial)
+                {
+                    <div class="mt-1" style="font-size:.7rem;color:#64748b;">Sadece deneme s&#252;resindeki kullan&#305;c&#305;lar i&#231;in d&#252;zenlenebilir.</div>
+                }
+            </div>
+        </div>
+
+        <!-- Update Subscription End Date -->
+        <div class="col-md-6">
+            <div class="p-3" style="background:#12141d;border-radius:8px;border:1px solid rgba(99,102,241,0.12);@(isTrial ? "opacity:0.5;" : "")">
+                <div class="mb-2" style="font-size:.8rem;font-weight:600;color:#94a3b8;">
+                    <i class="fa-solid fa-calendar-pen me-1"></i>Abonelik Biti&#351; Tarihini G&#252;ncelle
+                </div>
+                <form action="/Admin/Tenants/UpdateSubscriptionEndDate" method="post" class="d-flex gap-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="tenantId" value="@Model.Id" />
+                    <div>
+                        <label class="form-label small" style="color:#64748b;">Yeni Biti&#351; Tarihi</label>
+                        <input type="date" name="subscriptionEndDate"
+                               value="@(Model.SubscriptionEndDate?.ToString("yyyy-MM-dd") ?? DateTime.UtcNow.AddMonths(1).ToString("yyyy-MM-dd"))"
+                               class="form-control form-control-sm"
+                               style="width:160px;background:#0f1117;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;"
+                               @(isTrial ? "disabled" : "") />
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-admin-success" @(isTrial ? "disabled" : "")>
+                        <i class="fa-solid fa-floppy-disk me-1"></i>Kaydet
+                    </button>
+                </form>
+                @if (isTrial)
+                {
+                    <div class="mt-1" style="font-size:.7rem;color:#64748b;">Sadece aktif aboneler i&#231;in d&#252;zenlenebilir.</div>
+                }
+            </div>
+        </div>
+
+        <!-- SMS Paketi Tan&#305;mla -->
+        @{
+            bool canAssignSms = !isTrial && (Model.PlanName == "Ekip" || Model.PlanName == "Zincir");
+            bool hasSmsActive = Model.HasSmsPackage && Model.SmsPackageEndDate.HasValue && Model.SmsPackageEndDate.Value > DateTime.UtcNow;
+        }
+        <div class="col-md-12">
+            <div class="p-3" style="background:#12141d;border-radius:8px;border:1px solid rgba(99,102,241,0.2);">
+                <div class="mb-2" style="font-size:.8rem;font-weight:600;color:#6366f1;">
+                    <i class="fa-solid fa-comment-sms me-1"></i>SMS Paketi Tan&#305;mla
+                </div>
+                @if (hasSmsActive)
+                {
+                    <div class="d-flex align-items-center gap-3 mb-2 flex-wrap">
+                        <span class="badge" style="background:rgba(16,185,129,.15);color:#10b981;font-size:.75rem;padding:.4em .8em;">
+                            <i class="fa-solid fa-check-circle me-1"></i>SMS Paketi Aktif
+                        </span>
+                        @if (Model.SmsIncludedInPlan)
+                        {
+                            <span style="font-size:.7rem;color:#94a3b8;">
+                                <i class="fa-solid fa-link me-1"></i>Aboneli&#287;e dahil
+                            </span>
+                        }
+                        @if (Model.SmsPackageStartDate.HasValue)
+                        {
+                            <span style="font-size:.7rem;color:#94a3b8;">
+                                <i class="fa-solid fa-calendar-check me-1"></i>Ba&#351;lang&#305;&#231;: @Model.SmsPackageStartDate.Value.ToString("dd.MM.yyyy")
+                            </span>
+                        }
+                        @if (Model.SmsPackageEndDate.HasValue)
+                        {
+                            <span style="font-size:.7rem;color:#94a3b8;">
+                                <i class="fa-solid fa-calendar-xmark me-1"></i>Biti&#351;: @Model.SmsPackageEndDate.Value.ToString("dd.MM.yyyy")
+                            </span>
+                        }
+                    </div>
+                }
+                <form action="/Admin/Tenants/AssignSmsPackage" method="post" class="d-flex gap-2 align-items-end flex-wrap">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="tenantId" value="@Model.Id" />
+                    <div>
+                        <label class="form-label small" style="color:#64748b;">SMS Paketi Biti&#351; Tarihi</label>
+                        <input type="date" name="smsEndDate"
+                               value="@(Model.SmsPackageEndDate?.ToString("yyyy-MM-dd") ?? DateTime.UtcNow.AddMonths(1).ToString("yyyy-MM-dd"))"
+                               class="form-control form-control-sm"
+                               style="width:180px;background:#0f1117;border:1px solid rgba(99,102,241,0.2);color:#e2e8f0;"
+                               @(!canAssignSms ? "disabled" : "") />
+                    </div>
+                    <button type="submit" class="btn btn-sm" style="background:linear-gradient(90deg,#6366f1,#818cf8);color:#fff;border:none;font-weight:600;"
+                            onclick="return confirm('Bu i&#351;letmeye SMS paketi tan&#305;mlamak istedi&#287;inize emin misiniz?');"
+                            @(!canAssignSms ? "disabled" : "")>
+                        <i class="fa-solid fa-comment-sms me-1"></i>SMS Paketi Tan&#305;mla
+                    </button>
+                </form>
+                @if (!canAssignSms)
+                {
+                    <div class="mt-1" style="font-size:.7rem;color:#64748b;">
+                        <i class="fa-solid fa-info-circle me-1"></i>SMS paketi yaln&#305;zca Ekip ve Zincir abonelerine tan&#305;mlanabilir.
+                    </div>
+                }
+                else
+                {
+                    <div class="mt-1" style="font-size:.7rem;color:#64748b;">
+                        <i class="fa-solid fa-info-circle me-1"></i>Girilen tarihe kadar ge&#231;erli olacak SMS paketi tan&#305;mlan&#305;r. Mevcut SMS paketi varsa biti&#351; tarihi g&#252;ncellenir.
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

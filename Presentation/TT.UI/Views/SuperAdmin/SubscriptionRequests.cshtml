@@ -1,0 +1,182 @@
+@model RenewalRequestsDashboardDto
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Abonelik Talepleri";
+    ViewData["Breadcrumb"] = "Abonelik Talepleri";
+    ViewData["ActiveMenu"] = "SubscriptionRequests";
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-file-invoice me-2" style="color:#6366f1;"></i>Abonelik Talepleri
+</h4>
+
+<!-- Metric Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-4 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Bekleyen Talepler</div>
+                    <div class="card-value">@Model.PendingCount</div>
+                </div>
+                <div class="card-icon card-icon-orange">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Bu Ay Onaylanan</div>
+                    <div class="card-value">@Model.ApprovedThisMonth</div>
+                </div>
+                <div class="card-icon card-icon-green">
+                    <i class="fa-solid fa-check-circle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Bu Ay Reddedilen</div>
+                    <div class="card-value">@Model.RejectedThisMonth</div>
+                </div>
+                <div class="card-icon card-icon-red">
+                    <i class="fa-solid fa-times-circle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Requests Table -->
+<div class="admin-chart-card">
+    <h6><i class="fa-solid fa-list me-2"></i>Talepler</h6>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>Abone</th>
+                    <th>E-posta</th>
+                    <th>Plan</th>
+                    <th>Talep Tarihi</th>
+                    <th>Dekont</th>
+                    <th>Durum</th>
+                    <th>İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    <tr>
+                        <td>@r.TenantCompanyName</td>
+                        <td>@r.TenantEmail</td>
+                        <td><span class="badge badge-trial">@r.SelectedPlan</span></td>
+                        <td>@r.RequestDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(r.ReceiptFilePath))
+                            {
+                                <a href="@r.ReceiptFilePath" target="_blank" class="btn btn-sm btn-admin-outline">
+                                    <i class="fa-solid fa-file-image"></i> Görüntüle
+                                </a>
+                            }
+                            else
+                            {
+                                <span style="color:#64748b;">Yok</span>
+                            }
+                        </td>
+                        <td>
+                            @switch (r.RequestStatus)
+                            {
+                                case RenewalRequestStatus.Pending:
+                                    <span class="badge badge-suspended">Beklemede</span>
+                                    break;
+                                case RenewalRequestStatus.Approved:
+                                    <span class="badge badge-active">Onaylandı</span>
+                                    break;
+                                case RenewalRequestStatus.Rejected:
+                                    <span class="badge badge-expired">Reddedildi</span>
+                                    break;
+                            }
+                        </td>
+                        <td>
+                            @if (r.RequestStatus == RenewalRequestStatus.Pending)
+                            {
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <form action="/Admin/SubscriptionRequests/Approve" method="post" style="display:inline;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@r.Id" />
+                                        <button type="submit" class="btn btn-sm btn-admin-success" onclick="return confirm('Bu talebi onaylamak istediğinize emin misiniz?');" title="Onayla">
+                                            <i class="fa-solid fa-check me-1"></i>Onayla
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-admin-danger" data-bs-toggle="modal" data-bs-target="#rejectModal-@r.Id" title="Reddet">
+                                        <i class="fa-solid fa-times me-1"></i>Reddet
+                                    </button>
+                                </div>
+                            }
+                            else if (r.RequestStatus == RenewalRequestStatus.Approved)
+                            {
+                                <div class="d-flex flex-column gap-1">
+                                    <span style="color:#86efac;font-size:.75rem;">
+                                        <i class="fa-solid fa-check-circle me-1"></i>@(r.ApprovedDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")
+                                    </span>
+                                </div>
+                            }
+                            else if (r.RequestStatus == RenewalRequestStatus.Rejected)
+                            {
+                                <div class="d-flex flex-column gap-1">
+                                    <span style="color:#fca5a5;font-size:.75rem;">
+                                        <i class="fa-solid fa-times-circle me-1"></i>@(r.RejectedDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")
+                                    </span>
+                                    @if (!string.IsNullOrEmpty(r.RejectedReason))
+                                    {
+                                        <span style="color:#94a3b8;font-size:.7rem;" title="@r.RejectedReason">
+                                            <i class="fa-solid fa-info-circle me-1"></i>@(r.RejectedReason.Length > 40 ? r.RejectedReason[..40] + "..." : r.RejectedReason)
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+
+                    @if (r.RequestStatus == RenewalRequestStatus.Pending)
+                    {
+                        <!-- Reject Modal -->
+                        <div class="modal fade" id="rejectModal-@r.Id" tabindex="-1">
+                            <div class="modal-dialog">
+                                <div class="modal-content" style="background:#1a1d29;border:1px solid rgba(99,102,241,.2);">
+                                    <div class="modal-header" style="border-bottom-color:rgba(99,102,241,.12);">
+                                        <h5 class="modal-title" style="color:#e2e8f0;">Talebi Reddet</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <form action="/Admin/SubscriptionRequests/Reject" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@r.Id" />
+                                        <div class="modal-body">
+                                            <label class="form-label" style="color:#94a3b8;">Red Sebebi</label>
+                                            <textarea name="reason" class="form-control" rows="3" required placeholder="Red sebebini yazın..."
+                                                      style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;"></textarea>
+                                        </div>
+                                        <div class="modal-footer" style="border-top-color:rgba(99,102,241,.12);">
+                                            <button type="button" class="btn btn-admin-outline" data-bs-dismiss="modal">İptal</button>
+                                            <button type="submit" class="btn btn-admin-danger">Reddet</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                @if (!Model.Requests.Any())
+                {
+                    <tr><td colspan="7" class="text-center" style="color:#64748b;">Henüz abonelik talebi yok</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

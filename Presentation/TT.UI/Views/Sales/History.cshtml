@@ -1,0 +1,358 @@
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-clock-rotate-left me-2" style="color:var(--success);"></i>Sat&#305;&#351; Ge&#231;mi&#351;i</h1>
+    <a href="@Url.Action("Create", "Sales")" class="btn btn-primary btn-sm"><i class="fa-solid fa-cash-register me-1"></i>Sat&#305;&#351; Ekran&#305;na Git</a>
+</div>
+
+<!-- Son Satışlar -->
+<div class="detail-card mt-3">
+    <div class="detail-card__header">
+        <div class="detail-card__icon detail-card__icon--green">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+        </div>
+        <h6 class="detail-card__title">Son Sat&#305;&#351;lar</h6>
+    </div>
+    <div class="detail-card__body">
+        <!-- Tarih Filtresi -->
+        <div class="row g-2 mb-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold" style="font-size:.8rem;"><i class="fa-regular fa-calendar me-1"></i>Ba&#351;lang&#305;&#231;</label>
+                <input type="date" id="historyStartDate" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold" style="font-size:.8rem;"><i class="fa-regular fa-calendar-check me-1"></i>Biti&#351;</label>
+                <input type="date" id="historyEndDate" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-primary btn-sm w-100" id="historyFilterBtn">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>Filtrele
+                </button>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-danger btn-sm w-100" id="cancelledFilterBtn">
+                    <i class="fa-solid fa-ban me-1"></i>&#304;ptal Edilenler
+                </button>
+            </div>
+        </div>
+        <!-- Metin Araması -->
+        <div class="row g-2 mb-3 align-items-end">
+            <div class="col-md-10">
+                <label class="form-label fw-semibold" style="font-size:.8rem;"><i class="fa-solid fa-search me-1"></i>H&#305;zl&#305; Arama <span class="text-muted fw-normal">(m&#252;&#351;teri ad&#305;, IMEI, &#252;r&#252;n ad&#305;, aksesuar ad&#305; / barkod)</span></label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+                    <input type="text" id="historySearchInput" class="form-control" placeholder="&#214;rn: Ahmet, 356..., iPhone 13, k&#305;l&#305;f..." autocomplete="off" />
+                    <button class="btn btn-outline-secondary" type="button" id="historyClearSearchBtn" style="display:none;" title="Aramay&#305; Temizle">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div id="historySearchHint" class="text-muted mt-1" style="font-size:.75rem; display:none;">
+                    <i class="fa-solid fa-info-circle me-1"></i>Arama modunda tarih filtresi devre d&#305;&#351;&#305;d&#305;r.
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive" id="salesTableWrapper">
+            <table class="table table-card mb-0">
+                <thead>
+                    <tr>
+                        <th>Tarih</th>
+                        <th>Marka / Model</th>
+                        <th>IMEI</th>
+                        <th>T&#252;r</th>
+                        <th class="text-end">Sat&#305;&#351; Fiyat&#305; (&#8378;)</th>
+                        <th>Al&#305;c&#305;</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                </tbody>
+            </table>
+        </div>
+        <div class="table-responsive d-none" id="cancelledTableWrapper">
+            <table class="table table-card mb-0">
+                <thead>
+                    <tr>
+                        <th>Tarih</th>
+                        <th>&#220;r&#252;nler</th>
+                        <th>T&#252;r</th>
+                        <th class="text-end">Tutar (&#8378;)</th>
+                        <th>Al&#305;c&#305;</th>
+                        <th>&#304;ptal Sebebi</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="cancelledTableBody">
+                </tbody>
+            </table>
+        </div>
+        <div id="historyEmptyState" class="text-center text-muted py-4 d-none" style="font-size:.8125rem;">
+            <i class="fa-solid fa-inbox fa-2x mb-2 d-block" style="opacity:.2;"></i>
+            Arama kriterlerine uygun sat&#305;&#351; bulunamad&#305;.
+        </div>
+        <div id="historyLoading" class="text-center text-muted py-4 d-none" style="font-size:.8125rem;">
+            <i class="fa-solid fa-spinner fa-spin me-1"></i>Y&#252;kleniyor...
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+            var historyUrl = '@Url.Action("GetSalesHistory", "Sales")';
+            var searchUrl  = '@Url.Action("SearchSalesHistory", "Sales")';
+            var detailUrlBase = '@Url.Action("Detail", "Sales")';
+            var accDetailUrlBase = '@Url.Action("AccessoryDetail", "Sales")';
+            var saleDetailUrlBase = '@Url.Action("SaleDetail", "Sales")';
+
+            var isSearchMode = false;
+            var searchDebounceTimer = null;
+            var showingCancelled = false;
+            var cancelledHistoryUrl = '@Url.Action("GetCancelledSalesHistory", "Sales")';
+
+            function initHistoryDates() {
+                var end = new Date();
+                var start = new Date();
+                start.setDate(end.getDate() - 3);
+                $('#historyStartDate').val(start.toISOString().split('T')[0]);
+                $('#historyEndDate').val(end.toISOString().split('T')[0]);
+            }
+
+            function buildTypeBadge(item) {
+                var badge;
+                if (item.type === 'Karma') {
+                    badge = '<span class="badge-status bg-purple bg-opacity-10" style="color:#8b5cf6;"><i class="fa-solid fa-shuffle me-1"></i>Karma</span>';
+                } else if (item.isAccessory || item.type === 'Aksesuar') {
+                    badge = '<span class="badge-status bg-info bg-opacity-10 text-info"><i class="fa-solid fa-headphones me-1"></i>Aksesuar</span>';
+                } else if (item.type === '2. El') {
+                    badge = '<span class="badge-status bg-warning bg-opacity-10 text-warning">2. El</span>';
+                } else {
+                    badge = '<span class="badge-status bg-success bg-opacity-10 text-success">S\u0131f\u0131r</span>';
+                }
+                if (item.isCancellationPending) {
+                    badge += ' <span class="badge bg-warning text-dark mt-1 d-inline-flex align-items-center" style="font-size:0.7rem;" title="' + (item.cancellationReason ? esc(item.cancellationReason) : '') + '"><i class="fa-solid fa-clock me-1"></i>\u0130ptal \u0130stenen</span>';
+                }
+                return badge;
+            }
+
+            function buildRow(item) {
+                var imeiCell;
+                if (item.saleId) {
+                    imeiCell = item.totalQuantity + ' adet';
+                } else if (item.isAccessory) {
+                    imeiCell = item.quantity + ' adet';
+                } else {
+                    imeiCell = esc(item.imei);
+                }
+                var detailLink;
+                if (item.saleId) {
+                    detailLink = saleDetailUrlBase + '/' + item.saleId;
+                } else if (item.isAccessory) {
+                    detailLink = accDetailUrlBase + '/' + item.id;
+                } else {
+                    detailLink = detailUrlBase + '/' + item.id;
+                }
+                return '<tr>' +
+                    '<td style="font-size:.8rem;">' + esc(item.soldDate) + '</td>' +
+                    '<td class="fw-semibold">' + esc(item.brandModel) + '</td>' +
+                    '<td style="font-size:.75rem;font-family:monospace;">' + imeiCell + '</td>' +
+                    '<td>' + buildTypeBadge(item) + '</td>' +
+                    '<td class="text-end fw-semibold">' + item.salePrice.toFixed(2) + '</td>' +
+                    '<td style="font-size:.8rem;">' + esc(item.buyerName) + '</td>' +
+                    '<td><a href="' + detailLink + '" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-eye me-1"></i>Detay</a></td>' +
+                    '</tr>';
+            }
+
+            function renderRows(data) {
+                var tbody = $('#historyTableBody');
+                tbody.empty();
+                if (!data || data.length === 0) {
+                    $('#historyEmptyState').removeClass('d-none');
+                    return;
+                }
+                $.each(data, function (i, item) { tbody.append(buildRow(item)); });
+            }
+
+            // Arama modunu sıfırla (iptal moduna geçerken çağrılır)
+            function resetSearchMode() {
+                clearTimeout(searchDebounceTimer);
+                isSearchMode = false;
+                $('#historySearchInput').val('');
+                $('#historyClearSearchBtn').hide();
+                $('#historySearchHint').hide();
+                $('#historyStartDate, #historyEndDate, #historyFilterBtn').prop('disabled', false).css('opacity', '1');
+            }
+
+            function loadSalesHistory() {
+                var startDate = $('#historyStartDate').val();
+                var endDate = $('#historyEndDate').val();
+                if (!startDate || !endDate) return;
+
+                var endDateObj = new Date(endDate);
+                endDateObj.setDate(endDateObj.getDate() + 1);
+                var endDateExclusive = endDateObj.toISOString().split('T')[0];
+
+                $('#historyLoading').removeClass('d-none');
+                $('#historyEmptyState').addClass('d-none');
+                $('#historyTableBody').empty();
+
+                $.ajax({
+                    url: historyUrl,
+                    data: { startDate: startDate, endDate: endDateExclusive },
+                    success: function (data) {
+                        $('#historyLoading').addClass('d-none');
+                        renderRows(data);
+                    },
+                    error: function () {
+                        $('#historyLoading').addClass('d-none');
+                        $('#historyEmptyState').removeClass('d-none');
+                    }
+                });
+            }
+
+            function loadSearchHistory(q) {
+                if (!q || q.trim().length < 2) return;
+
+                $('#historyLoading').removeClass('d-none');
+                $('#historyEmptyState').addClass('d-none');
+                $('#historyTableBody').empty();
+
+                $.ajax({
+                    url: searchUrl,
+                    data: { q: q.trim() },
+                    success: function (data) {
+                        $('#historyLoading').addClass('d-none');
+                        renderRows(data);
+                    },
+                    error: function () {
+                        $('#historyLoading').addClass('d-none');
+                        $('#historyEmptyState').removeClass('d-none');
+                    }
+                });
+            }
+
+            function loadCancelledSalesHistory() {
+                var startDate = $('#historyStartDate').val();
+                var endDate = $('#historyEndDate').val();
+                if (!startDate || !endDate) return;
+
+                var endDateObj = new Date(endDate);
+                endDateObj.setDate(endDateObj.getDate() + 1);
+                var endDateExclusive = endDateObj.toISOString().split('T')[0];
+
+                $('#historyLoading').removeClass('d-none');
+                $('#historyEmptyState').addClass('d-none');
+                $('#cancelledTableBody').empty();
+
+                $.ajax({
+                    url: cancelledHistoryUrl,
+                    data: { startDate: startDate, endDate: endDateExclusive },
+                    success: function (data) {
+                        $('#historyLoading').addClass('d-none');
+                        var tbody = $('#cancelledTableBody');
+                        tbody.empty();
+
+                        if (!data || data.length === 0) {
+                            $('#historyEmptyState').removeClass('d-none');
+                            return;
+                        }
+
+                        $.each(data, function (i, item) {
+                            var typeBadge;
+                            if (item.type === 'Karma') {
+                                typeBadge = '<span class="badge-status bg-purple bg-opacity-10" style="color:#8b5cf6;"><i class="fa-solid fa-shuffle me-1"></i>Karma</span>';
+                            } else if (item.type === 'Aksesuar') {
+                                typeBadge = '<span class="badge-status bg-info bg-opacity-10 text-info"><i class="fa-solid fa-headphones me-1"></i>Aksesuar</span>';
+                            } else {
+                                typeBadge = '<span class="badge-status bg-primary bg-opacity-10 text-primary"><i class="fa-solid fa-mobile-screen-button me-1"></i>Cihaz</span>';
+                            }
+
+                            var detailLink = saleDetailUrlBase + '/' + item.saleId;
+
+                            var row = '<tr>' +
+                                '<td style="font-size:.8rem;">' + esc(item.soldDate) + '</td>' +
+                                '<td class="fw-semibold">' + esc(item.brandModel) + '</td>' +
+                                '<td>' + typeBadge + '</td>' +
+                                '<td class="text-end fw-semibold">' + item.salePrice.toFixed(2) + '</td>' +
+                                '<td style="font-size:.8rem;">' + esc(item.buyerName) + '</td>' +
+                                '<td style="font-size:.8rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(item.cancellationReason) + '">' + esc(item.cancellationReason) + '</td>' +
+                                '<td><a href="' + detailLink + '" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-eye me-1"></i>Detay</a></td>' +
+                                '</tr>';
+                            tbody.append(row);
+                        });
+                    },
+                    error: function () {
+                        $('#historyLoading').addClass('d-none');
+                        $('#historyEmptyState').removeClass('d-none');
+                    }
+                });
+            }
+
+            // Arama kutusu
+            $('#historySearchInput').on('input', function () {
+                // İptal modundaysa aramayı engelle
+                if (showingCancelled) return;
+
+                var val = $(this).val().trim();
+                if (val.length > 0) {
+                    isSearchMode = true;
+                    $('#historyClearSearchBtn').show();
+                    $('#historySearchHint').show();
+                    $('#historyStartDate, #historyEndDate, #historyFilterBtn').prop('disabled', true).css('opacity', '0.5');
+                    clearTimeout(searchDebounceTimer);
+                    searchDebounceTimer = setTimeout(function () {
+                        if (val.length >= 2) loadSearchHistory(val);
+                    }, 400);
+                } else {
+                    isSearchMode = false;
+                    $('#historyClearSearchBtn').hide();
+                    $('#historySearchHint').hide();
+                    $('#historyStartDate, #historyEndDate, #historyFilterBtn').prop('disabled', false).css('opacity', '1');
+                    loadSalesHistory();
+                }
+            });
+
+            $('#historyClearSearchBtn').on('click', function () {
+                $('#historySearchInput').val('').trigger('input');
+            });
+
+            $('#cancelledFilterBtn').on('click', function () {
+                showingCancelled = !showingCancelled;
+                if (showingCancelled) {
+                    // İptal moduna girerken arama modunu sıfırla
+                    resetSearchMode();
+                    $(this).removeClass('btn-outline-danger').addClass('btn-danger');
+                    $('#salesTableWrapper').addClass('d-none');
+                    $('#cancelledTableWrapper').removeClass('d-none');
+                    loadCancelledSalesHistory();
+                } else {
+                    $(this).removeClass('btn-danger').addClass('btn-outline-danger');
+                    $('#cancelledTableWrapper').addClass('d-none');
+                    $('#salesTableWrapper').removeClass('d-none');
+                    loadSalesHistory();
+                }
+            });
+
+            $('#historyFilterBtn').on('click', function () {
+                if (showingCancelled) {
+                    loadCancelledSalesHistory();
+                } else if (isSearchMode) {
+                    loadSearchHistory($('#historySearchInput').val());
+                } else {
+                    loadSalesHistory();
+                }
+            });
+
+            initHistoryDates();
+            loadSalesHistory();
+        });
+    </script>
+}

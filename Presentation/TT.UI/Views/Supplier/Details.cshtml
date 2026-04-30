@@ -1,0 +1,137 @@
+@model TT.UI.Models.SupplierDetailViewModel
+@using TT.Domain.Enums
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1>
+        <i class="fa-solid fa-address-book me-2" style="color:var(--primary);"></i>
+        Tedarikçi Profil: @Model.Supplier.CompanyName
+    </h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Listeye Dön</a>
+</div>
+
+<!-- Özet Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted" style="font-size:.8rem; text-transform:uppercase; font-weight:600;"><i class="fa-solid fa-user me-1"></i> Yetkili & İletişim</div>
+                <div class="h6 mt-2 mb-0 fw-bold">@(Model.Supplier.ContactPerson ?? "Belirtilmemiş")</div>
+                <div class="text-muted mt-1" style="font-size:0.85rem;"><i class="fa-solid fa-phone me-1"></i> @(Model.Supplier.Phone ?? "-")</div>
+                <div class="text-muted" style="font-size:0.85rem;"><i class="fa-solid fa-envelope me-1"></i> @(Model.Supplier.Email ?? "-")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted" style="font-size:.8rem; text-transform:uppercase; font-weight:600;"><i class="fa-solid fa-boxes-stacked me-1"></i> Toplam Alım Sayısı</div>
+                <div class="h3 mt-2 mb-0 fw-bold">@Model.TotalPurchaseCount</div>
+                <div class="text-muted mt-1" style="font-size:.85rem;">Adet işlem gerçekleşti</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 h-100 bg-light">
+            <div class="card-body">
+                <div class="text-muted" style="font-size:.8rem; text-transform:uppercase; font-weight:600;"><i class="fa-solid fa-wallet me-1"></i> Toplam Alım Hacmi</div>
+                <div class="h3 mt-2 mb-0 fw-bold text-primary">@Model.TotalPurchaseVolume.ToString("C2")</div>
+                <div class="text-muted mt-1" style="font-size:.85rem;">Ödenen: @Model.TotalPaidAmount.ToString("C2")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card shadow-sm border-0 h-100" style="background-color:var(--surface-hover);">
+            <div class="card-body">
+                <div class="text-muted" style="font-size:.8rem; text-transform:uppercase; font-weight:600;"><i class="fa-solid fa-clock m-1"></i> Bekleyen Borç (Vadeli)</div>
+                <div class="h3 mt-2 mb-0 fw-bold text-danger">@Model.TotalDeferredDue.ToString("C2")</div>
+                <div class="text-muted mt-1" style="font-size:.85rem;">Ödenmemiş vadeli alımlar</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sekmeler -->
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item">
+        <a class="nav-link active fw-semibold" href="#">
+            <i class="fa-solid fa-shopping-cart me-1"></i> Alım Geçmişi (@Model.TotalPurchaseCount)
+        </a>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active">
+        <div class="table-card">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Tarih</th>
+                            <th>Fatura No</th>
+                            <th>Alım Tipi</th>
+                            <th>Ürün Adedi</th>
+                            <th>Toplam Tutar</th>
+                            <th>Ödeme Türü</th>
+                            <th>Ödeme Durumu</th>
+                            <th>İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Purchases)
+                        {
+                            <tr>
+                                <td>@p.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(p.InvoiceNumber))
+                                    {
+                                        <span class="fw-semibold" style="font-family:monospace;">@p.InvoiceNumber</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td>@p.PurchaseType</td>
+                                <td>@p.TotalQuantity</td>
+                                <td class="fw-bold">@p.TotalAmount.ToString("C2")</td>
+                                <td>
+                                    @if(p.IsDeferred)
+                                    {
+                                        <span class="badge bg-warning text-dark"><i class="fa-regular fa-clock me-1"></i>Vadeli</span>
+                                        @if(p.DueDate.HasValue)
+                                        {
+                                            <div style="font-size:0.75rem" class="text-muted mt-1">Vade: @p.DueDate.Value.ToString("dd.MM.yyyy")</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info text-dark"><i class="fa-solid fa-money-bill me-1"></i>Peşin</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if(p.IsPaid || !p.IsDeferred)
+                                    {
+                                        <span class="badge bg-success">Ödendi</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Ödenmedi</span>
+                                    }
+                                </td>
+                                <td>
+                                    <a asp-controller="Purchase" asp-action="Detail" asp-route-id="@p.Id" class="btn btn-sm btn-outline-info" title="Alım Detayı">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                        @if(!Model.Purchases.Any())
+                        {
+                            <tr><td colspan="8" class="text-center text-muted py-4">Bu tedarikçiden henüz alım yapılmamış.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

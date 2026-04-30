@@ -1,0 +1,151 @@
+@model TT.Application.DTOs.Support.SupportDashboardDto
+@using TT.Domain.Enums
+@{
+    Layout = "_AdminLayout";
+    var statusFilter = ViewBag.StatusFilter as SupportConversationStatus?;
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <h1><i class="fa-solid fa-headset me-2" style="color:var(--primary);"></i>Destek Talepleri</h1>
+</div>
+
+<!-- Istatistik Kartlari -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:rgba(99,102,241,.1);">
+                    <i class="fa-solid fa-comments" style="color:#6366f1;font-size:1.25rem;"></i>
+                </div>
+                <div>
+                    <div class="text-muted" style="font-size:.8rem;">Toplam</div>
+                    <div class="fw-bold fs-4">@Model.TotalConversations</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:rgba(16,185,129,.1);">
+                    <i class="fa-solid fa-envelope-open" style="color:#10b981;font-size:1.25rem;"></i>
+                </div>
+                <div>
+                    <div class="text-muted" style="font-size:.8rem;">A&#231;&#305;k</div>
+                    <div class="fw-bold fs-4">@Model.OpenConversations</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:rgba(245,158,11,.1);">
+                    <i class="fa-solid fa-clock" style="color:#f59e0b;font-size:1.25rem;"></i>
+                </div>
+                <div>
+                    <div class="text-muted" style="font-size:.8rem;">Yan&#305;t Bekleyen</div>
+                    <div class="fw-bold fs-4">@Model.WaitingForAdminCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtre -->
+<div class="card mb-4">
+    <div class="card-body py-2">
+        <form method="get" class="d-flex align-items-center gap-2 flex-wrap">
+            <label class="form-label mb-0 fw-semibold me-1">Durum:</label>
+            <a href="@Url.Action("AdminIndex", "SupportChat")" class="btn btn-sm @(statusFilter == null ? "btn-primary" : "btn-outline-secondary")">T&#252;m&#252;</a>
+            <a href="@Url.Action("AdminIndex", "SupportChat", new { status = SupportConversationStatus.WaitingForAdmin })"
+               class="btn btn-sm @(statusFilter == SupportConversationStatus.WaitingForAdmin ? "btn-warning" : "btn-outline-warning")">Yan&#305;t Bekleyen</a>
+            <a href="@Url.Action("AdminIndex", "SupportChat", new { status = SupportConversationStatus.WaitingForTenant })"
+               class="btn btn-sm @(statusFilter == SupportConversationStatus.WaitingForTenant ? "btn-primary" : "btn-outline-primary")">Yan&#305;tland&#305;</a>
+            <a href="@Url.Action("AdminIndex", "SupportChat", new { status = SupportConversationStatus.Closed })"
+               class="btn btn-sm @(statusFilter == SupportConversationStatus.Closed ? "btn-secondary" : "btn-outline-secondary")">Kapal&#305;</a>
+        </form>
+    </div>
+</div>
+
+<!-- Konusma Listesi -->
+@if (Model.Conversations.Count == 0)
+{
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="fa-solid fa-inbox fa-3x mb-3" style="color:var(--text-muted);opacity:.3;"></i>
+            <p class="text-muted">Bu filtrede konusma bulunamad&#305;.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Konu</th>
+                            <th>Abone</th>
+                            <th>Durum</th>
+                            <th>Son Mesaj</th>
+                            <th class="text-center">Okunmam&#305;&#351;</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Conversations)
+                        {
+                            <tr class="@(item.UnreadCount > 0 ? "table-warning" : "")">
+                                <td>
+                                    <a href="/Admin/SupportChat/@item.Id" class="text-decoration-none fw-semibold">
+                                        @item.Subject
+                                    </a>
+                                </td>
+                                <td>
+                                    <small>@(item.TenantCompanyName ?? $"Tenant #{item.TenantId}")</small>
+                                </td>
+                                <td>
+                                    @switch (item.ConversationStatus)
+                                    {
+                                        case SupportConversationStatus.Open:
+                                            <span class="badge bg-info">A&#231;&#305;k</span>
+                                            break;
+                                        case SupportConversationStatus.WaitingForAdmin:
+                                            <span class="badge bg-warning text-dark">Yan&#305;t Bekleyen</span>
+                                            break;
+                                        case SupportConversationStatus.WaitingForTenant:
+                                            <span class="badge bg-primary">Yan&#305;tland&#305;</span>
+                                            break;
+                                        case SupportConversationStatus.Closed:
+                                            <span class="badge bg-secondary">Kapal&#305;</span>
+                                            break;
+                                    }
+                                </td>
+                                <td>
+                                    <small class="text-muted">@item.LastMessageDate.ToString("dd.MM.yyyy HH:mm")</small>
+                                </td>
+                                <td class="text-center">
+                                    @if (item.UnreadCount > 0)
+                                    {
+                                        <span class="badge bg-danger rounded-pill">@item.UnreadCount</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&ndash;</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a href="/Admin/SupportChat/@item.Id" class="btn btn-sm btn-outline-primary">
+                                        <i class="fa-solid fa-arrow-right"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}

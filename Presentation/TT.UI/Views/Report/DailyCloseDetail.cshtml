@@ -1,0 +1,261 @@
+@model DailyCloseDetailViewModel
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-calendar-day me-2" style="color:#8b5cf6;"></i>Günsonu Detay — @Model.Date.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR"))</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+@if (Model.HasData)
+{
+    <!-- Özet Kartları -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl">
+            <div class="dash-metric dash-metric--green">
+                <div class="dash-metric__icon"><i class="fa-solid fa-coins"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Toplam Gelir</span>
+                    <span class="dash-metric__value">&#8378;@Model.TotalRevenue.ToString("N0")</span>
+                    <span class="dash-metric__subtext">brüt gelir</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-coins"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="dash-metric dash-metric--orange">
+                <div class="dash-metric__icon"><i class="fa-solid fa-receipt"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Toplam Maliyet</span>
+                    <span class="dash-metric__value">&#8378;@Model.TotalCost.ToString("N0")</span>
+                    <span class="dash-metric__subtext">ürün maliyeti</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-receipt"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="dash-metric dash-metric--red">
+                <div class="dash-metric__icon"><i class="fa-solid fa-money-bill-trend-up"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">&#304;&#351;letme Gideri</span>
+                    <span class="dash-metric__value">&#8378;@Model.TotalExpenses.ToString("N0")</span>
+                    <span class="dash-metric__subtext">g&#252;nl&#252;k gider</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-money-bill-trend-up"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="dash-metric" style="background:linear-gradient(135deg,#ea580c 0%,#f97316 100%);color:#fff;border:none;">
+                <div class="dash-metric__icon" style="background:rgba(255,255,255,.2);"><i class="fa-solid fa-cart-shopping"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label" style="color:rgba(255,255,255,.8);">Stok Al&#305;m</span>
+                    <span class="dash-metric__value">&#8378;@Model.PurchaseExpense.ToString("N0")</span>
+                    <span class="dash-metric__subtext" style="color:rgba(255,255,255,.7);">al&#305;m gideri</span>
+                </div>
+                <div class="dash-metric__spark" style="color:rgba(255,255,255,.1);"><i class="fa-solid fa-cart-shopping"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="dash-metric dash-metric--purple">
+                <div class="dash-metric__icon"><i class="fa-solid fa-chart-line"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Net Kâr</span>
+                    <span class="dash-metric__value">&#8378;@Model.NetProfit.ToString("N0")</span>
+                    @if (Model.TotalRevenue > 0)
+                    {
+                        <span class="dash-metric__trend @(Model.NetProfit >= 0 ? "dash-metric__trend--up" : "dash-metric__trend--down")">
+                            <i class="fa-solid fa-percent"></i>
+                            @((Model.NetProfit / Model.TotalRevenue * 100).ToString("0.0")) marj
+                        </span>
+                    }
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-chart-line"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gelir Dağılımı -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="report-detail-metric">
+                <div class="report-detail-metric__icon report-detail-metric__icon--blue">
+                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                </div>
+                <div class="report-detail-metric__body">
+                    <span class="report-detail-metric__label">Tamir Geliri</span>
+                    <span class="report-detail-metric__value">&#8378;@Model.RepairRevenue.ToString("N2")</span>
+                </div>
+                @if (Model.TotalRevenue > 0)
+                {
+                    <span class="report-detail-metric__pct">%@((Model.RepairRevenue / Model.TotalRevenue * 100).ToString("0.0"))</span>
+                }
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="report-detail-metric">
+                <div class="report-detail-metric__icon report-detail-metric__icon--green">
+                    <i class="fa-solid fa-headphones"></i>
+                </div>
+                <div class="report-detail-metric__body">
+                    <span class="report-detail-metric__label">Aksesuar Geliri</span>
+                    <span class="report-detail-metric__value">&#8378;@Model.AccessoryRevenue.ToString("N2")</span>
+                </div>
+                @if (Model.TotalRevenue > 0)
+                {
+                    <span class="report-detail-metric__pct">%@((Model.AccessoryRevenue / Model.TotalRevenue * 100).ToString("0.0"))</span>
+                }
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="report-detail-metric">
+                <div class="report-detail-metric__icon report-detail-metric__icon--purple">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </div>
+                <div class="report-detail-metric__body">
+                    <span class="report-detail-metric__label">Cihaz Geliri</span>
+                    <span class="report-detail-metric__value">&#8378;@Model.DeviceRevenue.ToString("N2")</span>
+                </div>
+                @if (Model.TotalRevenue > 0)
+                {
+                    <span class="report-detail-metric__pct">%@((Model.DeviceRevenue / Model.TotalRevenue * 100).ToString("0.0"))</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Giderler Tablosu -->
+    @if (Model.Expenses.Count > 0)
+    {
+        <div class="table-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-money-bill-trend-up me-2" style="color:#ef4444;"></i>Giderler</span>
+                <span class="badge bg-danger bg-opacity-10 text-danger">@Model.Expenses.Count kayıt</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Kategori</th>
+                            <th>Açıklama</th>
+                            <th class="text-end">Tutar (&#8378;)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var expense in Model.Expenses)
+                        {
+                            <tr>
+                                <td>@expense.CategoryName</td>
+                                <td>@(expense.Description ?? "-")</td>
+                                <td class="text-end text-orange fw-semibold">@expense.Amount.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td colspan="2">TOPLAM</td>
+                            <td class="text-end text-orange">@Model.TotalExpenses.ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Tamamlanan Tamirler Tablosu -->
+    @if (Model.CompletedRepairs.Count > 0)
+    {
+        <div class="table-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-screwdriver-wrench me-2" style="color:#3b82f6;"></i>Tamamlanan Tamirler</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary">@Model.CompletedRepairs.Count tamir</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Müşteri</th>
+                            <th>Cihaz</th>
+                            <th>Arıza</th>
+                            <th>Durum</th>
+                            <th>Ödeme</th>
+                            <th class="text-end">Tamir Ücreti (&#8378;)</th>
+                            <th class="text-end">Parça M. (&#8378;)</th>
+                            <th class="text-end">Kâr (&#8378;)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.CompletedRepairs)
+                        {
+                            <tr>
+                                <td class="fw-semibold">#@r.RepairId</td>
+                                <td>@r.CustomerName</td>
+                                <td>@(r.DeviceBrandName ?? "-") @(r.DeviceModelName ?? "")</td>
+                                <td>@(r.FaultDescription.Length > 25 ? r.FaultDescription[..25] + "..." : r.FaultDescription)</td>
+                                <td>
+                                    @switch (r.RepairStatus)
+                                    {
+                                        case RepairStatus.Repaired:
+                                            <span class="badge bg-success badge-status">Tamamlandı</span>
+                                            break;
+                                        case RepairStatus.Delivered:
+                                            <span class="badge bg-primary badge-status">Teslim Edildi</span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-secondary badge-status">@r.RepairStatus</span>
+                                            break;
+                                    }
+                                </td>
+                                <td>
+                                    @switch (r.PaymentStatus)
+                                    {
+                                        case PaymentStatus.Unpaid:
+                                            <span class="badge bg-danger badge-status">Ödenmedi</span>
+                                            break;
+                                        case PaymentStatus.PaidCash:
+                                            <span class="badge bg-success badge-status">Nakit</span>
+                                            break;
+                                        case PaymentStatus.PaidCard:
+                                            <span class="badge bg-success badge-status">Kart</span>
+                                            break;
+                                        case PaymentStatus.PaidTransfer:
+                                            <span class="badge bg-success badge-status">Havale</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold">@r.RepairPrice.ToString("N2")</td>
+                                <td class="text-end text-orange">@r.PartCost.ToString("N2")</td>
+                                <td class="text-end fw-semibold @(r.TotalProfit >= 0 ? "text-success" : "text-danger")">@r.TotalProfit.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td colspan="6">TOPLAM</td>
+                            <td class="text-end">@Model.CompletedRepairs.Sum(r => r.RepairPrice).ToString("N2")</td>
+                            <td class="text-end text-orange">@Model.CompletedRepairs.Sum(r => r.PartCost).ToString("N2")</td>
+                            <td class="text-end text-success">@Model.CompletedRepairs.Sum(r => r.TotalProfit).ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Export & Yazdır -->
+    <div class="report-export-bar mb-4">
+        <div class="report-export-bar__info">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <span>@Model.Date.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")) günsonu raporu</span>
+        </div>
+        <div class="report-export-bar__actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print me-1"></i>Yazdır
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-info mt-3">
+        <i class="fa-solid fa-info-circle me-2"></i>Bu tarihte kayıtlı veri bulunamadı.
+    </div>
+}

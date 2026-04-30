@@ -1,0 +1,109 @@
+﻿@{
+    bool hasLocation = ViewBag.HasLocation ?? false;
+    int deviceId = ViewBag.DeviceId ?? 0;
+    bool alreadyListed = ViewBag.AlreadyListed ?? false;
+    string currentCity = ViewBag.City ?? "";
+    string currentDistrict = ViewBag.District ?? "";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-plus-circle me-2" style="color:var(--primary);"></i>Markete Ekle</h1>
+    <a href="javascript:history.back();" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i>Geri Dön
+    </a>
+</div>
+
+@if (alreadyListed)
+{
+    <div class="alert alert-warning">
+        <i class="fa-solid fa-circle-info me-1"></i>Bu cihaz zaten markette. Kaldırıp tekrar ekleyebilirsiniz.
+    </div>
+}
+else
+{
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-body">
+                    <form method="post" asp-action="Add" asp-controller="Market">
+                        <input type="hidden" name="DeviceId" value="@deviceId" />
+
+                        @if (!hasLocation)
+                        {
+                            <div class="alert alert-info mb-3">
+                                <i class="fa-solid fa-location-dot me-1"></i>
+                                Markete ilk ürün eklemeniz için mağaza konum bilginizi girmeniz gerekiyor. Bu bilgi bir kez kaydedilir.
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Şehir <span class="text-danger">*</span></label>
+                                <select name="city" id="addCity" class="form-select" required>
+                                    <option value="">Şehir seçin...</option>
+                                    @{
+                                        string[] cities = [
+                                            "Adana","Adıyaman","Afyonkarahisar","Ağrı","Amasya","Ankara","Antalya","Artvin","Aydın","Balıkesir",
+                                            "Bilecik","Bingöl","Bitlis","Bolu","Burdur","Bursa","Çanakkale","Çankırı","Çorum","Denizli",
+                                            "Diyarbakır","Edirne","Elazığ","Erzincan","Erzurum","Eskişehir","Gaziantep","Giresun","Gümüşhane",
+                                            "Hakkari","Hatay","Isparta","Mersin","İstanbul","İzmir","Kars","Kastamonu","Kayseri","Kırklareli",
+                                            "Kırşehir","Kocaeli","Konya","Kütahya","Malatya","Manisa","Kahramanmaraş","Mardin","Muğla","Muş",
+                                            "Nevşehir","Niğde","Ordu","Rize","Sakarya","Samsun","Siirt","Sinop","Sivas","Tekirdağ",
+                                            "Tokat","Trabzon","Tunceli","Şanlıurfa","Uşak","Van","Yozgat","Zonguldak","Aksaray","Bayburt",
+                                            "Karaman","Kırıkkale","Batman","Şırnak","Bartın","Ardahan","Iğdır","Yalova","Karabük","Kilis",
+                                            "Osmaniye","Düzce"
+                                        ];
+                                    }
+                                    @foreach (var city in cities.OrderBy(c => c))
+                                    {
+                                        <option value="@city">@city</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">İlçe</label>
+                                <input type="text" name="district" class="form-control" placeholder="ör: Beylikdüzü (opsiyonel)" maxlength="50" />
+                            </div>
+
+                            <hr />
+                        }
+                        else
+                        {
+                            <div class="mb-3 p-2 rounded" style="background:var(--bg-secondary);">
+                                <small style="color:var(--text-secondary);">
+                                    <i class="fa-solid fa-location-dot me-1"></i>Konum: <strong>@currentCity</strong>
+                                    @if (!string.IsNullOrEmpty(currentDistrict))
+                                    {
+                                        <span>, @currentDistrict</span>
+                                    }
+                                </small>
+                            </div>
+                        }
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Bayi Fiyatı (?) <span class="text-danger">*</span></label>
+                            <input type="number" name="DealerPrice" class="form-control" min="1" step="1" required
+                                   placeholder="Diğer bayilerin göreceği fiyat" />
+                            <small class="text-muted">Alış, satış, ek maliyet gibi bilgiler paylaşılmaz. Sadece bayi fiyatı gösterilir.</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Açıklama</label>
+                            <textarea name="Description" class="form-control" rows="3" maxlength="500"
+                                      placeholder="İlan için ek bilgi yazabilirsiniz (opsiyonel)"></textarea>
+                        </div>
+
+                        <div class="alert alert-light border mb-3" style="font-size:.8rem;">
+                            <i class="fa-solid fa-shield-halved me-1 text-primary"></i>
+                            <strong>Gizlilik:</strong> Markette sadece cihaz bilgileri, bayi fiyatı ve iletişim bilgileriniz gösterilir.
+                            Alış fiyatı, satış fiyatı ve ek maliyet bilgileri hiçbir koşulda paylaşılmaz.
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fa-solid fa-store me-1"></i>Markete Ekle
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,209 @@
+@model TT.Application.Services.TenantOwnerDetailDto
+@using TT.Domain.Enums
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = Model.FullName;
+    ViewData["Breadcrumb"] = "Patron Detayý";
+    ViewData["ActiveMenu"] = "TenantOwners";
+
+    var unassigned = ViewBag.UnassignedTenants as List<TT.Application.Services.TenantOwnerAssignableTenantDto> ?? new();
+    bool isPassive = Model.Status == DataStatus.Passive;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="admin-section-header mb-0">
+        <i class="fa-solid fa-building-user me-2" style="color:#6366f1;"></i>@Model.FullName
+        @if (isPassive)
+        {
+            <span class="badge badge-expired ms-2" style="font-size:.7rem;">Pasif</span>
+        }
+    </h4>
+    <div class="d-flex gap-2">
+        @if (isPassive)
+        {
+            <form action="/Admin/TenantOwners/Activate" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-admin-success btn-sm">
+                    <i class="fa-solid fa-check me-1"></i>Aktifle&#351;tir
+                </button>
+            </form>
+        }
+        else
+        {
+            <form action="/Admin/TenantOwners/Deactivate" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-admin-danger btn-sm">
+                    <i class="fa-solid fa-ban me-1"></i>Pasife Al
+                </button>
+            </form>
+        }
+        <a href="/Admin/TenantOwners" class="btn btn-admin-outline btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Geri D&#246;n
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left: Patron Info Edit -->
+    <div class="col-lg-5">
+        <div class="admin-detail-card h-100">
+            <h5 class="mb-3"><i class="fa-solid fa-user-pen me-2" style="color:#6366f1;"></i>Patron Bilgileri</h5>
+            <form action="/Admin/TenantOwners/Edit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div class="mb-3">
+                    <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Ad Soyad</label>
+                    <input type="text" name="fullName" value="@Model.FullName" class="form-control" required
+                           style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="color:#94a3b8;font-size:.8rem;">E-posta</label>
+                    <input type="email" name="email" value="@Model.Email" class="form-control" required
+                           style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;" />
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <div class="detail-label">Durum</div>
+                        <div class="detail-value">
+                            @if (isPassive)
+                            {
+                                <span class="badge badge-expired">Pasif</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-active">Aktif</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="detail-label">Olu&#351;turulma</div>
+                        <div class="detail-value">@Model.CreatedDate.ToString("dd.MM.yyyy")</div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-admin-primary w-100">
+                    <i class="fa-solid fa-floppy-disk me-1"></i>Kaydet
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right: Branch Assignment -->
+    <div class="col-lg-7">
+        <!-- Assigned Branches -->
+        <div class="admin-detail-card mb-4">
+            <h5 class="mb-3">
+                <i class="fa-solid fa-link me-2" style="color:#10b981;"></i>Atanm&#305;&#351; &#350;ubeler
+                <span class="badge badge-trial ms-2" style="font-size:.75rem;">@Model.AssignedTenants.Count</span>
+            </h5>
+            @if (Model.AssignedTenants.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table admin-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>&#304;&#351;letme Ad&#305;</th>
+                                <th>E-posta</th>
+                                <th>Telefon</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var t in Model.AssignedTenants)
+                            {
+                                <tr>
+                                    <td><strong>@t.CompanyName</strong></td>
+                                    <td>@t.Email</td>
+                                    <td>@t.Phone</td>
+                                    <td>
+                                        <form action="/Admin/TenantOwners/UnassignTenant" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="tenantOwnerId" value="@Model.Id" />
+                                            <input type="hidden" name="tenantId" value="@t.TenantId" />
+                                            <button type="submit" class="btn btn-sm btn-admin-danger" title="Atamay&#305; Kald&#305;r">
+                                                <i class="fa-solid fa-link-slash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div style="color:#64748b;font-size:.85rem;padding:.5rem 0;">
+                    <i class="fa-solid fa-info-circle me-1"></i>Hen&#252;z atanm&#305;&#351; &#351;ube yok.
+                </div>
+            }
+        </div>
+
+        <!-- Unassigned Branches -->
+        <div class="admin-detail-card">
+            <h5 class="mb-3">
+                <i class="fa-solid fa-circle-plus me-2" style="color:#6366f1;"></i>&#350;ube Ata
+            </h5>
+            @if (unassigned.Any())
+            {
+                <div class="mb-3">
+                    <input type="text" id="tenantSearch" class="form-control" placeholder="&#304;&#351;letme ad&#305; veya e-posta ara..."
+                           style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;font-size:.85rem;" autocomplete="off" />
+                </div>
+                <div class="table-responsive" style="max-height:300px;overflow-y:auto;">
+                    <table class="table admin-table mb-0" id="unassignedTable">
+                        <thead>
+                            <tr>
+                                <th>&#304;&#351;letme Ad&#305;</th>
+                                <th>E-posta</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var t in unassigned)
+                            {
+                                <tr data-name="@t.CompanyName.ToLower()" data-email="@t.Email.ToLower()">
+                                    <td><strong>@t.CompanyName</strong></td>
+                                    <td>@t.Email</td>
+                                    <td>
+                                        <form action="/Admin/TenantOwners/AssignTenant" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="tenantOwnerId" value="@Model.Id" />
+                                            <input type="hidden" name="tenantId" value="@t.TenantId" />
+                                            <button type="submit" class="btn btn-sm btn-admin-success" title="Ata">
+                                                <i class="fa-solid fa-link"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div style="color:#64748b;font-size:.85rem;padding:.5rem 0;">
+                    <i class="fa-solid fa-info-circle me-1"></i>Atanabilecek i&#351;letme bulunmuyor.
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    var searchEl = document.getElementById('tenantSearch');
+    if (searchEl) {
+        searchEl.addEventListener('input', function () {
+            var q = this.value.toLowerCase();
+            document.querySelectorAll('#unassignedTable tbody tr').forEach(function (row) {
+                var name = row.getAttribute('data-name') || '';
+                var email = row.getAttribute('data-email') || '';
+                row.style.display = (!q || name.includes(q) || email.includes(q)) ? '' : 'none';
+            });
+        });
+    }
+</script>
+}

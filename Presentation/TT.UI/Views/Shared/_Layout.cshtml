@@ -1,0 +1,1187 @@
+@using TT.Application.Services
+@using TT.Domain.Utilities
+@{
+    bool hideFooter = ViewData["HideFooter"] as bool? ?? false;
+}
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject IFeatureAccessService FeatureAccessService
+@inject ISubscriptionService SubscriptionService
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>@ViewData["Title"] - TelefonHub</title>
+    <meta name="google-site-verification" content="eOoPBTxYRYGvgBGKFDauwbo4O9Ff_eRVRt8ag2CkjkI" />
+    <meta name="description" content="TelefonHub — telefon dükkanları için tamir takip programı, barkodlu satış, 2. el cihaz yönetimi ve finansal raporlar. 7 gün ücretsiz dene." />
+    <meta name="keywords" content="tamir takip programı, teknik servis yazılımı, telefon dükkanı programı, gsm yazılımı, telefon tamiri takip" />
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    @{ var tokenSet = Antiforgery.GetAndStoreTokens(ViewContext.HttpContext); }
+    <meta name="RequestVerificationToken" content="@tokenSet.RequestToken" />
+    <style>.bg-purple{background-color:#7c3aed!important;color:#fff;}</style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        bool hideNavAndSidebar = ViewData["HideNavAndSidebar"] as bool? ?? false;
+        var isImpersonating = User.FindFirst(ClaimConstants.IsImpersonating)?.Value == "true";
+        var impersonatedCompanyName = User.FindFirst(ClaimConstants.ImpersonatedCompanyName)?.Value;
+
+        if (isImpersonating && !string.IsNullOrEmpty(impersonatedCompanyName))
+        {
+            <div style="background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;text-align:center;padding:.5rem 1rem;font-size:.85rem;font-weight:600;position:fixed;top:0;left:0;right:0;z-index:9998;display:flex;align-items:center;justify-content:center;gap:.75rem;">
+                <i class="fa-solid fa-user-shield"></i>
+                <span>Admin Modu — @impersonatedCompanyName</span>
+                <form action="/Admin/ExitImpersonation" method="post" style="display:inline;">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-light" style="font-size:.75rem;padding:.2rem .75rem;border-radius:2rem;font-weight:600;">
+                        <i class="fa-solid fa-right-from-bracket me-1"></i>&#199;&#305;k&#305;&#351;
+                    </button>
+                </form>
+            </div>
+            <div style="height:40px;"></div>
+        }
+
+            
+                var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+                var isSuperAdmin = User.IsInRole(RoleConstants.SuperAdmin);
+                int tenantRoleInt = 0;
+                int.TryParse(tenantRoleClaim, out tenantRoleInt);
+                var userRoles = (TenantRole)tenantRoleInt;
+                bool isYonetici = isSuperAdmin || userRoles.HasFlag(TenantRole.Yonetici);
+                bool isTeknisyen = userRoles.HasFlag(TenantRole.Teknisyen);
+                bool isKasiyer = userRoles.HasFlag(TenantRole.Kasiyer);
+                bool isOnlyTeknisyen = isTeknisyen && !isYonetici && !isKasiyer;
+                bool isSatisPersoneli = userRoles.HasFlag(TenantRole.SatisPersoneli);
+                bool isOnlySatisPersoneli = isSatisPersoneli && !isYonetici && !isKasiyer && !isTeknisyen && !isSuperAdmin;
+                var isPartParent = ViewContext.RouteData.Values["controller"]?.ToString() == "PartCategory"
+                                || ViewContext.RouteData.Values["controller"]?.ToString() == "Part";
+                var isAccParent = ViewContext.RouteData.Values["controller"]?.ToString() == "AccessoryCategory"
+                               || ViewContext.RouteData.Values["controller"]?.ToString() == "Accessory";
+                var isDeviceParent = ViewContext.RouteData.Values["controller"]?.ToString() == "SecondHandDevice"
+                                  || ViewContext.RouteData.Values["controller"]?.ToString() == "NewDevice";
+                var isWasteParent = ViewContext.RouteData.Values["controller"]?.ToString() == "Waste";
+                var isCancellationParent = ViewContext.RouteData.Values["controller"]?.ToString() == "Cancellation";
+                var isCustomerSupplierParent = ViewContext.RouteData.Values["controller"]?.ToString() == "Customer"
+                                            || ViewContext.RouteData.Values["controller"]?.ToString() == "Supplier";
+
+                var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+                var isSatisAlimSection = ctrl == "Sales" || ctrl == "SaleDraft" || ctrl == "Purchase";
+                var isTamirSection = ctrl == "Repair";
+                var isMusteriTedarikciSection = ctrl == "Customer" || ctrl == "Supplier";
+                var isStokYonetimiSection = isDeviceParent || isPartParent || isAccParent;
+                var isFinansSection = ctrl == "Report" || ctrl == "Expense" || ctrl == "Target"
+                                   || ctrl == "Waste" || ctrl == "Cancellation";
+                var isMagazaYonetimiSection = ctrl == "Team" || (ctrl == "Subscription"
+                                   && (ViewContext.RouteData.Values["action"]?.ToString() == "SmsPackage"
+                                    || ViewContext.RouteData.Values["action"]?.ToString() == "Renew"
+                                    || ViewContext.RouteData.Values["action"]?.ToString() == "MyRequests"));
+
+                // Feature access for sidebar visibility
+                TenantFeatureSummaryDto? featureSummary = null;
+                if (!isSuperAdmin)
+                {
+                    var tenantIdClaim = User.FindFirst(ClaimConstants.TenantId)?.Value;
+                    if (!string.IsNullOrEmpty(tenantIdClaim) && int.TryParse(tenantIdClaim, out int sidebarTenantId) && sidebarTenantId > 0)
+                    {
+                        featureSummary = await FeatureAccessService.GetFeatureSummaryAsync(sidebarTenantId);
+                    }
+                }
+                bool hasReportAccess = isSuperAdmin || (featureSummary?.HasReports ?? false);
+                bool hasExpenseAccess = isSuperAdmin || (featureSummary?.HasExpenseManagement ?? false);
+                bool hasBarcodeAccess = isSuperAdmin || (featureSummary?.HasBarcodeAccess ?? false);
+                bool hasStaffAccess = isSuperAdmin || (featureSummary?.HasStaffRoles ?? false);
+                bool hasStaffGoalsAccess = isSuperAdmin || (featureSummary?.HasStaffGoals ?? false);
+
+        @if (!hideNavAndSidebar)
+        {
+        <!-- Sidebar Overlay (mobile) -->
+        <div id="sidebarOverlay" class="position-fixed top-0 start-0 w-100 h-100 d-none" style="background:rgba(0,0,0,.4);z-index:1035;"></div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+                <span class="sidebar-brand__text">TelefonHub</span>
+                <button id="sidebarCollapseBtn" class="sidebar-collapse-btn" title="Daralt / Genişlet">
+                    <i class="fa-solid fa-angles-left"></i>
+                </button>
+            </div>
+            <ul class="sidebar-menu">
+                @if (isOnlySatisPersoneli)
+                {
+                    <!-- Satış Personeli: Satış Paneli + Satış ekranları -->
+                    <li class="sidebar-section sidebar-section--open">
+                        <div class="menu-header sidebar-section__toggle">
+                            <span>Sat&#305;&#351;</span>
+                            <i class="fa-solid fa-chevron-down sidebar-section__arrow"></i>
+                        </div>
+                        <ul class="sidebar-section__list">
+                            <li>
+                                <a href="@Url.Action("Mobile", "SaleDraft")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "SaleDraft" && ViewContext.RouteData.Values["action"]?.ToString() == "Mobile" ? "active" : "")" title="Sat&#305;&#351; Paneli">
+                                    <i class="fa-solid fa-cart-plus"></i> <span>Sat&#305;&#351; Paneli</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Create", "Sales")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Sales" && ViewContext.RouteData.Values["action"]?.ToString() == "Create" ? "active" : "")" title="Sat&#305;&#351;">
+                                    <i class="fa-solid fa-cash-register"></i> <span>Sat&#305;&#351;</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("History", "Sales")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Sales" && ViewContext.RouteData.Values["action"]?.ToString() == "History" ? "active" : "")" title="Sat&#305;&#351; Ge&#231;mi&#351;i">
+                                    <i class="fa-solid fa-clock-rotate-left"></i> <span>Sat&#305;&#351; Ge&#231;mi&#351;i</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                }
+                else
+                {
+                @if (!isOnlyTeknisyen)
+                {
+                <li class="menu-header"><span>Ana Menü</span></li>
+                <li>
+                    <a href="@Url.Action("Index", "Home")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" title="Dashboard">
+                        <i class="fa-solid fa-house"></i> <span>Dashboard</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="@Url.Action("Index", "TodoItem")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "TodoItem" ? "active" : "")" title="Yapılacaklar">
+                        <i class="fa-solid fa-list-check"></i> <span>Yapılacaklar</span>
+                    </a>
+                </li>
+                }
+
+                @if (isYonetici || isKasiyer || isSatisPersoneli)
+                {
+                    <li class="sidebar-section sidebar-section--open">
+                        <div class="menu-header sidebar-section__toggle">
+                            <span>Satış &amp; Alım</span>
+                            <i class="fa-solid fa-chevron-down sidebar-section__arrow"></i>
+                        </div>
+                        <ul class="sidebar-section__list">
+                            <li>
+                                <a href="@Url.Action("Create", "Sales")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Sales" && ViewContext.RouteData.Values["action"]?.ToString() == "Create" ? "active" : "")" title="Yeni Satış">
+                                    <i class="fa-solid fa-cash-register"></i> <span>Yeni Satış</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("History", "Sales")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Sales" && ViewContext.RouteData.Values["action"]?.ToString() == "History" ? "active" : "")" title="Satış Geçmişi">
+                                    <i class="fa-solid fa-clock-rotate-left"></i> <span>Satış Geçmişi</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Create", "Purchase")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Purchase" && ViewContext.RouteData.Values["action"]?.ToString() == "Create" ? "active" : "")" title="Yeni Alım">
+                                    <i class="fa-solid fa-cart-plus"></i> <span>Yeni Alım</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Index", "Purchase")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Purchase" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")" title="Alım Geçmişi">
+                                    <i class="fa-solid fa-clipboard-list"></i> <span>Alım Geçmişi</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                }
+
+                @if (isYonetici || isTeknisyen || isKasiyer)
+                {
+                    <li class="sidebar-section sidebar-section--open">
+                        <div class="menu-header sidebar-section__toggle">
+                            <span>Teknik Servis</span>
+                            <i class="fa-solid fa-chevron-down sidebar-section__arrow"></i>
+                        </div>
+                        <ul class="sidebar-section__list">
+                            <li>
+                                <a href="@Url.Action("Index", "Repair")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Repair" ? "active" : "")" title="Tamirler">
+                                    <i class="fa-solid fa-screwdriver-wrench"></i> <span>Tamirler</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                }
+
+                @if (isYonetici || isKasiyer)
+                {
+                    <li style="margin-top:.25rem;padding-top:.25rem;border-top:1px solid rgba(255,255,255,.06);">
+                        <a href="@Url.Action("Index", "Market")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Market" ? "active" : "")" title="Market">
+                            <i class="fa-solid fa-store"></i> <span>Market</span>
+                        </a>
+                    </li>
+                }
+
+                @if (isYonetici || isKasiyer)
+                {
+                    <li class="sidebar-section @(isStokYonetimiSection ? "sidebar-section--open" : "")">
+                        <div class="menu-header sidebar-section__toggle">
+                            <span>Stok Y&#246;netimi</span>
+                            <i class="fa-solid fa-chevron-down sidebar-section__arrow"></i>
+                        </div>
+                        <ul class="sidebar-section__list">
+                            <li class="sidebar-subcategory-header"><span>Cihazlar</span></li>
+                            <li>
+                                <a href="@Url.Action("Index", "SecondHandDevice")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "SecondHandDevice" ? "active" : "")" title="2. El Cihazlar">
+                                    <i class="fa-solid fa-mobile-retro"></i> <span>2. El Cihazlar</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Index", "NewDevice")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "NewDevice" ? "active" : "")" title="S&#305;f&#305;r Cihazlar">
+                                    <i class="fa-solid fa-box-open"></i> <span>S&#305;f&#305;r Cihazlar</span>
+                                </a>
+                            </li>
+                            <li class="sidebar-subcategory-header"><span>Aksesuarlar</span></li>
+                            <li>
+                                <a href="@Url.Action("Index", "AccessoryCategory")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "AccessoryCategory" ? "active" : "")" title="Aksesuar Kategorileri">
+                                    <i class="fa-solid fa-tags"></i> <span>Aksesuar Kategorileri</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Index", "Accessory")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Accessory" ? "active" : "")" title="Aksesuarlar">
+                                    <i class="fa-solid fa-headphones"></i> <span>Aksesuarlar</span>
+                                </a>
+                            </li>
+                            <li class="sidebar-subcategory-header"><span>Yedek Par&#231;alar</span></li>
+                            <li>
+                                <a href="@Url.Action("Index", "PartCategory")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "PartCategory" ? "active" : "")" title="Yedek Par&#231;a Kategorileri">
+                                    <i class="fa-solid fa-layer-group"></i> <span>Yedek Par&#231;a Kategorileri</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Index", "Part")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Part" ? "active" : "")" title="Yedek Par&#231;alar">
+                                    <i class="fa-solid fa-microchip"></i> <span>Yedek Par&#231;alar</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                }
+
+                @if (isYonetici || isKasiyer)
+                {
+                    <li class="sidebar-section @(isMusteriTedarikciSection ? "sidebar-section--open" : "")">
+                        <div class="menu-header sidebar-section__toggle">
+                            <span>M&#252;&#351;teriler &amp; Tedarik&#231;iler</span>
+                            <i class="fa-solid fa-chevron-down sidebar-section__arrow"></i>
+                        </div>
+                        <ul class="sidebar-section__list">
+                            @if (isYonetici)
+                            {
+                            <li>
+                                <a href="@Url.Action("Index", "Customer")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Customer" ? "active" : "")" title="M&#252;&#351;teriler">
+                                    <i class="fa-solid fa-users"></i> <span>M&#252;&#351;teriler</span>
+                                </a>
+                            </li>
+                            }
+                            <li>
+                                <a href="@Url.Action("Index", "Supplier")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Supplier" ? "active" : "")" title="Tedarik&#231;iler">
+                                    <i class="fa-solid fa-truck-field"></i> <span>Tedarik&#231;iler</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                }
+
+                @if (isYonetici || isKasiyer)
+                {
+                    <li class="sidebar-section @(isFinansSection ? "sidebar-section--open" : "")">
+                        <div class="menu-header sidebar-section__toggle">
+                            <span>Finans &amp; Analiz</span>
+                            <i class="fa-solid fa-chevron-down sidebar-section__arrow"></i>
+                        </div>
+                        <ul class="sidebar-section__list">
+                            @if (isYonetici)
+                            {
+                                @if (hasReportAccess)
+                                {
+                                <li>
+                                    <a href="@Url.Action("Index", "Report")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Report" ? "active" : "")" title="Raporlar">
+                                        <i class="fa-solid fa-chart-pie"></i> <span>Raporlar</span>
+                                    </a>
+                                </li>
+                                }
+                                else
+                                {
+                                <li>
+                                    <a href="@Url.Action("Renew", "Subscription")" title="Raporlar" style="opacity:.55;">
+                                        <i class="fa-solid fa-chart-pie"></i> <span>Raporlar</span>
+                                        <span class="badge bg-warning text-dark ms-auto" style="font-size:.6rem;padding:.2em .5em;border-radius:1rem;">Y&#252;kselt</span>
+                                    </a>
+                                </li>
+                                }
+                                @if (hasStaffGoalsAccess)
+                                {
+                                <li>
+                                    <a href="@Url.Action("Index", "Target")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Target" ? "active" : "")" title="Hedefler">
+                                        <i class="fa-solid fa-bullseye"></i> <span>Hedefler</span>
+                                    </a>
+                                </li>
+                                }
+                                else
+                                {
+                                <li>
+                                    <a href="@Url.Action("Renew", "Subscription")" title="Hedefler" style="opacity:.55;">
+                                        <i class="fa-solid fa-bullseye"></i> <span>Hedefler</span>
+                                        <span class="badge bg-warning text-dark ms-auto" style="font-size:.6rem;padding:.2em .5em;border-radius:1rem;">Y&#252;kselt</span>
+                                    </a>
+                                </li>
+                                }
+                            }
+                            @if (isYonetici)
+                            {
+                                @if (hasExpenseAccess)
+                                {
+                                <li>
+                                    <a href="@Url.Action("Index", "Expense")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Expense" ? "active" : "")" title="Giderler">
+                                        <i class="fa-solid fa-money-bill-trend-up"></i> <span>Giderler</span>
+                                    </a>
+                                </li>
+                                }
+                                else
+                                {
+                                <li>
+                                    <a href="@Url.Action("Renew", "Subscription")" title="Giderler" style="opacity:.55;">
+                                        <i class="fa-solid fa-money-bill-trend-up"></i> <span>Giderler</span>
+                                        <span class="badge bg-warning text-dark ms-auto" style="font-size:.6rem;padding:.2em .5em;border-radius:1rem;">Y&#252;kselt</span>
+                                    </a>
+                                </li>
+                                }
+                            }
+                            <li>
+                                <a href="@Url.Action("Index", "Cancellation")" class="@(isCancellationParent ? "active" : "")" title="İptaller">
+                                    <i class="fa-solid fa-ban"></i> <span>İptaller</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Index", "Waste")" class="@(isWasteParent ? "active" : "")" title="Zayiler">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> <span>Zayiler</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                }
+
+                @if (isYonetici)
+                {
+                    <li class="sidebar-section @(isMagazaYonetimiSection ? "sidebar-section--open" : "")">
+                        <div class="menu-header sidebar-section__toggle">
+                            <span>Ma&#287;aza Y&#246;netimi</span>
+                            <i class="fa-solid fa-chevron-down sidebar-section__arrow"></i>
+                        </div>
+                        <ul class="sidebar-section__list">
+                            @if (hasStaffAccess)
+                            {
+                            <li>
+                                <a href="@Url.Action("Manage", "Team")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Team" ? "active" : "")" title="Ekip Y&#246;netimi">
+                                    <i class="fa-solid fa-users-gear"></i> <span>Ekip Y&#246;netimi</span>
+                                </a>
+                            </li>
+                            }
+                            else
+                            {
+                            <li>
+                                <a href="@Url.Action("Renew", "Subscription")" title="Ekip Y&#246;netimi" style="opacity:.55;">
+                                    <i class="fa-solid fa-users-gear"></i> <span>Ekip Y&#246;netimi</span>
+                                    <span class="badge bg-warning text-dark ms-auto" style="font-size:.6rem;padding:.2em .5em;border-radius:1rem;">Y&#252;kselt</span>
+                                </a>
+                            </li>
+                            }
+                            <li class="sidebar-subcategory-header"><span>Sistem Ayarlar&#305;</span></li>
+                            <li>
+                                <a href="@Url.Action("SmsPackage", "Subscription")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Subscription" && ViewContext.RouteData.Values["action"]?.ToString() == "SmsPackage" ? "active" : "")" title="SMS Paketi">
+                                    <i class="fa-solid fa-comment-sms"></i> <span>SMS Paketi</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("Renew", "Subscription")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Subscription" && ViewContext.RouteData.Values["action"]?.ToString() == "Renew" ? "active" : "")" title="Abonelik">
+                                    <i class="fa-solid fa-crown"></i> <span>Abonelik</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="@Url.Action("MyRequests", "Subscription")" class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Subscription" && ViewContext.RouteData.Values["action"]?.ToString() == "MyRequests" ? "active" : "")" title="Taleplerim">
+                                    <i class="fa-solid fa-file-invoice"></i> <span>Taleplerim</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                }
+
+                } @* /else isOnlySatisPersoneli *@
+            </ul>
+        </aside>
+        }
+
+        <!-- Main Content -->
+        <div class="main-content" style="@(hideNavAndSidebar ? "margin-left:0!important;padding-top:0!important;min-height:100vh;" : "")">
+
+
+            <!-- Topbar -->
+            <div class="topbar">
+                <div class="d-flex align-items-center">
+                    @if (!hideNavAndSidebar) {
+                    <button id="sidebarToggle" class="btn-sidebar-toggle me-3">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0">
+                            <li class="breadcrumb-item"><a href="/">TelefonHub</a></li>
+                            @if (ViewData["Breadcrumb"] != null)
+                            {
+                                <li class="breadcrumb-item active">@ViewData["Breadcrumb"]</li>
+                            }
+                        </ol>
+                    </nav>
+                    }
+                </div>
+                @{
+                    var topbarCompanyName = User.FindFirst(ClaimConstants.CompanyName)?.Value;
+                }
+                @if (!string.IsNullOrEmpty(topbarCompanyName) && !isSuperAdmin)
+                {
+                <div class="d-none d-md-flex align-items-center" style="position:absolute;left:50%;transform:translateX(-50%);">
+                    <span style="font-size:.8125rem;font-weight:700;color:var(--text-primary);letter-spacing:-.01em;display:flex;align-items:center;gap:.4rem;">
+                        <i class="fa-solid fa-store" style="color:var(--primary);font-size:.75rem;"></i>
+                        @topbarCompanyName
+                    </span>
+                </div>
+                }
+                <div class="d-flex align-items-center gap-3">
+                    @{
+                        var ownerIdClaim = User.FindFirst(ClaimConstants.TenantOwnerId)?.Value;
+                        bool isTenantOwner = int.TryParse(ownerIdClaim, out int parsedOwnerId) && parsedOwnerId > 0;
+                        bool isOnOwnerDashboard = ViewContext.RouteData.Values["controller"]?.ToString() == "OwnerDashboard";
+                    }
+                    @if (isTenantOwner && !isOnOwnerDashboard)
+                    {
+                        <form asp-controller="OwnerDashboard" asp-action="ReturnToOwnerPanel" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm" style="background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:8px;font-size:.75rem;padding:.35em .85em;font-weight:600;">
+                                <i class="fa-solid fa-building me-1"></i>Patron Paneline D&#246;n
+                            </button>
+                        </form>
+                    }
+                    @if (!hideNavAndSidebar) {
+                    <!-- Mobile search toggle (visible only on small screens) -->
+                    <button type="button" id="mobileSearchToggle" class="btn-mobile-search d-md-none" aria-label="Ara">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </button>
+                    <!-- Header Search (desktop) -->
+                    <div class="header-search-wrapper d-none d-md-block" id="headerSearchWrapper">
+                        <div class="header-search-box">
+                            <i class="fa-solid fa-magnifying-glass header-search-icon"></i>
+                            <input type="text" id="headerSearchInput" class="header-search-input" placeholder="Men&uuml;de ara..." autocomplete="off" />
+                        </div>
+                        <div class="header-search-dropdown d-none" id="headerSearchDropdown">
+                            <ul class="header-search-list" id="headerSearchList"></ul>
+                            <div class="header-search-empty d-none" id="headerSearchEmpty">Sonu&ccedil; bulunamad&#305;</div>
+                        </div>
+                    </div>
+                    }
+                    @{
+                        int? trialDaysLeft = null;
+                        bool isTrialPlan = false;
+                        if (!isSuperAdmin)
+                        {
+                            var trialTenantIdClaim = User.FindFirst(ClaimConstants.TenantId)?.Value;
+                            if (!string.IsNullOrEmpty(trialTenantIdClaim) && int.TryParse(trialTenantIdClaim, out int trialTenantId) && trialTenantId > 0)
+                            {
+                                var subInfo = await SubscriptionService.GetSubscriptionInfoAsync(trialTenantId);
+                                if (subInfo != null && subInfo.Plan == SubscriptionPlan.Trial)
+                                {
+                                    isTrialPlan = true;
+                                    int daysRemaining = (int)Math.Ceiling((subInfo.TrialEndDate - TTDateTime.Now).TotalDays);
+                                    trialDaysLeft = Math.Max(daysRemaining, 0);
+                                }
+                            }
+                        }
+                    }
+                    @if (isTrialPlan && trialDaysLeft.HasValue)
+                    {
+                        var trialBadgeClass = trialDaysLeft.Value <= 1 ? "bg-danger" : "bg-warning text-dark";
+                        <a href="@Url.Action("Renew", "Subscription")" class="badge @trialBadgeClass d-flex align-items-center gap-1 text-decoration-none" style="font-size:.75rem;padding:.4em .8em;border-radius:2rem;">
+                            <i class="fa-solid fa-clock"></i>
+                            @if (trialDaysLeft.Value <= 0)
+                            {
+                                <span>Deneme süreniz doldu!</span>
+                            }
+                            else if (trialDaysLeft.Value <= 1)
+                            {
+                                <span>Deneme süreniz: Son gün! Yükseltin</span>
+                            }
+                            else
+                            {
+                                <span>Deneme süreniz: @trialDaysLeft gün kaldı</span>
+                            }
+                        </a>
+                    }
+                    <!-- Notification Bell -->
+                    <div class="notification-bell-wrapper position-relative" id="notificationBell">
+                        <button class="btn btn-sm position-relative" type="button" id="bellToggle" style="color:#64748b;font-size:1.15rem;">
+                            <i class="fa-solid fa-envelope"></i>
+                            <span class="notification-badge d-none" id="notifBadge">0</span>
+                        </button>
+                        <div class="notification-dropdown d-none" id="notifDropdown">
+                            <div class="notif-dropdown-header">
+                                <strong>Bildirimler</strong>
+                                <a href="javascript:void(0)" id="markAllReadLink" style="font-size:.75rem;">Tümünü Okundu İşaretle</a>
+                            </div>
+                            <div class="notif-dropdown-body" id="notifList">
+                                <div class="text-center py-3" style="color:#94a3b8;font-size:.85rem;">Yükleniyor...</div>
+                            </div>
+                            <div class="notif-dropdown-footer">
+                                <a href="@Url.Action("Index", "Notification")">Tümünü Gör</a>
+                            </div>
+                        </div>
+                    </div>
+                    @{
+                        var navRoleBadges = new List<(string badgeClass, string display)>();
+                        if (userRoles.HasFlag(TenantRole.Yonetici))
+                            navRoleBadges.Add(("bg-primary", "Y\u00f6netici"));
+                        if (userRoles.HasFlag(TenantRole.Teknisyen))
+                            navRoleBadges.Add(("bg-success", "Teknisyen"));
+                        if (userRoles.HasFlag(TenantRole.Kasiyer))
+                            navRoleBadges.Add(("bg-warning text-dark", "Kasiyer"));
+                        if (userRoles.HasFlag(TenantRole.SatisPersoneli))
+                            navRoleBadges.Add(("bg-purple", "Sat\u0131\u015f Personeli"));
+                    }
+                    <div class="user-dropdown">
+                        <div class="dropdown">
+                            <button class="btn btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                <i class="fa-solid fa-user-circle me-1"></i> @User.Identity.Name
+                                @if (navRoleBadges.Count > 0 && !User.IsInRole(RoleConstants.SuperAdmin))
+                                {
+                                    @foreach (var rb in navRoleBadges)
+                                    {
+                                        <span class="badge @rb.badgeClass ms-1" style="font-size:.65rem;">@rb.display</span>
+                                    }
+                                }
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" href="@Url.Action("Index", "Profile")">
+                                        <i class="fa-solid fa-user-gear me-2"></i>Kullanıcı Bilgileri
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li>
+                                    <form asp-controller="Account" asp-action="Logout" method="post">
+                                        <button type="submit" class="dropdown-item">
+                                            <i class="fa-solid fa-right-from-bracket me-2"></i>Çıkış Yap
+                                        </button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile Search Bar (below topbar, toggled on small screens) -->
+            <div class="mobile-search-bar d-md-none" id="mobileSearchBar">
+                <div class="mobile-search-inner">
+                    <i class="fa-solid fa-magnifying-glass mobile-search-icon"></i>
+                    <input type="text" id="mobileSearchInput" class="mobile-search-input" placeholder="Men&uuml;de ara..." autocomplete="off" />
+                    <button type="button" id="mobileSearchClose" class="mobile-search-close" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="header-search-dropdown d-none" id="mobileSearchDropdown">
+                    <ul class="header-search-list" id="mobileSearchList"></ul>
+                    <div class="header-search-empty d-none" id="mobileSearchEmpty">Sonu&ccedil; bulunamad&#305;</div>
+                </div>
+            </div>
+
+
+            <!-- Page Content -->
+            <div class="page-content" style="@(hideNavAndSidebar ? "padding:0!important;min-height:100vh;background:#f8f9fa;" : "")">
+                <partial name="_Notifications" />
+                @RenderBody()
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Public Navbar -->
+        <nav class="landing-nav">
+            <div class="container">
+                <a href="/" class="landing-nav-brand">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                    TelefonHub
+                </a>
+            </div>
+        </nav>
+        @RenderBody()
+    }
+
+    <!-- Delete Confirmation Modal -->
+    <partial name="_DeleteConfirmModal" />
+
+    @if (!hideFooter)
+    {
+        <!-- Footer Legal Links -->
+        <footer class="text-center py-3" style="font-size:.8rem;color:var(--text-muted);border-top:1px solid var(--border-light);margin-top:2rem;">
+            <a href="@Url.Action("TermsOfService", "Legal")" style="color:var(--text-muted);text-decoration:none;">Kullan&#305;m Ko&#351;ullar&#305;</a>
+            <span class="mx-1">|</span>
+            <a href="@Url.Action("PrivacyPolicy", "Legal")" style="color:var(--text-muted);text-decoration:none;">Gizlilik Politikas&#305;</a>
+            <span class="mx-1">|</span>
+            <a href="@Url.Action("CancellationPolicy", "Legal")" style="color:var(--text-muted);text-decoration:none;">&#304;ptal &amp; &#304;ade Ko&#351;ullar&#305;</a>
+            <div style="display:flex;align-items:center;justify-content:center;gap:20px;margin-top:10px;flex-wrap:wrap;">
+                <img src="/images/payment/iyzico.svg" alt="iyzico ile &#246;de" style="height:32px;" />
+                <img src="/images/payment/mastercard.svg" alt="Mastercard" style="height:28px;" />
+                <img src="/images/payment/visa.svg" alt="Visa" style="height:28px;" />
+                <img src="/images/payment/amex.svg" alt="American Express" style="height:28px;" />
+                <img src="/images/payment/troy.svg" alt="Troy" style="height:28px;" />
+            </div>
+        </footer>
+    }
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="d-none" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,.7);z-index:9999;display:flex;align-items:center;justify-content:center;">
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status" style="width:3rem;height:3rem;">
+                <span class="visually-hidden">Yükleniyor...</span>
+            </div>
+            <div class="mt-2 fw-semibold text-muted" style="font-size:.875rem;">İşleniyor...</div>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/i18n/tr.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/search-helper.js" asp-append-version="true"></script>
+    <script src="~/js/app.js" asp-append-version="true"></script>
+    <script src="~/js/webusb-printer.js" asp-append-version="true"></script>
+
+    @if (User.Identity != null && User.Identity.IsAuthenticated && !User.IsInRole(RoleConstants.SuperAdmin))
+    {
+        <script src="~/js/repair-timer.js" asp-append-version="true"></script>
+        <script>
+            (function () {
+                var bellBtn = document.getElementById('bellToggle');
+                var dropdown = document.getElementById('notifDropdown');
+                var badge = document.getElementById('notifBadge');
+                var notifList = document.getElementById('notifList');
+
+                if (!bellBtn) return;
+
+                function escNotif(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+                function loadBellData() {
+                    fetch('@Url.Action("GetBellData", "Notification")')
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (data.unreadCount > 0) {
+                                badge.textContent = data.unreadCount > 99 ? '99+' : data.unreadCount;
+                                badge.classList.remove('d-none');
+                                if ('setAppBadge' in navigator) navigator.setAppBadge(data.unreadCount).catch(function () { });
+                            } else {
+                                badge.classList.add('d-none');
+                                if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(function () { });
+                            }
+                            var html = '';
+                            if (data.recentNotifications && data.recentNotifications.length > 0) {
+                                data.recentNotifications.forEach(function (n) {
+                                    var iconClass = n.type === 1 ? 'fa-circle-check text-success' : (n.type === 2 ? 'fa-triangle-exclamation text-warning' : 'fa-circle-info text-info');
+                                    var readClass = n.isRead ? 'notif-read' : 'notif-unread';
+                                    var d = new Date(n.createdDate);
+                                    var dateStr = d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                                    var safeUrl = n.url ? escNotif(n.url) : '';
+                                    var urlAttr = safeUrl ? ' data-url="' + safeUrl + '"' : '';
+                                    html += '<div class="notif-item ' + readClass + '" data-id="' + n.id + '"' + urlAttr + ' style="cursor:pointer;">';
+                                    html += '<i class="fa-solid ' + iconClass + ' me-2"></i>';
+                                    html += '<div class="flex-grow-1"><div class="notif-title">' + escNotif(n.title) + '</div>';
+                                    html += '<div class="notif-date">' + dateStr + '</div></div></div>';
+                                });
+                            } else {
+                                html = '<div class="text-center py-3" style="color:#94a3b8;font-size:.85rem;">Bildirim yok</div>';
+                            }
+                            notifList.innerHTML = html;
+
+                            notifList.querySelectorAll('.notif-item').forEach(function (el) {
+                                el.addEventListener('click', function () {
+                                    var id = el.getAttribute('data-id');
+                                    var url = el.getAttribute('data-url');
+                                    var token = document.querySelector('meta[name="RequestVerificationToken"]').getAttribute('content');
+                                    fetch('@Url.Action("MarkAsRead", "Notification")?id=' + id, { method: 'POST', headers: { 'RequestVerificationToken': token } })
+                                        .then(function () {
+                                            el.classList.remove('notif-unread'); el.classList.add('notif-read'); loadBellData();
+                                            if (url) window.location.href = url;
+                                        });
+                                });
+                            });
+                        })
+                        .catch(function () { });
+                }
+
+                document.getElementById('markAllReadLink').addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var token = document.querySelector('meta[name="RequestVerificationToken"]').getAttribute('content');
+                    fetch('@Url.Action("MarkAllAsReadAjax", "Notification")', { method: 'POST', headers: { 'RequestVerificationToken': token } })
+                        .then(function () {
+                            loadBellData();
+                            if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(function () { });
+                        });
+                });
+
+                var dropdownParent = dropdown.parentNode;
+
+                bellBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var isHidden = dropdown.classList.contains('d-none');
+                    if (isHidden) {
+                        if (window.innerWidth < 992) {
+                            document.body.appendChild(dropdown);
+                        }
+                        dropdown.classList.remove('d-none');
+                        showOverlay();
+                        loadBellData();
+                    } else {
+                        closeDropdown();
+                    }
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (!document.getElementById('notificationBell').contains(e.target) && !dropdown.contains(e.target)) {
+                        closeDropdown();
+                    }
+                });
+
+                function showOverlay() {
+                    if (window.innerWidth >= 992) return;
+                    var existing = document.getElementById('notifOverlay');
+                    if (existing) existing.remove();
+                    var overlay = document.createElement('div');
+                    overlay.id = 'notifOverlay';
+                    overlay.className = 'notif-overlay show';
+                    overlay.addEventListener('click', function () { closeDropdown(); });
+                    document.body.appendChild(overlay);
+                }
+
+                function closeDropdown() {
+                    dropdown.classList.add('d-none');
+                    if (dropdown.parentNode === document.body) {
+                        dropdownParent.appendChild(dropdown);
+                    }
+                    var overlay = document.getElementById('notifOverlay');
+                    if (overlay) overlay.remove();
+                }
+
+                loadBellData();
+                setInterval(loadBellData, 30000);
+            })();
+        </script>
+    }
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <script src="~/js/push-notifications.js" asp-append-version="true"></script>
+    }
+    @await RenderSectionAsync("Scripts", required: false)
+
+    @if (User.Identity != null && User.Identity.IsAuthenticated && !User.IsInRole(RoleConstants.SuperAdmin))
+    {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <div id="supportWidget" style="position:fixed;bottom:80px;right:24px;z-index:1050;">
+        <!-- Toggle Button -->
+        <button id="supportToggle" type="button" style="width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;border:none;box-shadow:0 4px 16px rgba(0,0,0,.2);cursor:grab;display:flex;align-items:center;justify-content:center;font-size:1.4rem;transition:transform .2s;position:relative;user-select:none;-webkit-user-select:none;touch-action:none;">
+            <i class="fa-solid fa-headset" id="supportToggleIcon"></i>
+            <span id="supportBadge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:.65rem;font-weight:700;border-radius:50%;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px;">0</span>
+        </button>
+
+        <!-- Chat Panel -->
+        <div id="supportPanel" style="display:none;position:absolute;bottom:70px;right:0;width:380px;max-height:520px;background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.18);overflow:hidden;flex-direction:column;">
+            <!-- Header -->
+            <div id="supportHeader" style="background:var(--primary);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <button id="supportBackBtn" type="button" style="display:none;background:none;border:none;color:#fff;cursor:pointer;font-size:1rem;padding:0;"><i class="fa-solid fa-arrow-left"></i></button>
+                    <i class="fa-solid fa-headset"></i>
+                    <strong id="supportTitle" style="font-size:.9rem;">Destek</strong>
+                </div>
+                <button id="supportCloseBtn" type="button" style="background:none;border:none;color:#fff;cursor:pointer;font-size:1.1rem;padding:0;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Content Area -->
+            <div id="supportContent" style="flex:1;overflow-y:auto;max-height:400px;">
+                <!-- Dynamic content loaded via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function(){
+        var widget = document.getElementById('supportWidget');
+        var panel = document.getElementById('supportPanel');
+        var toggle = document.getElementById('supportToggle');
+        var closeBtn = document.getElementById('supportCloseBtn');
+        var backBtn = document.getElementById('supportBackBtn');
+        var content = document.getElementById('supportContent');
+        var title = document.getElementById('supportTitle');
+        var badge = document.getElementById('supportBadge');
+        var toggleIcon = document.getElementById('supportToggleIcon');
+        var token = document.querySelector('meta[name="RequestVerificationToken"]')?.getAttribute('content');
+        var currentView = 'list';
+        var currentConversationId = 0;
+        var lastMessageId = 0;
+        var pollTimer = null;
+
+        // --- Drag & Drop ---
+        var isDragging = false;
+        var dragStarted = false;
+        var dragStartX = 0, dragStartY = 0;
+        var widgetStartX = 0, widgetStartY = 0;
+        var DRAG_THRESHOLD = 5;
+        var STORAGE_KEY = 'supportWidgetPos';
+
+        function clampPosition(x, y) {
+            var ww = window.innerWidth, wh = window.innerHeight;
+            var ew = widget.offsetWidth || 56, eh = widget.offsetHeight || 56;
+            x = Math.max(0, Math.min(x, ww - ew));
+            y = Math.max(0, Math.min(y, wh - eh));
+            return { x: x, y: y };
+        }
+
+        function applyPosition(x, y) {
+            var pos = clampPosition(x, y);
+            widget.style.right = 'auto';
+            widget.style.bottom = 'auto';
+            widget.style.left = pos.x + 'px';
+            widget.style.top = pos.y + 'px';
+        }
+
+        function savePosition() {
+            var rect = widget.getBoundingClientRect();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ x: rect.left, y: rect.top }));
+        }
+
+        function restorePosition() {
+            try {
+                var saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+                if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+                    applyPosition(saved.x, saved.y);
+                    updatePanelDirection();
+                }
+            } catch(e) {}
+        }
+
+        function updatePanelDirection() {
+            var rect = widget.getBoundingClientRect();
+            var ww = window.innerWidth;
+            if (rect.left < ww / 2) {
+                panel.style.right = 'auto';
+                panel.style.left = '0';
+            } else {
+                panel.style.left = 'auto';
+                panel.style.right = '0';
+            }
+            if (rect.top < 120) {
+                panel.style.bottom = 'auto';
+                panel.style.top = '70px';
+            } else {
+                panel.style.top = 'auto';
+                panel.style.bottom = '70px';
+            }
+        }
+
+        function onPointerDown(e) {
+            if (e.target.closest('#supportPanel')) return;
+            var touch = e.touches ? e.touches[0] : e;
+            dragStartX = touch.clientX;
+            dragStartY = touch.clientY;
+            var rect = widget.getBoundingClientRect();
+            widgetStartX = rect.left;
+            widgetStartY = rect.top;
+            isDragging = true;
+            dragStarted = false;
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging) return;
+            var touch = e.touches ? e.touches[0] : e;
+            var dx = touch.clientX - dragStartX;
+            var dy = touch.clientY - dragStartY;
+            if (!dragStarted && Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+            dragStarted = true;
+            e.preventDefault();
+            applyPosition(widgetStartX + dx, widgetStartY + dy);
+        }
+
+        function onPointerUp(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            if (dragStarted) {
+                dragStarted = false;
+                updatePanelDirection();
+                savePosition();
+                return;
+            }
+            var open = panel.style.display === 'flex';
+            if (open) { closePanel(); } else { openPanel(); }
+        }
+
+        toggle.addEventListener('mousedown', onPointerDown);
+        document.addEventListener('mousemove', onPointerMove);
+        document.addEventListener('mouseup', onPointerUp);
+        toggle.addEventListener('touchstart', onPointerDown, { passive: false });
+        document.addEventListener('touchmove', onPointerMove, { passive: false });
+        document.addEventListener('touchend', onPointerUp);
+
+        window.addEventListener('resize', function() {
+            var rect = widget.getBoundingClientRect();
+            applyPosition(rect.left, rect.top);
+            updatePanelDirection();
+            savePosition();
+        });
+
+        restorePosition();
+        // --- End Drag & Drop ---
+
+        function esc(t){ var d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
+        function fmtTime(s){ var d=new Date(s); return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'); }
+        function fmtDate(s){ var d=new Date(s); return d.getDate().toString().padStart(2,'0')+'.'+(d.getMonth()+1).toString().padStart(2,'0')+'.'+d.getFullYear()+' '+fmtTime(s); }
+
+        closeBtn.addEventListener('click', closePanel);
+        backBtn.addEventListener('click', function(){
+            stopPoll();
+            showList();
+        });
+
+        function openPanel(){
+            panel.style.display='flex'; panel.style.flexDirection='column';
+            toggle.style.transform='scale(0.9)';
+            updatePanelDirection();
+            showList();
+        }
+        function closePanel(){
+            panel.style.display='none';
+            toggle.style.transform='';
+            stopPoll();
+        }
+
+        function showList(){
+            currentView='list'; currentConversationId=0;
+            backBtn.style.display='none';
+            title.textContent='Destek';
+            content.innerHTML='<div style="text-align:center;padding:2rem;"><div class="spinner-border spinner-border-sm text-primary"></div></div>';
+            fetch('@Url.Action("GetConversationsJson","SupportChat")')
+                .then(function(r){return r.json();})
+                .then(function(data){
+                    var list=data.conversations||[];
+                    var html='';
+                    html+='<div style="padding:12px 16px;border-bottom:1px solid #f1f5f9;">';
+                    html+='<button id="newConvoBtn" type="button" style="width:100%;padding:10px;border:2px dashed #cbd5e1;border-radius:10px;background:none;cursor:pointer;color:var(--primary);font-weight:600;font-size:.85rem;transition:background .15s;"><i class="fa-solid fa-plus me-1"></i>Yeni Destek Talebi</button>';
+                    html+='</div>';
+                    if(list.length===0){
+                        html+='<div style="text-align:center;padding:2rem;color:#94a3b8;font-size:.85rem;"><i class="fa-solid fa-comments" style="font-size:2rem;opacity:.3;display:block;margin-bottom:.5rem;"></i>Hen\u00fcz destek talebiniz yok.</div>';
+                    } else {
+                        list.forEach(function(c){
+                            var statusBadge='';
+                            if(c.conversationStatus===1) statusBadge='<span style="background:#fef3c7;color:#92400e;font-size:.65rem;padding:2px 6px;border-radius:4px;">Yan\u0131t Bekleniyor</span>';
+                            else if(c.conversationStatus===2) statusBadge='<span style="background:#dbeafe;color:#1e40af;font-size:.65rem;padding:2px 6px;border-radius:4px;">Yan\u0131tland\u0131</span>';
+                            else if(c.conversationStatus===3) statusBadge='<span style="background:#f1f5f9;color:#64748b;font-size:.65rem;padding:2px 6px;border-radius:4px;">Kapal\u0131</span>';
+                            else statusBadge='<span style="background:#e0f2fe;color:#0369a1;font-size:.65rem;padding:2px 6px;border-radius:4px;">A\u00e7\u0131k</span>';
+                            var unread=c.unreadCount>0?'<span style="background:#ef4444;color:#fff;font-size:.6rem;font-weight:700;border-radius:50%;min-width:18px;height:18px;line-height:18px;text-align:center;display:inline-block;">'+c.unreadCount+'</span>':'';
+                            html+='<div class="sw-convo-item" data-id="'+c.id+'" style="padding:12px 16px;border-bottom:1px solid #f8fafc;cursor:pointer;transition:background .15s;" onmouseover="this.style.background=\'#f8fafc\'" onmouseout="this.style.background=\'\'">';
+                            html+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><strong style="font-size:.85rem;">'+esc(c.subject)+'</strong>'+unread+'</div>';
+                            html+='<div style="display:flex;justify-content:space-between;align-items:center;"><span>'+statusBadge+'</span><small style="color:#94a3b8;font-size:.7rem;">'+fmtDate(c.lastMessageDate)+'</small></div>';
+                            html+='</div>';
+                        });
+                    }
+                    content.innerHTML=html;
+                    var newBtn=document.getElementById('newConvoBtn');
+                    if(newBtn) newBtn.addEventListener('click',showCreateForm);
+                    content.querySelectorAll('.sw-convo-item').forEach(function(el){
+                        el.addEventListener('click',function(){ showChat(parseInt(el.getAttribute('data-id'))); });
+                    });
+                });
+        }
+
+        function showCreateForm(){
+            currentView='create';
+            backBtn.style.display='';
+            title.textContent='Yeni Talep';
+            content.innerHTML=
+                '<div style="padding:16px;">'+
+                '<div style="margin-bottom:12px;"><label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:4px;">Konu</label><input id="swSubject" type="text" maxlength="200" placeholder="\u00d6rn: Abonelik sorunu..." style="width:100%;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:.85rem;outline:none;" /></div>'+
+                '<div style="margin-bottom:12px;"><label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:4px;">Mesaj\u0131n\u0131z</label><textarea id="swMessage" rows="4" maxlength="2000" placeholder="Sorununuzu detayl\u0131 a\u00e7\u0131klay\u0131n..." style="width:100%;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:.85rem;outline:none;resize:none;"></textarea></div>'+
+                '<button id="swCreateBtn" type="button" style="width:100%;padding:10px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:.85rem;cursor:pointer;"><i class="fa-solid fa-paper-plane me-1"></i>G\u00f6nder</button>'+
+                '</div>';
+            document.getElementById('swCreateBtn').addEventListener('click',function(){
+                var subj=document.getElementById('swSubject').value.trim();
+                var msg=document.getElementById('swMessage').value.trim();
+                if(!subj||!msg){ alert('Konu ve mesaj alanlar\u0131 zorunludur.'); return; }
+                this.disabled=true;
+                fetch('@Url.Action("CreateConversationJson","SupportChat")',{
+                    method:'POST',
+                    headers:{'Content-Type':'application/json','RequestVerificationToken':token},
+                    body:JSON.stringify({subject:subj,message:msg})
+                }).then(function(r){return r.json();}).then(function(d){
+                    if(d.success){ showChat(d.conversationId); }
+                    else { alert(d.message||'Hata olu\u015ftu.'); document.getElementById('swCreateBtn').disabled=false; }
+                }).catch(function(){ alert('Bir hata olu\u015ftu.'); document.getElementById('swCreateBtn').disabled=false; });
+            });
+        }
+
+        function showChat(id){
+            currentView='chat'; currentConversationId=id; lastMessageId=0;
+            backBtn.style.display='';
+            content.innerHTML='<div style="text-align:center;padding:2rem;"><div class="spinner-border spinner-border-sm text-primary"></div></div>';
+            fetch('@Url.Action("GetChatDetailJson","SupportChat")?id='+id)
+                .then(function(r){return r.json();})
+                .then(function(data){
+                    if(!data.detail){ content.innerHTML='<div style="text-align:center;padding:2rem;color:#94a3b8;">Konu\u015fma bulunamad\u0131.</div>'; return; }
+                    var d=data.detail;
+                    title.textContent=d.subject;
+                    var isClosed=d.conversationStatus===3;
+                    var html='<div id="swMessages" style="padding:12px 16px;overflow-y:auto;max-height:320px;">';
+                    (d.messages||[]).forEach(function(m){
+                        if(m.id>lastMessageId) lastMessageId=m.id;
+                        html+=renderMsg(m);
+                    });
+                    html+='</div>';
+                    if(!isClosed){
+                        html+='<div style="padding:10px 12px;border-top:1px solid #f1f5f9;display:flex;gap:8px;align-items:flex-end;">';
+                        html+='<textarea id="swInput" rows="1" maxlength="2000" placeholder="Mesaj yaz\u0131n..." style="flex:1;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:.85rem;outline:none;resize:none;max-height:80px;"></textarea>';
+                        html+='<button id="swSendBtn" type="button" style="width:38px;height:38px;border-radius:50%;background:var(--primary);color:#fff;border:none;cursor:pointer;font-size:.9rem;flex-shrink:0;"><i class="fa-solid fa-paper-plane"></i></button>';
+                        html+='</div>';
+                    } else {
+                        html+='<div style="padding:12px;text-align:center;color:#94a3b8;font-size:.8rem;border-top:1px solid #f1f5f9;"><i class="fa-solid fa-lock me-1"></i>Bu konu\u015fma kapat\u0131lm\u0131\u015ft\u0131r.</div>';
+                    }
+                    content.innerHTML=html;
+                    var msgBox=document.getElementById('swMessages');
+                    if(msgBox) msgBox.scrollTop=msgBox.scrollHeight;
+                    if(!isClosed){
+                        var inp=document.getElementById('swInput');
+                        var snd=document.getElementById('swSendBtn');
+                        if(snd) snd.addEventListener('click',function(){ sendMsg(inp,snd); });
+                        if(inp) inp.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg(inp,snd);} });
+                        startPoll();
+                    }
+                });
+        }
+
+        function renderMsg(m){
+            var isAdmin=m.isFromAdmin;
+            return '<div style="display:flex;margin-bottom:10px;'+(isAdmin?'':'flex-direction:row-reverse;')+'">'+
+                '<div style="max-width:78%;min-width:120px;">'+
+                '<div style="border-radius:12px;padding:8px 12px;font-size:.83rem;word-break:break-word;white-space:pre-wrap;'+(isAdmin?'background:#f1f5f9;color:#334155;':'background:var(--primary);color:#fff;')+'">'+
+                '<div style="font-size:.7rem;opacity:.65;margin-bottom:2px;display:flex;justify-content:space-between;"><strong>'+esc(m.senderName)+'</strong><span style="margin-left:8px;">'+fmtTime(m.createdDate)+'</span></div>'+
+                esc(m.message)+'</div>'+
+                '<div style="font-size:.6rem;color:#94a3b8;margin-top:2px;">'+fmtDate(m.createdDate)+'</div>'+
+                '</div></div>';
+        }
+
+        function sendMsg(inp,btn){
+            var text=inp.value.trim();
+            if(!text) return;
+            btn.disabled=true;
+            fetch('@Url.Action("SendMessage","SupportChat")',{
+                method:'POST',
+                headers:{'Content-Type':'application/json','RequestVerificationToken':token},
+                body:JSON.stringify({conversationId:currentConversationId,message:text})
+            }).then(function(r){return r.json();}).then(function(d){
+                if(d.success){ inp.value=''; pollNow(); }
+                else { alert(d.message||'G\u00f6nderilemedi.'); }
+                btn.disabled=false; inp.focus();
+            }).catch(function(){ alert('Hata olu\u015ftu.'); btn.disabled=false; });
+        }
+
+        function startPoll(){ stopPoll(); }
+        function stopPoll(){ }
+
+        function pollNow(){
+            if(currentView!=='chat'||!currentConversationId) return;
+            fetch('@Url.Action("PollMessages","SupportChat")?conversationId='+currentConversationId+'&lastMessageId='+lastMessageId)
+                .then(function(r){return r.json();})
+                .then(function(data){
+                    if(data.messages&&data.messages.length>0){
+                        var box=document.getElementById('swMessages');
+                        if(!box) return;
+                        data.messages.forEach(function(m){
+                            if(m.id>lastMessageId) lastMessageId=m.id;
+                            box.insertAdjacentHTML('beforeend',renderMsg(m));
+                        });
+                        box.scrollTop=box.scrollHeight;
+                    }
+                }).catch(function(){});
+        }
+
+        // Unread badge polling
+        function loadUnread(){
+            fetch('@Url.Action("GetUnreadCount","SupportChat")')
+                .then(function(r){return r.json();})
+                .then(function(d){
+                    if(d.count>0){ badge.style.display=''; badge.textContent=d.count>99?'99+':d.count; }
+                    else { badge.style.display='none'; }
+                }).catch(function(){});
+        }
+        loadUnread();
+
+        var swConnection = new signalR.HubConnectionBuilder()
+            .withUrl('/hubs/support-chat')
+            .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+            .build();
+
+        var swCurrentGroup = null;
+
+        swConnection.on('ReceiveMessage', function(m){
+            if(currentView==='chat' && currentConversationId>0){
+                if(m.id>lastMessageId){
+                    lastMessageId=m.id;
+                    var box=document.getElementById('swMessages');
+                    if(box){
+                        box.insertAdjacentHTML('beforeend',renderMsg(m));
+                        box.scrollTop=box.scrollHeight;
+                    }
+                }
+            }
+        });
+
+        swConnection.on('UnreadCountUpdated', function(){
+            loadUnread();
+        });
+
+        swConnection.start().then(function(){
+            loadUnread();
+        }).catch(function(){
+            setInterval(loadUnread, 30000);
+        });
+
+        var origShowChat = showChat;
+        showChat = function(id){
+            if(swCurrentGroup && swConnection.state==='Connected'){
+                swConnection.invoke('LeaveConversation', swCurrentGroup).catch(function(){});
+            }
+            origShowChat(id);
+            swCurrentGroup = id;
+            if(swConnection.state==='Connected'){
+                swConnection.invoke('JoinConversation', id).catch(function(){});
+            }
+        };
+
+        var origShowList = showList;
+        showList = function(){
+            if(swCurrentGroup && swConnection.state==='Connected'){
+                swConnection.invoke('LeaveConversation', swCurrentGroup).catch(function(){});
+                swCurrentGroup = null;
+            }
+            origShowList();
+        };
+    })();
+    </script>
+    }
+</body>
+</html>

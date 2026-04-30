@@ -1,0 +1,350 @@
+@model IEnumerable<DeviceReadDto>
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+    var tenantName = User.FindFirst(ClaimConstants.CompanyName)?.Value ?? "";
+
+    var items = Model.OrderByDescending(x => x.CreatedDate).ToList();
+    var soldThisMonthCount = items.Count(d => d.IsSold && d.SoldDate.HasValue && d.SoldDate.Value.Month == DateTime.Today.Month && d.SoldDate.Value.Year == DateTime.Today.Year);
+    var forSaleCount = items.Count(d => !d.IsSold);
+    var noPriceCount = items.Count(d => !d.IsSold && d.SalePrice == 0);
+    var totalCost = items.Where(d => !d.IsSold).Sum(d => d.PurchasePrice);
+    var totalValue = items.Where(d => !d.IsSold).Sum(d => d.SalePrice);
+    var marketListingMap = ViewBag.MarketListingMap as Dictionary<int, int> ?? new Dictionary<int, int>();
+}
+
+<!-- Print Header (visible only when printing) -->
+<div id="ndPrintHeader" style="display:none;">
+    <div style="text-align:center;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:700;">@tenantName</div>
+        <div style="font-size:13px;font-weight:600;margin-top:4px;">Sıfır Cihazlar Listesi — @DateTime.Today.ToString("dd.MM.yyyy")</div>
+    </div>
+</div>
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-box-open me-2" style="color:var(--success);"></i>Sıfır Cihazlar</h1>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" id="btnNdPrintList" class="btn btn-outline-secondary btn-sm" title="Listeyi yazdır">
+            <i class="fa-solid fa-print me-1"></i>Yazdır
+        </button>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-tags"></i>
+            </div>
+            <div>
+                <div class="stat-label">Satışta</div>
+                <div class="stat-value">@forSaleCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <div>
+                <div class="stat-label">Bu Ay Satılan</div>
+                <div class="stat-value">@soldThisMonthCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3" id="ndNoPriceCard" style="cursor:pointer;transition:all .15s ease;">
+            <div class="stat-icon" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <div class="stat-label">Fiyat Tanımsız</div>
+                <div class="stat-value">@noPriceCount</div>
+            </div>
+        </div>
+    </div>
+    @if (canViewProfit)
+    {
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(139,92,246,.1);color:#8b5cf6;">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Maliyet</div>
+                <div class="stat-value" style="font-size:1.1rem;">@totalCost.ToString("C")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-coins"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Değer</div>
+                <div class="stat-value" style="font-size:1.1rem;">@totalValue.ToString("C")</div>
+            </div>
+        </div>
+    </div>
+    }
+</div>
+
+<!-- Filters -->
+<div class="part-filters mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-lg-4 col-md-5">
+            <div class="category-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="ndSearch" class="form-control" placeholder="IMEI, Marka, Model...">
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+            <select id="ndStatusFilter" class="form-select">
+                <option value="forsale">Satılmamış</option>
+                <option value="">Tümü</option>
+                <option value="sold">Satıldı</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+            <select id="ndBrandFilter" class="form-select">
+                <option value="">Tüm Markalar</option>
+                @if (ViewBag.Brands != null)
+                {
+                    @foreach (SelectListItem item in (SelectList)ViewBag.Brands)
+                    {
+                        <option value="@item.Text">@item.Text</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+            <select id="ndPriceFilter" class="form-select">
+                <option value="">Fiyat Durumu</option>
+                <option value="priced">Fiyat Tanımlı</option>
+                <option value="noPrice">Fiyat Tanımsız</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-1 col-6 text-end">
+            <span class="text-muted" style="font-size:.75rem;" id="ndResultCount"></span>
+        </div>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table part-table" id="ndTable">
+            <thead>
+                <tr>
+                    <th>IMEI</th>
+                    <th>Marka / Model</th>
+                    <th class="text-center">Durum</th>
+                    <th class="text-center">Menşei</th>
+                    <th class="sortable text-center" data-col="4">Alım Tarihi <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable text-end" data-col="5">Alış (&#8378;) <i class="fa-solid fa-sort"></i></th>
+                    <th class="sortable text-end" data-col="6">Satış (&#8378;) <i class="fa-solid fa-sort"></i></th>
+                    <th class="text-center">Satış</th>
+                    <th style="width:100px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in items)
+                {
+                    var modelDisplay = !string.IsNullOrEmpty(d.CustomModelName) ? d.CustomModelName : d.ModelName ?? "";
+                    var brandModel = $"{d.BrandName ?? "-"} {modelDisplay}".Trim();
+                    var soldStatus = d.IsSold ? "sold" : "forsale";
+                    var rowClass = d.IsSold ? "sh-row--sold" : "";
+                    <tr class="nd-row @rowClass"
+                        data-search="@($"{d.IMEI} {brandModel} {d.Category}")"
+                        data-status="@soldStatus"
+                        data-brand="@(d.BrandName ?? "")"
+                        data-saleprice="@d.SalePrice">
+                        <td class="fw-semibold" style="font-family:monospace;font-size:.8rem;">@(string.IsNullOrEmpty(d.IMEI) ? "-" : d.IMEI)</td>
+                        <td>
+                            @brandModel
+                            @if (!string.IsNullOrEmpty(d.Category))
+                            {
+                                <span class="badge bg-light text-secondary ms-1" style="font-size:.6rem;font-weight:500;">@d.Category</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-circle"></i> Sıfır</span>
+                        </td>
+                        <td class="text-center">
+                            <span style="font-size:.8rem;">@(d.Origin ?? "-")</span>
+                        </td>
+                        <td class="text-center" data-sort-val="@d.CreatedDate.ToString("yyyyMMddHHmmss")">
+                            <span class="fw-semibold text-muted" style="font-size:.75rem;">@d.CreatedDate.ToString("dd.MM.yyyy")</span>
+                        </td>
+                        <td class="text-end">@d.PurchasePrice.ToString("N2")</td>
+                        <td class="text-end">@d.SalePrice.ToString("N2")</td>
+                        <td class="text-center">
+                            @if (d.IsSold)
+                            {
+                                <span class="repair-badge repair-badge--paid"><i class="fa-solid fa-circle"></i> Satıldı</span>
+                            }
+                            else
+                            {
+                                <span class="repair-badge repair-badge--repairing"><i class="fa-solid fa-circle"></i> Satışta</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@d.Id" class="btn btn-sm btn-outline-primary" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                                @if (!d.IsSold)
+                                {
+                                    <a href="@Url.Action("Add", "Market", new { deviceId = d.Id })" class="btn btn-sm btn-outline-secondary" title="Markete Ekle"><i class="fa-solid fa-store"></i></a>
+                                }
+                                <form asp-action="Delete" asp-route-id="@d.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Pasife Al"><i class="fa-solid fa-eye-slash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!items.Any())
+                {
+                    <tr id="emptyRow"><td colspan="9" class="text-center text-muted py-4">Henüz sıfır cihaz eklenmemiş.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- No Results -->
+<div class="detail-card d-none mt-3" id="noResults">
+    <div class="detail-card__body text-center py-4">
+        <i class="fa-solid fa-magnifying-glass d-block mb-2" style="font-size:1.5rem;opacity:.25;"></i>
+        <span class="text-muted">Aramanızla eşleşen cihaz bulunamadı.</span>
+    </div>
+</div>
+
+<style>
+    @@media print {
+        /* Hide everything except the print content */
+        body * { visibility: hidden; }
+        #ndPrintHeader, #ndPrintHeader *,
+        .table-card, .table-card * { visibility: visible; }
+        #ndPrintHeader { display: block !important; position: absolute; top: 0; left: 0; width: 100%; }
+        .table-card { position: absolute; top: 60px; left: 0; width: 100%; }
+
+        /* Hide non-print page elements */
+        .page-header, .part-filters, .stat-card, .row.g-3.mb-4,
+        #noResults, nav, .sidebar, .navbar,
+        footer, .breadcrumb, .btn, form .btn { display: none !important; }
+
+        /* Hide excluded columns: IMEI(1), AlımTarihi(5), Alış(6), SatışBadge(8), İşlemler(9) */
+        #ndTable th:nth-child(1), #ndTable td:nth-child(1),
+        #ndTable th:nth-child(5), #ndTable td:nth-child(5),
+        #ndTable th:nth-child(6), #ndTable td:nth-child(6),
+        #ndTable th:nth-child(8), #ndTable td:nth-child(8),
+        #ndTable th:nth-child(9), #ndTable td:nth-child(9) { display: none !important; }
+
+        /* Compact print styling */
+        #ndTable { font-size: 10px; width: 100%; border-collapse: collapse; }
+        #ndTable th, #ndTable td { padding: 3px 6px; border: 1px solid #ccc; }
+        #ndTable th { background: #f0f0f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; }
+        #ndTable .repair-badge { font-size: 9px; }
+
+        /* Hide filtered-out rows */
+        #ndTable tbody tr.nd-row[style*="display: none"],
+        #ndTable tbody tr.nd-row[style*="display:none"] { display: none !important; }
+
+        /* Page setup */
+        @@page { size: A4 portrait; margin: 10mm; }
+    }
+</style>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('ndSearch');
+    var statusFilter = document.getElementById('ndStatusFilter');
+    var brandFilter = document.getElementById('ndBrandFilter');
+    var priceFilter = document.getElementById('ndPriceFilter');
+    var rows = document.querySelectorAll('.nd-row');
+    var noResults = document.getElementById('noResults');
+    var countEl = document.getElementById('ndResultCount');
+    var noPriceCard = document.getElementById('ndNoPriceCard');
+
+    function applyFilters() {
+        var q = search.value.toLowerCase().trim();
+        var status = statusFilter.value;
+        var brand = brandFilter.value;
+        var price = priceFilter.value;
+        var visible = 0;
+
+        rows.forEach(function (row) {
+            var matchSearch = TT.matches(row.dataset.search, q);
+            var matchStatus = !status || row.dataset.status === status;
+            var matchBrand = !brand || row.dataset.brand === brand;
+            var sp = parseFloat(row.dataset.saleprice) || 0;
+            var matchPrice = !price || (price === 'priced' && sp > 0) || (price === 'noPrice' && sp === 0);
+            var show = matchSearch && matchStatus && matchBrand && matchPrice;
+            row.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+
+        if (noResults) noResults.classList.toggle('d-none', visible > 0 || rows.length === 0);
+        if (countEl) countEl.textContent = visible + ' cihaz gösteriliyor';
+    }
+
+    if (search) search.addEventListener('input', applyFilters);
+    if (statusFilter) statusFilter.addEventListener('change', applyFilters);
+    if (brandFilter) brandFilter.addEventListener('change', applyFilters);
+    if (priceFilter) priceFilter.addEventListener('change', applyFilters);
+
+    if (noPriceCard) {
+        noPriceCard.addEventListener('click', function () {
+            statusFilter.value = 'forsale';
+            priceFilter.value = 'noPrice';
+            applyFilters();
+        });
+    }
+
+    applyFilters();
+
+    // Sorting
+    document.querySelectorAll('.sortable').forEach(function (th) {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', function () {
+            var col = parseInt(th.dataset.col);
+            var tbody = document.querySelector('#ndTable tbody');
+            var arr = Array.from(rows);
+            var asc = th.dataset.asc !== 'true';
+            th.dataset.asc = asc;
+
+            arr.sort(function (a, b) {
+                var aTd = a.children[col];
+                var bTd = b.children[col];
+                var aVal = aTd.dataset.sortVal || aTd.textContent.trim();
+                var bVal = bTd.dataset.sortVal || bTd.textContent.trim();
+                var aNum = parseFloat(aVal.replace(/[^\d.,-]/g, '').replace(',', '.'));
+                var bNum = parseFloat(bVal.replace(/[^\d.,-]/g, '').replace(',', '.'));
+                if (!isNaN(aNum) && !isNaN(bNum)) return asc ? aNum - bNum : bNum - aNum;
+                return asc ? aVal.localeCompare(bVal, 'tr') : bVal.localeCompare(aVal, 'tr');
+            });
+
+            arr.forEach(function (r) { tbody.appendChild(r); });
+        });
+    });
+
+    // Print button
+    var printBtn = document.getElementById('btnNdPrintList');
+    if (printBtn) {
+        printBtn.addEventListener('click', function () {
+            window.print();
+        });
+    }
+})();
+</script>
+}

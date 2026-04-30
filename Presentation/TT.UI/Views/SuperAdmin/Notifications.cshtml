@@ -1,0 +1,250 @@
+@model List<NotificationReadDto>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Bildirimler";
+    ViewData["Breadcrumb"] = "Bildirimler";
+    ViewData["ActiveMenu"] = "Notifications";
+    var tenants = ViewBag.Tenants as IEnumerable<TenantReadDto>;
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-bell me-2" style="color:#6366f1;"></i>Bildirim Yönetimi
+</h4>
+
+<!-- Send Notification Card -->
+<div class="admin-chart-card mb-4">
+    <h6><i class="fa-solid fa-paper-plane me-2"></i>Yeni Bildirim Gönder</h6>
+    <form action="/Admin/Notifications/Send" method="post">
+        @Html.AntiForgeryToken()
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Başlık</label>
+                <input type="text" name="Title" class="form-control" placeholder="Bildirim başlığı..." required
+                       style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Tür</label>
+                <select name="Type" class="form-select" id="notifTypeSelect" style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;">
+                    <option value="0">Bilgi</option>
+                    <option value="1">Ba&#351;ar&#305;</option>
+                    <option value="2">Uyar&#305;</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Hedef</label>
+                <select name="TargetType" class="form-select" id="targetTypeSelect" style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;">
+                    <option value="0">Tüm Kiracılar</option>
+                    <option value="1">Belirli Kiracı</option>
+                    <option value="2">Deneme Kullanıcıları</option>
+                    <option value="3">Aktif Aboneler</option>
+                    <option value="4">Süresi Dolmuşlar</option>
+                </select>
+            </div>
+            <div class="col-md-6 d-none" id="tenantSelectWrapper">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Kiracı Seç</label>
+                <select name="TargetTenantId" class="form-select" id="tenantSelect" style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;">
+                    <option value="">Seçin...</option>
+                    @if (tenants != null)
+                    {
+                        @foreach (var t in tenants)
+                        {
+                            <option value="@t.Id">@t.CompanyName (@t.Email)</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label" style="color:#94a3b8;font-size:.8rem;">Mesaj</label>
+                <textarea name="Message" class="form-control" rows="3" placeholder="Bildirim mesajı..." required
+                          style="background:#12141d;border-color:rgba(99,102,241,.2);color:#e2e8f0;"></textarea>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-admin-primary">
+                    <i class="fa-solid fa-paper-plane me-1"></i> Gönder
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Notifications List -->
+<div class="admin-chart-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="mb-0"><i class="fa-solid fa-list me-2"></i>Gönderilen Bildirimler</h6>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-admin-primary notif-tab-btn active" data-filter="manual" id="tabManual">
+                <i class="fa-solid fa-paper-plane me-1"></i>Manuel
+                <span class="badge ms-1" style="background:rgba(255,255,255,.2);font-size:.7rem;" id="countManual">0</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-admin-outline notif-tab-btn" data-filter="auto" id="tabAuto">
+                <i class="fa-solid fa-robot me-1"></i>Otomatik
+                <span class="badge ms-1" style="background:rgba(99,102,241,.2);color:#a5b4fc;font-size:.7rem;" id="countAuto">0</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-admin-outline notif-tab-btn" data-filter="all" id="tabAll">
+                <i class="fa-solid fa-layer-group me-1"></i>Tümü
+                <span class="badge ms-1" style="background:rgba(99,102,241,.2);color:#a5b4fc;font-size:.7rem;" id="countAll">0</span>
+            </button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>Başlık</th>
+                    <th>Kaynak</th>
+                    <th>Tür</th>
+                    <th>Hedef</th>
+                    <th>Gönderim Tarihi</th>
+                    <th>Okunma</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="notifTableBody">
+                @foreach (var n in Model)
+                {
+                    var isAuto = n.TargetType == NotificationTargetType.SpecificRole;
+                    <tr data-notif-type="@(isAuto ? "auto" : "manual")">
+                        <td>@n.Title</td>
+                        <td>
+                            @if (isAuto)
+                            {
+                                <span class="badge" style="background:rgba(245,158,11,.15);color:#fbbf24;font-size:.72rem;">
+                                    <i class="fa-solid fa-robot me-1"></i>Sistem
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge" style="background:rgba(99,102,241,.15);color:#a5b4fc;font-size:.72rem;">
+                                    <i class="fa-solid fa-user-shield me-1"></i>Manuel
+                                </span>
+                            }
+                        </td>
+                        <td>
+                            @switch (n.Type)
+                            {
+                                case NotificationType.Info:
+                                    <span class="badge badge-trial"><i class="fa-solid fa-circle-info me-1"></i>Bilgi</span>
+                                    break;
+                                case NotificationType.Success:
+                                    <span class="badge badge-active"><i class="fa-solid fa-circle-check me-1"></i>Ba&#351;ar&#305;</span>
+                                    break;
+                                case NotificationType.Warning:
+                                    <span class="badge badge-expired"><i class="fa-solid fa-triangle-exclamation me-1"></i>Uyar&#305;</span>
+                                    break;
+                            }
+                        </td>
+                        <td>
+                            @switch (n.TargetType)
+                            {
+                                case NotificationTargetType.AllTenants:
+                                    <span>Tüm Kiracılar</span>
+                                    break;
+                                case NotificationTargetType.SpecificTenant:
+                                    <span>@(n.TargetTenantName ?? "Belirli Kiracı")</span>
+                                    break;
+                                case NotificationTargetType.TrialTenants:
+                                    <span>Deneme Kullanıcıları</span>
+                                    break;
+                                case NotificationTargetType.ActiveTenants:
+                                    <span>Aktif Aboneler</span>
+                                    break;
+                                case NotificationTargetType.ExpiredTenants:
+                                    <span>Süresi Dolmuşlar</span>
+                                    break;
+                                case NotificationTargetType.SpecificRole:
+                                    <span>Rol: @(n.TargetRole?.ToString() ?? "—") @(n.TargetTenantName != null ? $"({n.TargetTenantName})" : "")</span>
+                                    break;
+                            }
+                        </td>
+                        <td>@n.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td><span class="badge badge-active">@n.ReadCount</span></td>
+                        <td>
+                            <form action="/Admin/Notifications/Delete" method="post" style="display:inline;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="notificationId" value="@n.Id" />
+                                <button type="submit" class="btn btn-sm btn-admin-danger" onclick="return confirm('Bu bildirimi silmek istediğinize emin misiniz?');">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr data-notif-type="empty"><td colspan="7" class="text-center" style="color:#64748b;">Henüz bildirim gönderilmedi</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div id="notifEmptyMsg" class="text-center py-4 d-none" style="color:#64748b;">
+        Bu kategoride bildirim bulunmuyor
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Tenant select toggle
+    document.getElementById('targetTypeSelect').addEventListener('change', function () {
+        var wrapper = document.getElementById('tenantSelectWrapper');
+        if (this.value === '1') {
+            wrapper.classList.remove('d-none');
+        } else {
+            wrapper.classList.add('d-none');
+        }
+    });
+
+    // Notification tab filtering
+    (function () {
+        var rows = document.querySelectorAll('#notifTableBody tr[data-notif-type]');
+        var tabBtns = document.querySelectorAll('.notif-tab-btn');
+        var emptyMsg = document.getElementById('notifEmptyMsg');
+
+        // Count
+        var manualCount = 0, autoCount = 0;
+        rows.forEach(function (r) {
+            if (r.dataset.notifType === 'manual') manualCount++;
+            else if (r.dataset.notifType === 'auto') autoCount++;
+        });
+        document.getElementById('countManual').textContent = manualCount;
+        document.getElementById('countAuto').textContent = autoCount;
+        document.getElementById('countAll').textContent = manualCount + autoCount;
+
+        function filterRows(type) {
+            var visibleCount = 0;
+            rows.forEach(function (r) {
+                if (r.dataset.notifType === 'empty') {
+                    r.style.display = (manualCount + autoCount === 0) ? '' : 'none';
+                    return;
+                }
+                if (type === 'all' || r.dataset.notifType === type) {
+                    r.style.display = '';
+                    visibleCount++;
+                } else {
+                    r.style.display = 'none';
+                }
+            });
+            if (visibleCount === 0 && (manualCount + autoCount) > 0) {
+                emptyMsg.classList.remove('d-none');
+            } else {
+                emptyMsg.classList.add('d-none');
+            }
+        }
+
+        tabBtns.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                tabBtns.forEach(function (b) {
+                    b.classList.remove('btn-admin-primary', 'active');
+                    b.classList.add('btn-admin-outline');
+                });
+                btn.classList.remove('btn-admin-outline');
+                btn.classList.add('btn-admin-primary', 'active');
+                filterRows(btn.dataset.filter);
+            });
+        });
+
+        // Default: show manual only
+        filterRows('manual');
+    })();
+</script>
+}
+

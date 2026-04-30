@@ -1,0 +1,443 @@
+@using TT.Application.DTOs.Sale
+@using TT.Application.Services
+@using TT.Domain.Enums
+@using TT.Domain.Utilities
+@{
+    var sales = (List<SalesHistoryItemDto>)ViewBag.Sales ?? new();
+    var repairs = (List<TT.Application.DTOs.Repair.RepairHistoryItemDto>)ViewBag.Repairs ?? new();
+    var totalRevenue = (decimal?)ViewBag.TotalRevenue ?? 0m;
+    var totalSalesRevenue = (decimal?)ViewBag.TotalSalesRevenue ?? 0m;
+    var totalRepairRevenue = (decimal?)ViewBag.TotalRepairRevenue ?? 0m;
+    var totalProfit = (decimal?)ViewBag.TotalProfit ?? 0m;
+    var canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+    var date = (DateTime?)ViewBag.Date ?? TTDateTime.Today;
+    var paymentCash = (decimal?)ViewBag.PaymentCash ?? 0m;
+    var paymentCard = (decimal?)ViewBag.PaymentCard ?? 0m;
+    var paymentTransfer = (decimal?)ViewBag.PaymentTransfer ?? 0m;
+
+    // ── Günlük Hedef computation ──
+    var drDailyTarget = ViewBag.DailyTarget as DailyTargetDto;
+    int drCurrentUserId = (int?)ViewBag.CurrentUserId ?? 0;
+
+    var drTenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int drRoleInt = 0;
+    int.TryParse(drTenantRoleClaim, out drRoleInt);
+    var drUserRoles = (TenantRole)drRoleInt;
+    bool drIsYonetici = User.IsInRole(RoleConstants.SuperAdmin) || drUserRoles.HasFlag(TenantRole.Yonetici);
+
+    DailyTargetMetricsDto? drCardMetrics = null;
+    if (drDailyTarget != null)
+    {
+        if (drIsYonetici)
+        {
+            drCardMetrics = drDailyTarget.StoreSummary;
+        }
+        else
+        {
+            var drMyRow = drDailyTarget.StaffRows.FirstOrDefault(r => r.StaffId == drCurrentUserId);
+            if (drMyRow != null) drCardMetrics = drMyRow.Metrics;
+        }
+    }
+    bool drHasTarget = drCardMetrics != null && drCardMetrics.HasTarget;
+    string drPrimaryMetric = drDailyTarget?.PrimaryMetric ?? "Gelir";
+    decimal drRevPct = 0;
+    string drCardColor = "orange";
+    string drSubText = "Hedef tan\u0131ml\u0131 de\u011fil";
+    string drValueText = "\u2014";
+    if (drHasTarget)
+    {
+        if (drIsYonetici && drPrimaryMetric == "NetKar")
+        {
+            decimal drTarget = drCardMetrics!.NetProfitTodayTarget;
+            decimal drActual = drCardMetrics.NetProfitTodayActual;
+            drRevPct = drTarget > 0 ? Math.Round(drActual / drTarget * 100, 0) : (drActual > 0 ? 100 : 0);
+            drCardColor = drRevPct >= 100 ? "green" : (drRevPct >= 50 ? "orange" : "red");
+            drValueText = $"%{drRevPct:N0}";
+            drSubText = $"\u20ba{drActual:N0} / \u20ba{drTarget:N0} (Net K\u00e2r)";
+        }
+        else
+        {
+            decimal drTarget = drCardMetrics!.RevenueTodayTarget;
+            decimal drActual = drCardMetrics.RevenueTodayActual;
+            drRevPct = drTarget > 0 ? Math.Round(drActual / drTarget * 100, 0) : (drActual > 0 ? 100 : 0);
+            drCardColor = drRevPct >= 100 ? "green" : (drRevPct >= 50 ? "orange" : "red");
+            drValueText = $"%{drRevPct:N0}";
+            drSubText = $"\u20ba{drActual:N0} / \u20ba{drTarget:N0}";
+        }
+    }
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-coins me-2" style="color:#10b981;"></i>G&#252;nl&#252;k Gelir</h1>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <!-- Önceki gün -->
+        <a href="@Url.Action("DailyRevenue", "Home", new { date = date.AddDays(-1).ToString("yyyy-MM-dd") })"
+           class="btn btn-outline-secondary btn-sm" title="Önceki Gün">
+            <i class="fa-solid fa-chevron-left"></i>
+        </a>
+        <!-- Tarih seçici -->
+        <form method="get" asp-action="DailyRevenue" asp-controller="Home" class="d-flex align-items-center gap-1">
+            <input type="date" name="date" value="@date.ToString("yyyy-MM-dd")"
+                   class="form-control form-control-sm"
+                   style="width:155px;font-size:.8125rem;"
+                   onchange="this.form.submit()" />
+        </form>
+        <!-- Sonraki gün (bugünden ileri gitmesin) -->
+        @if (date.Date < TTDateTime.Today)
+        {
+            <a href="@Url.Action("DailyRevenue", "Home", new { date = date.AddDays(1).ToString("yyyy-MM-dd") })"
+               class="btn btn-outline-secondary btn-sm" title="Sonraki Gün">
+                <i class="fa-solid fa-chevron-right"></i>
+            </a>
+        }
+        else
+        {
+            <button class="btn btn-outline-secondary btn-sm" disabled title="Bugün">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Dashboard'a D&#246;n
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- Toplam Gelir -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-turkish-lira-sign"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam Gelir</div>
+                <div class="stat-value" style="color:#065f46;">&#8378;@totalRevenue.ToString("N2")</div>
+            </div>
+        </div>
+    </div>
+    <!-- Satış Adedi -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(59,130,246,.1);color:#3b82f6;">
+                <i class="fa-solid fa-receipt"></i>
+            </div>
+            <div>
+                <div class="stat-label">Sat&#305;&#351; Adedi</div>
+                <div class="stat-value">@sales.Count</div>
+            </div>
+        </div>
+    </div>
+    <!-- Tamir Adedi -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+            </div>
+            <div>
+                <div class="stat-label">Tamamlanan Tamir</div>
+                <div class="stat-value">@repairs.Count</div>
+            </div>
+        </div>
+    </div>
+    <!-- Günlük Hedef -->
+    <div class="col-sm-6 col-xl-3">
+        <a href="@Url.Action("DailyTarget", "Home")" class="text-decoration-none">
+        @{
+            var htIconBg = drCardColor == "green" ? "rgba(16,185,129,.1)" : drCardColor == "orange" ? "rgba(245,158,11,.1)" : "rgba(239,68,68,.1)";
+            var htIconColor = drCardColor == "green" ? "#10b981" : drCardColor == "orange" ? "#f59e0b" : "#ef4444";
+            var htValueColor = drCardColor == "green" ? "#065f46" : drCardColor == "orange" ? "#92400e" : "#991b1b";
+        }
+        <div class="stat-card d-flex align-items-center gap-3" style="cursor:pointer;transition:transform .2s,box-shadow .2s;">
+            <div class="stat-icon" style="background:@htIconBg;color:@htIconColor;">
+                <i class="fa-solid fa-bullseye"></i>
+            </div>
+            <div>
+                <div class="stat-label">G&#252;nl&#252;k Hedef</div>
+                <div class="stat-value" style="color:@htValueColor;">@drValueText</div>
+                <div class="text-muted" style="font-size:.75rem;margin-top:2px;">@drSubText</div>
+            </div>
+        </div>
+        </a>
+    </div>
+</div>
+
+@if (sales.Any() || repairs.Any())
+{
+
+    @if (sales.Any())
+    {
+        <div class="table-card mb-4">
+            <div class="card-header bg-transparent border-bottom py-3">
+                <h5 class="mb-0"><i class="fa-solid fa-list-ul me-2 text-primary"></i>@date.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")) - Sat&#305;&#351;lar</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Saat</th>
+                            <th>T&#252;r</th>
+                            <th>&#220;r&#252;n</th>
+                            <th>Al&#305;c&#305;</th>
+                            <th class="text-end">Tutar</th>
+                             @if (canViewProfit) { 
+                                 <th class="text-end">Maliyet</th>
+                                 <th class="text-end">KDV</th>
+                                 <th class="text-end">Komisyon</th>
+                                 <th class="text-end">K&#226;r</th> 
+                             }
+                             <th style="width:80px;">Detay</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in sales.OrderByDescending(x => x.SoldDate))
+                        {
+                            var typeLabel = s.Type switch
+                            {
+                                "Cihaz" => "Cihaz",
+                                "Device" => "Cihaz",
+                                "Aksesuar" => "Aksesuar",
+                                "Accessory" => "Aksesuar",
+                                _ => s.Type
+                            };
+                            var typeIcon = s.Type switch
+                            {
+                                "Cihaz" or "Device" => "fa-mobile-screen-button",
+                                "Aksesuar" or "Accessory" => "fa-headphones",
+                                _ => "fa-tag"
+                            };
+                            var typeColor = s.Type switch
+                            {
+                                "Cihaz" or "Device" => "background:rgba(139,92,246,.1);color:#8b5cf6;",
+                                "Aksesuar" or "Accessory" => "background:rgba(16,185,129,.1);color:#10b981;",
+                                _ => "background:rgba(107,114,128,.1);color:#6b7280;"
+                            };
+                            <tr>
+                                <td class="fw-semibold">#@s.Id</td>
+                                <td>@s.SoldDate.ToString("HH:mm")</td>
+                                <td>
+                                    <span class="repair-badge" style="@typeColor">
+                                        <i class="fa-solid @typeIcon"></i> @typeLabel
+                                    </span>
+                                </td>
+                                <td class="fw-semibold">
+                                    @s.BrandName @s.ModelName
+                                    @if (!string.IsNullOrEmpty(s.IMEI))
+                                    {
+                                        <span class="text-muted" style="font-size:.7rem;"> (@s.IMEI)</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(s.BuyerName))
+                                    {
+                                        <span>@s.BuyerName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&#8212;</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold" style="color:#065f46;">&#8378;@s.SalePrice.ToString("N2")</td>
+                                 @if (canViewProfit) { 
+                                     <td class="text-end text-muted">&#8378;@Math.Max(0, s.TotalCost).ToString("N2")</td>
+                                     <td class="text-end" style="color:#ef4444;">@(s.VatAmount > 0 ? "₺" + s.VatAmount.ToString("N2") : "—")</td>
+                                     <td class="text-end" style="color:#ef4444;">@(s.CommissionAmount > 0 ? "₺" + s.CommissionAmount.ToString("N2") : "—")</td>
+                                     <td class="text-end text-success fw-semibold">&#8378;@s.TotalProfit.ToString("N2")</td> 
+                                 }
+                                 <td>
+                                     @{
+                                         string detailUrl;
+                                        if (s.SaleId.HasValue)
+                                            detailUrl = Url.Action("SaleDetail", "Sales", new { id = s.SaleId });
+                                        else if (s.IsAccessory)
+                                            detailUrl = Url.Action("AccessoryDetail", "Sales", new { id = s.Id });
+                                        else
+                                            detailUrl = Url.Action("Detail", "Sales", new { id = s.Id });
+                                    }
+                                    <a href="@detailUrl" class="btn btn-sm btn-outline-info" title="Detay">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold" style="background:#f8fafc;">
+                            <td colspan="5" class="text-end">Sat&#305;&#351; Toplam&#305;:</td>
+                            <td class="text-end" style="color:#065f46;font-size:1.1rem;">&#8378;@sales.Sum(s => s.SalePrice).ToString("N2")</td>
+                            @if (canViewProfit) { <td colspan="4"></td> }
+                            <td></td>
+                        </tr>
+                        @if (canViewProfit)
+                        {
+                        <tr class="fw-bold" style="background:#f0fdf4;">
+                            <td colspan="9" class="text-end">Sat&#305;&#351; K&#226;r Toplam&#305;:</td>
+                            <td class="text-end text-success" style="font-size:1.1rem;">&#8378;@sales.Sum(s => s.TotalProfit).ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                        }
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (repairs.Any())
+    {
+        <div class="table-card">
+            <div class="card-header bg-transparent border-bottom py-3">
+                <h5 class="mb-0"><i class="fa-solid fa-wrench me-2 text-warning"></i>@date.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")) - Tamir/Teslimatlar</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Saat</th>
+                            <th>M&#252;&#351;teri</th>
+                            <th>Cihaz</th>
+                            @if (canViewProfit)
+                            {
+                            <th class="text-end">Par&#231;a M.</th>
+                            <th class="text-end">KDV</th>
+                            <th class="text-end">Komisyon</th>
+                            <th class="text-end">K&#226;r</th>
+                            }
+                            <th class="text-end">Hizmet Toplam</th>
+                            <th style="width:80px;">Detay</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in repairs)
+                        {
+                            <tr>
+                                <td class="fw-semibold">#@r.Id</td>
+                                <td>@r.CompletedDate.ToString("HH:mm")</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(r.CustomerName))
+                                    {
+                                        <span>@r.CustomerName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&#8212;</span>
+                                    }
+                                </td>
+                                <td class="fw-semibold">@r.BrandName @r.ModelName</td>
+                                @if (canViewProfit)
+                                {
+                                <td class="text-end text-muted">&#8378;@((r.TotalCost - r.VatAmount - r.CommissionAmount).ToString("N2"))</td>
+                                <td class="text-end" style="color:#ef4444;">@(r.VatAmount > 0 ? "₺" + r.VatAmount.ToString("N2") : "—")</td>
+                                <td class="text-end" style="color:#ef4444;">@(r.CommissionAmount > 0 ? "₺" + r.CommissionAmount.ToString("N2") : "—")</td>
+                                <td class="text-end text-success">&#8378;@r.TotalProfit.ToString("N2")</td>
+                                }
+                                <td class="text-end fw-bold" style="color:#065f46;">&#8378;@r.TotalRevenue.ToString("N2")</td>
+                                <td>
+                                    <a href="@Url.Action("Details", "Repair", new { id = r.Id })" class="btn btn-sm btn-outline-info" title="Devam&#305;n&#305; G&#246;r">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold" style="background:#f8fafc;">
+                            <td colspan="4" class="text-end">Tamir/Teslimat Toplam&#305;:</td>
+                            @if (canViewProfit) { <td colspan="4"></td> }
+                            <td class="text-end" style="color:#065f46;font-size:1.1rem;">&#8378;@repairs.Sum(r => r.TotalRevenue).ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                        @if (canViewProfit)
+                        {
+                        <tr class="fw-bold" style="background:#f0fdf4;">
+                            <td colspan="7" class="text-end">Tamir K&#226;r Toplam&#305;:</td>
+                            <td class="text-end text-success" style="font-size:1.1rem;">&#8378;@repairs.Sum(r => r.TotalProfit).ToString("N2")</td>
+                            <td colspan="2"></td>
+                        </tr>
+                        }
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Genel Toplam Özeti (Alt Kısım) -->
+    <div class="row g-3 mt-3">
+        <div class="col-sm-12">
+            <div class="card border-0" style="background:linear-gradient(135deg,#f8fafc 0%,#f1f5f9 100%);box-shadow:0 10px 25px rgba(0,0,0,.03);border-radius:16px;">
+                <div class="card-body p-4">
+                    <h5 class="card-title fw-bold mb-4" style="color:#334155;"><i class="fa-solid fa-chart-pie me-2 text-primary"></i>G&#252;nl&#252;k &#214;zet Analizi</h5>
+                    
+                    <div class="row align-items-center">
+                        <div class="col-md-7">
+                            <div class="d-flex justify-content-between mb-3 pb-3 border-bottom border-light">
+                                <span class="fw-medium text-muted">Sat&#305;&#351; Gelirleri (@sales.Count i&#351;lem) :</span>
+                                <span class="fw-semibold" style="color:#0f172a;font-size:1.1rem;">&#8378;@totalSalesRevenue.ToString("N2")</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-3 pb-3 border-bottom border-light">
+                                <span class="fw-medium text-muted">Hizmet/Tamir Gelirleri (@repairs.Count i&#351;lem) :</span>
+                                <span class="fw-semibold" style="color:#0f172a;font-size:1.1rem;">&#8378;@totalRepairRevenue.ToString("N2")</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold" style="color:#1e293b;font-size:1.1rem;">GENEL TOPLAM GEL&#304;R :</span>
+                                <span class="fw-bold" style="color:#065f46;font-size:1.3rem;">&#8378;@totalRevenue.ToString("N2")</span>
+                            </div>
+
+                            @if (paymentCash > 0 || paymentCard > 0 || paymentTransfer > 0)
+                            {
+                                <hr class="my-3" style="border-color:rgba(0,0,0,.06);" />
+                                <div class="mb-1 fw-semibold" style="color:#475569;font-size:.9rem;">
+                                    <i class="fa-solid fa-wallet me-1"></i>&#214;deme Tipi Da&#287;&#305;l&#305;m&#305;
+                                </div>
+                                @if (paymentCash > 0)
+                                {
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="fw-medium text-muted"><span style="font-size:1.1rem;">&#128181;</span> Nakit :</span>
+                                        <span class="fw-semibold" style="color:#0f172a;">&#8378;@paymentCash.ToString("N2")</span>
+                                    </div>
+                                }
+                                @if (paymentCard > 0)
+                                {
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="fw-medium text-muted"><span style="font-size:1.1rem;">&#128179;</span> Kredi Kart&#305; :</span>
+                                        <span class="fw-semibold" style="color:#0f172a;">&#8378;@paymentCard.ToString("N2")</span>
+                                    </div>
+                                }
+                                @if (paymentTransfer > 0)
+                                {
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="fw-medium text-muted"><span style="font-size:1.1rem;">&#127974;</span> Havale :</span>
+                                        <span class="fw-semibold" style="color:#0f172a;">&#8378;@paymentTransfer.ToString("N2")</span>
+                                    </div>
+                                }
+                            }
+                        </div>
+
+                        @if (canViewProfit)
+                        {
+                            <div class="col-md-5 mt-4 mt-md-0">
+                                <div class="p-4 rounded-3 text-center" style="background:rgba(16,185,129,.1);border:1px dashed rgba(16,185,129,.3);">
+                                    <div class="text-success fw-bold text-uppercase mb-2" style="font-size:0.85rem;letter-spacing:1px;">
+                                        <i class="fa-solid fa-crown me-1 text-warning"></i> Y&#246;netici &#214;zeti
+                                    </div>
+                                    <div class="text-muted mb-1" style="font-size:0.9rem;">G&#252;nl&#252;k Toplam K&#226;r</div>
+                                    <div class="fw-bold fs-2" style="color:#10b981;">&#8378;@totalProfit.ToString("N2")</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+}
+else
+{
+<div class="table-card">
+    <div class="text-center text-muted py-5">
+        <i class="fa-solid fa-inbox fa-2x mb-2 d-block" style="opacity:.3;"></i>
+        Bug&#252;n hen&#252;z sat&#305;&#351; veya tamir/teslimat kayd&#305; bulunmuyor.
+    </div>
+</div>
+}

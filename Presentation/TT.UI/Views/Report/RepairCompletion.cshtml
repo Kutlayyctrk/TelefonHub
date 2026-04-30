@@ -1,0 +1,418 @@
+@model RepairCompletionReportViewModel
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="fa-solid fa-screwdriver-wrench me-2" style="color:var(--primary);"></i>Tamir Tamamlanma Raporu</h1>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(history.length>1){history.back();}else{window.location.href='/';}"><i class="fa-solid fa-arrow-left me-1"></i>Geri Dön</button>
+</div>
+
+<!-- Tarih Filtre Barı -->
+<div class="report-filter-bar mb-4">
+    <form method="post" asp-action="RepairCompletion">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar me-1"></i>Başlangıç Tarihi</label>
+                <input type="date" asp-for="StartDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-regular fa-calendar-check me-1"></i>Bitiş Tarihi</label>
+                <input type="date" asp-for="EndDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold"><i class="fa-solid fa-bolt me-1"></i>Hızlı Seçim</label>
+                <div class="report-quick-filters">
+                    <button type="button" class="report-quick-btn" onclick="setRange('daily')">
+                        <i class="fa-solid fa-sun"></i> Bugün
+                    </button>
+                    <button type="button" class="report-quick-btn" onclick="setRange('weekly')">
+                        <i class="fa-solid fa-calendar-week"></i> Bu Hafta
+                    </button>
+                    <button type="button" class="report-quick-btn" onclick="setRange('monthly')">
+                        <i class="fa-solid fa-calendar-days"></i> Bu Ay
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>Rapor Oluştur
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@if (Model.HasData)
+{
+    <!-- Özet Kartları -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--blue">
+                <div class="dash-metric__icon"><i class="fa-solid fa-check-circle"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Tamamlanan Tamir</span>
+                    <span class="dash-metric__value">@Model.TotalCompletedCount</span>
+                    <span class="dash-metric__subtext">adet tamir</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-wrench"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--green">
+                <div class="dash-metric__icon"><i class="fa-solid fa-coins"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Toplam Gelir</span>
+                    <span class="dash-metric__value">&#8378;@Model.TotalRevenue.ToString("N0")</span>
+                    <span class="dash-metric__subtext">brüt gelir</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-coins"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--orange">
+                <div class="dash-metric__icon"><i class="fa-solid fa-receipt"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Toplam Maliyet</span>
+                    <span class="dash-metric__value">&#8378;@Model.TotalCost.ToString("N0")</span>
+                    <span class="dash-metric__subtext">parça + kdv + komisyon</span>
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-receipt"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-metric dash-metric--purple">
+                <div class="dash-metric__icon"><i class="fa-solid fa-chart-line"></i></div>
+                <div class="dash-metric__body">
+                    <span class="dash-metric__label">Net K&#226;r</span>
+                    <span class="dash-metric__value">&#8378;@Model.TotalProfit.ToString("N0")</span>
+                    @if (Model.TotalRevenue > 0)
+                    {
+                        <span class="dash-metric__trend dash-metric__trend--up">
+                            <i class="fa-solid fa-percent"></i>
+                            @((Model.TotalProfit / Model.TotalRevenue * 100).ToString("0.0")) marj
+                        </span>
+                    }
+                </div>
+                <div class="dash-metric__spark"><i class="fa-solid fa-chart-line"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart + Maliyet Dağılımı Row -->
+    <div class="row g-3 mb-4">
+        <!-- K&#226;r Marjı ve Maliyet Barı -->
+        <div class="col-lg-5">
+            <div class="dash-card">
+                <div class="dash-card__header">
+                    <h3><i class="fa-solid fa-chart-pie me-2"></i>İşçilik & Parça Geliri</h3>
+                </div>
+                <div class="dash-card__body d-flex align-items-center justify-content-center" style="height:280px;">
+                    <canvas id="costBreakdownChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Gelir vs Maliyet vs K&#226;r Bar Chart -->
+        <div class="col-lg-7">
+            <div class="dash-card">
+                <div class="dash-card__header">
+                    <h3><i class="fa-solid fa-chart-bar me-2"></i>Gelir / Maliyet / K&#226;r</h3>
+                </div>
+                <div class="dash-card__body" style="height:280px;">
+                    <canvas id="revenueCostChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Maliyet Detay Kartları -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="report-detail-metric">
+                <div class="report-detail-metric__icon report-detail-metric__icon--blue">
+                    <i class="fa-solid fa-user-gear"></i>
+                </div>
+                <div class="report-detail-metric__body">
+                    <span class="report-detail-metric__label">Tamir Geliri</span>
+                    <span class="report-detail-metric__value">&#8378;@Model.TotalRevenue.ToString("N2")</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="report-detail-metric">
+                <div class="report-detail-metric__icon report-detail-metric__icon--orange">
+                    <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div class="report-detail-metric__body">
+                    <span class="report-detail-metric__label">Parça Maliyeti</span>
+                    <span class="report-detail-metric__value">&#8378;@Model.TotalPartCost.ToString("N2")</span>
+                </div>
+                @if (Model.TotalRevenue > 0)
+                {
+                    <span class="report-detail-metric__pct">%@((Model.TotalPartCost / Model.TotalRevenue * 100).ToString("0.0"))</span>
+                }
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="report-detail-metric">
+                <div class="report-detail-metric__icon report-detail-metric__icon--green">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                </div>
+                <div class="report-detail-metric__body">
+                    <span class="report-detail-metric__label">Ortalama K&#226;r / Tamir</span>
+                    <span class="report-detail-metric__value">&#8378;@(Model.TotalCompletedCount > 0 ? (Model.TotalProfit / Model.TotalCompletedCount).ToString("N2") : "0.00")</span>
+                </div>
+                <span class="report-detail-metric__pct">
+                    <i class="fa-solid fa-calculator" style="font-size:.7rem;"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tamamlanan Tamirler Tablosu -->
+    <div class="table-card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fa-solid fa-screwdriver-wrench me-2"></i>Tamamlanan Tamirler</span>
+            <span class="badge bg-primary bg-opacity-10 text-primary">@Model.TotalCompletedCount kayıt</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Müşteri</th>
+                        <th>Cihaz</th>
+                        <th>Arıza</th>
+                        <th>Durum</th>
+                        <th>Ödeme</th>
+                        <th class="text-end">Gelir (&#8378;)</th>
+                        <th class="text-end">Parça M. (&#8378;)</th>
+                        <th class="text-end">KDV (&#8378;)</th>
+                        <th class="text-end">Komisyon (&#8378;)</th>
+                        <th class="text-end">K&#226;r (&#8378;)</th>
+                        <th>Tamamlanma</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.CompletedRepairs)
+                    {
+                        <tr>
+                            <td class="fw-semibold">#@r.RepairId</td>
+                            <td>@r.CustomerName</td>
+                            <td>@(r.DeviceBrandName ?? "-") @(r.DeviceModelName ?? "")</td>
+                            <td>@(r.FaultDescription.Length > 25 ? r.FaultDescription[..25] + "..." : r.FaultDescription)</td>
+                            <td>
+                                @switch (r.RepairStatus)
+                                {
+                                    case RepairStatus.Repaired:
+                                        <span class="badge bg-success badge-status">Tamamlandı</span>
+                                        break;
+                                    case RepairStatus.Delivered:
+                                        <span class="badge bg-primary badge-status">Teslim Edildi</span>
+                                        break;
+                                    default:
+                                        <span class="badge bg-secondary badge-status">@r.RepairStatus</span>
+                                        break;
+                                }
+                            </td>
+                            <td>
+                                @switch (r.PaymentStatus)
+                                {
+                                    case PaymentStatus.Unpaid:
+                                        <span class="badge bg-danger badge-status">Ödenmedi</span>
+                                        break;
+                                    case PaymentStatus.PaidCash:
+                                        <span class="badge bg-success badge-status">Nakit</span>
+                                        break;
+                                    case PaymentStatus.PaidCard:
+                                        <span class="badge bg-success badge-status">Kart</span>
+                                        break;
+                                    case PaymentStatus.PaidTransfer:
+                                        <span class="badge bg-success badge-status">Havale</span>
+                                        break;
+                                }
+                            </td>
+                            <td class="text-end">@r.Revenue.ToString("N2")</td>
+                            <td class="text-end text-orange">@r.PartCost.ToString("N2")</td>
+                            <td class="text-end" style="color:#ef4444;">@(r.VatAmount > 0 ? r.VatAmount.ToString("N2") : "—")</td>
+                            <td class="text-end" style="color:#ef4444;">@(r.CommissionAmount > 0 ? r.CommissionAmount.ToString("N2") : "—")</td>
+                            <td class="text-end fw-semibold @(r.TotalProfit >= 0 ? "text-success" : "text-danger")">@r.TotalProfit.ToString("N2")</td>
+                            <td>@(r.CompletedDate?.ToString("dd.MM.yyyy") ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="fw-bold">
+                        <td colspan="6">TOPLAM</td>
+                        <td class="text-end">@Model.TotalRevenue.ToString("N2")</td>
+                        <td class="text-end text-orange">@Model.TotalPartCost.ToString("N2")</td>
+                        <td class="text-end" style="color:#ef4444;">@Model.TotalVatAmount.ToString("N2")</td>
+                        <td class="text-end" style="color:#ef4444;">@Model.TotalCommissionAmount.ToString("N2")</td>
+                        <td class="text-end text-success">@Model.TotalProfit.ToString("N2")</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <!-- Export & Yazdır -->
+    <div class="report-export-bar mb-4">
+        <div class="report-export-bar__info">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <span>@Model.StartDate.ToString("dd.MM.yyyy") &ndash; @Model.EndDate.ToString("dd.MM.yyyy") tarih aralığı</span>
+        </div>
+        <div class="report-export-bar__actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print me-1"></i>Yazdır
+            </button>
+        </div>
+    </div>
+}
+else if (ViewContext.HttpContext.Request.Method == "POST")
+{
+    <div class="alert alert-info mt-3">
+        <i class="fa-solid fa-info-circle me-2"></i>Seçilen tarih aralığında tamamlanan tamir bulunamadı.
+    </div>
+}
+
+@section Scripts {
+    <script>
+        function setRange(type) {
+            const today = new Date();
+            const format = (d) => {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+
+            let start = new Date(today);
+
+            if (type === 'daily') {
+                start = new Date(today);
+            } else if (type === 'weekly') {
+                start.setDate(today.getDate() - 7);
+            } else if (type === 'monthly') {
+                start.setMonth(today.getMonth() - 1);
+            }
+
+            document.getElementById('StartDate').value = format(start);
+            document.getElementById('EndDate').value = format(today);
+        }
+
+        @if (Model.HasData)
+        {
+            <text>
+            // Donut Chart: Gelir & Parça Maliyeti & KDV+Komisyon & Kâr
+            (function () {
+                var revenueVal = @Model.TotalRevenue.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var partCostVal = @Model.TotalPartCost.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var vatCommVal = @((Model.TotalVatAmount + Model.TotalCommissionAmount).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                var profitVal = @Model.TotalProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var total = revenueVal;
+                function pct(v) { return total > 0 ? ((v / total) * 100).toFixed(0) : 0; }
+
+                new Chart(document.getElementById('costBreakdownChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: [
+                            'Par\u00e7a Maliyeti %' + pct(partCostVal),
+                            'KDV+Komisyon %' + pct(vatCommVal),
+                            'Net K\u00e2r %' + pct(profitVal)
+                        ],
+                        datasets: [{
+                            data: [partCostVal, vatCommVal, profitVal],
+                            backgroundColor: ['#f59e0b', '#ef4444', '#10b981'],
+                            borderColor: '#fff',
+                            borderWidth: 3,
+                            hoverOffset: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    font: { family: 'Inter', size: 11.5 },
+                                    color: '#6b7280',
+                                    padding: 16,
+                                    usePointStyle: true,
+                                    pointStyleWidth: 10
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: '#1e293b',
+                                titleFont: { family: 'Inter', size: 12 },
+                                bodyFont: { family: 'Inter', size: 12 },
+                                padding: 10,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: function (ctx) {
+                                        var t = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                        var p = t > 0 ? ((ctx.parsed / t) * 100).toFixed(1) : 0;
+                                        return ' \u20BA' + ctx.parsed.toLocaleString('tr-TR') + ' (%' + p + ')';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            })();
+
+            // Bar Chart: Gelir / Maliyet / Kâr
+            new Chart(document.getElementById('revenueCostChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['Gelir', 'Maliyet', 'K\u00E2r'],
+                    datasets: [{
+                        data: [
+                            @Model.TotalRevenue.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            @Model.TotalCost.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            @Model.TotalProfit.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        ],
+                        backgroundColor: ['#3b82f6', '#f97316', '#10b981'],
+                        borderRadius: 8,
+                        borderSkipped: false,
+                        barPercentage: .5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleFont: { family: 'Inter', size: 12 },
+                            bodyFont: { family: 'Inter', size: 12 },
+                            padding: 10,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (ctx) {
+                                    return ' \u20BA' + ctx.parsed.y.toLocaleString('tr-TR', { minimumFractionDigits: 2 });
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Inter', size: 12, weight: '600' }, color: '#6b7280' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0,0,0,.04)' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#9ca3af',
+                                callback: function (v) { return '\u20BA' + v.toLocaleString('tr-TR'); }
+                            }
+                        }
+                    }
+                }
+            });
+            </text>
+        }
+    </script>
+}

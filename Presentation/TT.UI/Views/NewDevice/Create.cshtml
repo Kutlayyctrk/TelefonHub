@@ -1,0 +1,178 @@
+@model DeviceCreateDto
+
+@{
+    var tenantRoleClaim = User.FindFirst(ClaimConstants.TenantRole)?.Value;
+    int tenantRoleInt = 0;
+    int.TryParse(tenantRoleClaim, out tenantRoleInt);
+    var userRoles = (TenantRole)tenantRoleInt;
+    bool isYonetici = User.IsInRole(RoleConstants.SuperAdmin) || userRoles.HasFlag(TenantRole.Yonetici);
+    bool canViewProfit = string.Equals(User.FindFirst(ClaimConstants.CanViewProfit)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-plus me-2" style="color:var(--success);"></i>Yeni Sıfır Cihaz</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Geri</a>
+</div>
+
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+    <div class="row g-3">
+        <!-- Left Column -->
+        <div class="col-lg-6">
+
+            <!-- Cihaz Bilgileri -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--blue">
+                        <i class="fa-solid fa-box-open"></i>
+                    </div>
+                    <h6 class="detail-card__title">Cihaz Bilgileri</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Category" class="form-label">Kategori <span class="text-danger">*</span></label>
+                            <select asp-for="Category" class="form-select" required>
+                                <option value="">Seçiniz</option>
+                                <option value="Telefon">Telefon</option>
+                                <option value="Tablet">Tablet</option>
+                                <option value="Laptop">Laptop</option>
+                            </select>
+                            <span asp-validation-for="Category" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="BrandId" class="form-label">Marka <span class="text-danger">*</span></label>
+                            <select asp-for="BrandId" asp-items="@ViewBag.Brands" class="form-select" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                            <span asp-validation-for="BrandId" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-12">
+                            <label asp-for="CustomModelName" class="form-label">Model Adı <span class="text-danger">*</span></label>
+                            <input asp-for="CustomModelName" class="form-control" placeholder="Örn: iPhone 16 Pro Max, Galaxy Tab S9 Ultra..." required />
+                            <span asp-validation-for="CustomModelName" class="text-danger small"></span>
+                            <small class="text-muted" style="font-size:.65rem;"><i class="fa-solid fa-circle-info me-1"></i>Serbest metin olarak cihaz model adını girebilirsiniz.</small>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-12">
+                            <label asp-for="Color" class="form-label">Renk</label>
+                            <select asp-for="Color" class="form-select">
+                                <option value="">Renk seçiniz</option>
+                                @foreach (var renk in (List<string>)ViewBag.Colors)
+                                {
+                                    <option value="@renk">@renk</option>
+                                }
+                                <option value="DIĞER">Diğer...</option>
+                            </select>
+                            <input asp-for="Color" class="form-control mt-2 d-none" id="otherColorInput" placeholder="Özel renk giriniz..." />
+                            <span asp-validation-for="Color" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-12">
+                            <label asp-for="IMEI" class="form-label">IMEI</label>
+                            <input asp-for="IMEI" class="form-control" placeholder="Opsiyonel — Örn: 353456789012345" />
+                            <span asp-validation-for="IMEI" class="text-danger small"></span>
+                            <small class="text-muted" style="font-size:.65rem;"><i class="fa-solid fa-circle-info me-1"></i>IMEI opsiyoneldir, sonra da eklenebilir.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-lg-6">
+
+            <!-- Fiyatlandırma -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--green">
+                        <i class="fa-solid fa-turkish-lira-sign"></i>
+                    </div>
+                    <h6 class="detail-card__title">Fiyatlandırma</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="PurchasePrice" class="form-label">Alış Fiyatı (&#8378;) <span class="text-danger">*</span></label>
+                            <input asp-for="PurchasePrice" class="form-control" type="number" step="0.01" min="0" placeholder="0.00" id="ndPurchasePrice" required />
+                            <span asp-validation-for="PurchasePrice" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="SalePrice" class="form-label">Satış Fiyatı (&#8378;)</label>
+                            <input asp-for="SalePrice" class="form-control" type="number" step="0.01" min="0" placeholder="0.00" id="ndSalePrice" />
+                            <small class="text-muted" style="font-size:.65rem;"><i class="fa-solid fa-circle-info me-1"></i>Sonra da belirlenebilir.</small>
+                        </div>
+                    </div>
+                    @if (canViewProfit)
+                    {
+                    <div class="mt-3 p-2 rounded d-flex justify-content-between align-items-center" id="ndProfitBar" style="background:rgba(16,185,129,.05);font-size:.8125rem;">
+                        <span class="text-muted"><i class="fa-solid fa-chart-line me-1"></i>Kâr Marjı</span>
+                        <span class="fw-bold" id="ndProfitValue" style="color:var(--success);">0.00 ?</span>
+                    </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Bilgilendirme -->
+            <div class="detail-card">
+                <div class="detail-card__header">
+                    <div class="detail-card__icon detail-card__icon--purple">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+                    <h6 class="detail-card__title">Bilgilendirme</h6>
+                </div>
+                <div class="detail-card__body">
+                    <div class="p-3 rounded" style="background:rgba(16,185,129,.04);border:1px solid rgba(16,185,129,.1);font-size:.8rem;color:var(--text-secondary);">
+                        <ul class="mb-0 ps-3" style="line-height:1.8;">
+                            <li>Bu form <strong>sıfır cihaz</strong> kaydı oluşturur.</li>
+                            <li>Cihaz otomatik olarak <strong>"Kullanılmamış"</strong> durumunda kaydedilir.</li>
+                            <li>Satış fiyatı sonradan düzenleme ekranından belirlenebilir.</li>
+                            <li>IMEI alanı opsiyoneldir, toplu alımlarda boş bırakılabilir.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="edit-sticky-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>İptal</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Kaydet</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        @if (canViewProfit)
+        {
+            @:(function () {
+            @:    var purchase = document.getElementById('ndPurchasePrice');
+            @:    var sale = document.getElementById('ndSalePrice');
+            @:    var profitEl = document.getElementById('ndProfitValue');
+            @:    var profitBar = document.getElementById('ndProfitBar');
+            @:
+            @:    function calc() {
+            @:        var p = parseFloat(purchase.value) || 0;
+            @:        var s = parseFloat(sale.value) || 0;
+            @:        var profit = s - p;
+            @:        profitEl.textContent = profit.toFixed(2) + ' \u20ba';
+            @:        profitEl.style.color = profit >= 0 ? 'var(--success)' : 'var(--danger)';
+            @:        profitBar.style.background = profit >= 0 ? 'rgba(16,185,129,.05)' : 'rgba(239,68,68,.05)';
+            @:    }
+            @:
+            @:    if (purchase) purchase.addEventListener('input', calc);
+            @:    if (sale) sale.addEventListener('input', calc);
+            @:})();
+        }
+    </script>
+}

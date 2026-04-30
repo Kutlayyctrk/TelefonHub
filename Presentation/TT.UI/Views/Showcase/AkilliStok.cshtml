@@ -1,0 +1,136 @@
+@{
+    Layout = "_ShowcaseLayout";
+    ViewData["Title"] = "Akıllı Stok Takip Sistemi";
+}
+
+<div class="showcase-hero">
+    <div class="container">
+        <span class="badge bg-success mb-3 px-3 py-2" style="border-radius: 20px; font-weight: 600;">TAM DENETİM</span>
+        <h1 class="showcase-hero-title">Akıllı Stok ve Sayım ile<br>Kaybedecek Zamanınız Yok</h1>
+        <p class="showcase-hero-subtitle">
+            Binlerce parça ve aksesuarı tek ekrandan yönetin. Hızlı sayım oluşturma ve kritik seviye uyarıları sayesinde stoğunuzu her an kontrol altında tutun.
+        </p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="showcase-visual">
+    <div class="mockup-container d-flex">
+        <!-- Sidebar Sidebar -->
+        <div class="mockup-sidebar d-none d-md-flex">
+            <div class="mockup-sidebar-brand"><i class="fa-solid fa-mobile-screen"></i> TelefonHub</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-gauge"></i> Dashboard</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-barcode"></i> Satış</div>
+            <div class="mockup-sidebar-item active"><i class="fa-solid fa-boxes-stacked"></i> Stok</div>
+            <div class="mockup-sidebar-item"><i class="fa-solid fa-chart-pie"></i> Raporlar</div>
+        </div>
+        <!-- Main Content -->
+        <div class="mockup-main">
+            <div class="mockup-topbar">
+                <div class="text-muted small">TelefonHub / Raporlar / Envanter Sayım Raporu</div>
+                <div class="mockup-badge bg-soft-orange text-white">Deneme: 3 gün kaldı</div>
+            </div>
+            <div class="mockup-content">
+                <div class="mockup-card-title text-dark mb-3"><i class="fa-solid fa-boxes-packing text-warning"></i> Envanter Sayım Raporu</div>
+                
+                <!-- Stat Cards -->
+                <div class="mockup-stat-grid">
+                    <div class="mockup-stat-card bg-soft-blue">
+                        <div class="mockup-stat-label">TOPLAM PARÇA TÜRÜ</div>
+                        <div class="mockup-stat-value">95</div>
+                        <i class="fa-solid fa-microchip"></i>
+                    </div>
+                    <div class="mockup-stat-card bg-soft-purple">
+                        <div class="mockup-stat-label">TOPLAM AKSESUAR TÜRÜ</div>
+                        <div class="mockup-stat-value">190</div>
+                        <i class="fa-solid fa-headphones"></i>
+                    </div>
+                    <div class="mockup-stat-card bg-soft-green">
+                        <div class="mockup-stat-label">EKSİK KALEM</div>
+                        <div class="mockup-stat-value">0</div>
+                        <i class="fa-solid fa-arrow-down"></i>
+                    </div>
+                    <div class="mockup-stat-card bg-soft-green">
+                        <div class="mockup-stat-label">FAZLA KALEM</div>
+                        <div class="mockup-stat-value">0</div>
+                        <i class="fa-solid fa-arrow-up"></i>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="mockup-card">
+                    <div class="mockup-card-title small text-muted"><i class="fa-solid fa-clipboard-list text-primary"></i> Yedek Parçalar — Sayım Girişi</div>
+                    <table class="mockup-table">
+                        <thead>
+                            <tr>
+                                <th>Parça Adı</th>
+                                <th>Sistem</th>
+                                <th>Sayılan</th>
+                                <th>Fark</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>iPhone 11 ana kart x marka</td>
+                                <td>60</td>
+                                <td><div class="px-2 py-1 bg-light border rounded text-center">60</div></td>
+                                <td class="text-success"><i class="fa-solid fa-check"></i></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="mockup-card-title small text-muted mt-3"><i class="fa-solid fa-headphones text-primary"></i> Aksesuarlar — Sayım Girişi</div>
+                    <table class="mockup-table">
+                        <tbody>
+                            <tr>
+                                <td>iPhone 11 Silikon kılıf</td>
+                                <td>6</td>
+                                <td><div class="px-2 py-1 bg-light border rounded text-center">6</div></td>
+                                <td class="text-success"><i class="fa-solid fa-check"></i></td>
+                            </tr>
+                            <tr>
+                                <td>iPhone 11 yan sanayi şarj aleti</td>
+                                <td>10</td>
+                                <td><div class="px-2 py-1 bg-light border rounded text-center">10</div></td>
+                                <td class="text-success"><i class="fa-solid fa-check"></i></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div class="showcase-features-grid">
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(239, 68, 68, 0.1); color: #f87171;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h4 class="fw-bold">Kritik Seviye Uyarıları</h4>
+            <p class="text-muted mb-0">Hangi parçanın azaldığını sistem size söylesin. Mağduriyet yaşamadan tedarik sürecini başlatın.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(34, 197, 94, 0.1); color: #4ade80;">
+                <i class="fa-solid fa-list-check"></i>
+            </div>
+            <h4 class="fw-bold">Hızlı Sayım Girişi</h4>
+            <p class="text-muted mb-0">"Sistem Stok" ve "Sayılan Adet" karşılaştırmasıyla eksik/fazla kalemleri saniyeler içinde raporlayın. Sayım farklarını tek tıkla güncelleyin.</p>
+        </div>
+        <div class="showcase-feature-item">
+            <div class="showcase-feature-icon" style="background: rgba(59, 130, 246, 0.1); color: #60a5fa;">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+            </div>
+            <h4 class="fw-bold">Maliyet & Satış Etkisi</h4>
+            <p class="text-muted mb-0">Sayım sonuçlarının işletmenize olan maliyet ve satış etkisini TL bazında görün. Envanterinizi finansal verilerle yönetin.</p>
+        </div>
+    </div>
+</div>
+
+<div class="showcase-cta">
+    <div class="container">
+        <h2 class="fw-bold mb-4">Stoklarınızı Profesyonelce Yönetmeye Başlayın</h2>
+        <a href="/Account/Register" class="showcase-btn">
+            Hemen Ücretsiz Deneyin <i class="fa-solid fa-arrow-right"></i>
+        </a>
+    </div>
+</div>

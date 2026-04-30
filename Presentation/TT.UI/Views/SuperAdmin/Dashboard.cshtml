@@ -1,0 +1,228 @@
+@model TT.Application.Services.SuperAdminDashboardDto
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Dashboard";
+    ViewData["Breadcrumb"] = "Dashboard";
+    ViewData["ActiveMenu"] = "Dashboard";
+}
+
+<h4 class="admin-section-header">
+    <i class="fa-solid fa-gauge-high me-2" style="color:#6366f1;"></i>Platform Dashboard
+</h4>
+
+<!-- Metric Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-12 d-flex justify-content-end mb-1">
+        <button type="button" class="btn btn-sm" id="toggleMetrics"
+                style="background:rgba(99,102,241,.15);color:#a5b4fc;border:1px solid rgba(99,102,241,.25);border-radius:8px;font-size:.78rem;font-weight:600;padding:6px 16px;transition:all .2s;">
+            <i class="fa-solid fa-eye me-1"></i> <span id="toggleMetricsText">Göster</span>
+        </button>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Toplam Kullanıcı</div>
+                    <div class="card-value metric-masked" data-real="@(Model.ActiveSubscriptions + Model.TrialUsers + Model.ExpiredTrials)">****</div>
+                </div>
+                <div class="card-icon card-icon-purple">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Aktif Aboneler</div>
+                    <div class="card-value metric-masked" data-real="@Model.ActiveSubscriptions">****</div>
+                </div>
+                <div class="card-icon card-icon-green">
+                    <i class="fa-solid fa-user-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-label">Deneme Süreci</div>
+                    <div class="card-value metric-masked" data-real="@Model.TrialUsers">****</div>
+                </div>
+                <div class="card-icon card-icon-blue">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <a href="/Admin/SupportChat" style="text-decoration:none;color:inherit;">
+            <div class="admin-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="card-label">Destek Sohbetleri</div>
+                        <div class="card-value">
+                            @if (Model.UnreadSupportChats > 0)
+                            {
+                                <span style="color:#fbbf24;">@Model.UnreadSupportChats</span>
+                                <span style="font-size:.7rem;color:#94a3b8;font-weight:400;margin-left:4px;">yeni mesaj</span>
+                            }
+                            else
+                            {
+                                <span style="color:#22c55e;">0</span>
+                                <span style="font-size:.7rem;color:#94a3b8;font-weight:400;margin-left:4px;">yeni mesaj</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="card-icon card-icon-orange">
+                        <i class="fa-solid fa-headset"></i>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="admin-chart-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="mb-0"><i class="fa-solid fa-chart-line me-2"></i>Abone Büyümesi</h6>
+                <div class="d-flex gap-1" id="growthPeriodTabs">
+                    <button type="button" class="btn btn-sm growth-period-btn" data-period="daily">Günlük</button>
+                    <button type="button" class="btn btn-sm growth-period-btn" data-period="weekly">Haftalık</button>
+                    <button type="button" class="btn btn-sm growth-period-btn active" data-period="monthly">Aylık</button>
+                    <button type="button" class="btn btn-sm growth-period-btn" data-period="yearly">Yıllık</button>
+                </div>
+            </div>
+            <canvas id="tenantGrowthChart" height="90"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="admin-chart-card">
+            <h6><i class="fa-solid fa-chart-pie me-2"></i>Abonelik Durumu</h6>
+            <canvas id="subscriptionPieChart" height="180"></canvas>
+        </div>
+    </div>
+</div>
+
+<style>
+    .growth-period-btn {
+        background: transparent;
+        color: #64748b;
+        border: 1px solid rgba(99, 102, 241, 0.2);
+        border-radius: 6px;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        transition: all 0.2s;
+    }
+    .growth-period-btn:hover {
+        background: rgba(99, 102, 241, 0.1);
+        color: #a5b4fc;
+        border-color: rgba(99, 102, 241, 0.3);
+    }
+    .growth-period-btn.active {
+        background: rgba(99, 102, 241, 0.2);
+        color: #a5b4fc;
+        border-color: #6366f1;
+    }
+</style>
+
+@section Scripts {
+<script>
+    // Tenant Growth Line Chart
+    var growthChart = new Chart(document.getElementById('tenantGrowthChart'), {
+        type: 'line',
+        data: {
+            labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TenantGrowthLabels)),
+            datasets: [{
+                label: 'Yeni Abone',
+                data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TenantGrowthCounts)),
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#6366f1',
+                pointBorderColor: '#6366f1',
+                pointRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: 'rgba(99,102,241,0.08)' }, ticks: { color: '#64748b' } },
+                y: { grid: { color: 'rgba(99,102,241,0.08)' }, ticks: { color: '#64748b', stepSize: 1 }, beginAtZero: true }
+            }
+        }
+    });
+
+    // Period filter tabs
+    document.getElementById('growthPeriodTabs').addEventListener('click', function (e) {
+        var btn = e.target.closest('.growth-period-btn');
+        if (!btn) return;
+
+        document.querySelectorAll('.growth-period-btn').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+
+        var period = btn.dataset.period;
+        fetch('/Admin/Dashboard/GrowthData?period=' + encodeURIComponent(period))
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                growthChart.data.labels = data.labels;
+                growthChart.data.datasets[0].data = data.counts;
+                growthChart.update();
+            });
+    });
+
+    // Subscription Pie Chart
+    var pieActive = @Model.ChartActiveSubscriptions;
+    var pieTrial = @Model.ChartInTrial;
+    var pieExpired = @Model.ChartExpired;
+    if (pieActive === 0 && pieTrial === 0 && pieExpired === 0) { pieTrial = 1; }
+
+    new Chart(document.getElementById('subscriptionPieChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Aktif Abonelik', 'Deneme', 'Süresi Dolmuş'],
+            datasets: [{
+                data: [pieActive, pieTrial, pieExpired],
+                backgroundColor: ['#22c55e', '#3b82f6', '#ef4444'],
+                borderWidth: 0,
+                hoverOffset: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            cutout: '65%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: '#94a3b8', padding: 16, usePointStyle: true, pointStyleWidth: 8 }
+                }
+            }
+        }
+    });
+
+    // Metric show/hide toggle
+    (function () {
+        var btn = document.getElementById('toggleMetrics');
+        var label = document.getElementById('toggleMetricsText');
+        var masked = document.querySelectorAll('.metric-masked');
+        var visible = false;
+
+        btn.addEventListener('click', function () {
+            visible = !visible;
+            masked.forEach(function (el) {
+                el.textContent = visible ? el.dataset.real : '****';
+            });
+            label.textContent = visible ? 'Gizle' : 'Göster';
+            btn.querySelector('i').className = visible ? 'fa-solid fa-eye-slash me-1' : 'fa-solid fa-eye me-1';
+        });
+    })();
+</script>
+}

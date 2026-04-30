@@ -1,0 +1,317 @@
+﻿@model MarketSearchResultDto
+@{
+    var filter = ViewBag.Filter as MarketSearchFilterDto ?? new MarketSearchFilterDto();
+    var cities = ViewBag.Cities as List<string> ?? new List<string>();
+    var brands = ViewBag.Brands as List<string> ?? new List<string>();
+    var storages = ViewBag.Storages as List<string> ?? new List<string>();
+    var colors = ViewBag.Colors as List<string> ?? new List<string>();
+}
+
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1><i class="fa-solid fa-store me-2" style="color:var(--primary);"></i>Market</h1>
+    <div class="d-flex gap-2">
+        <a href="@Url.Action("MyListings", "Market")" class="btn btn-outline-primary btn-sm">
+            <i class="fa-solid fa-list me-1"></i>İlanlarım
+        </a>
+    </div>
+</div>
+
+<!-- Yasal Uyar&#305; ve Sorumluluk Reddi -->
+<div class="alert alert-warning border d-flex align-items-start gap-2 mb-3" style="font-size:.8rem;background:rgba(245,158,11,.06);border-color:rgba(245,158,11,.25)!important;">
+    <i class="fa-solid fa-triangle-exclamation mt-1" style="color:#d97706;flex-shrink:0;font-size:.9rem;"></i>
+    <div>
+        <strong style="color:#92400e;font-size:.82rem;">Yasal Uyar&#305; ve Sorumluluk Reddi</strong>
+        <p style="margin:.4rem 0 0;color:var(--text-secondary);line-height:1.5;">
+            TelefonHub Market, yaln&#305;zca telefon i&#351;letmecilerinin ilan yay&#305;nlayabildi&#287;i bir <strong>ilan platformudur</strong>.
+            Platform &#252;zerinden hi&#231;bir sat&#305;&#351;, sipari&#351; veya &#246;deme i&#351;lemi ger&#231;ekle&#351;tirilmemektedir.
+            TelefonHub; al&#305;c&#305; ve sat&#305;c&#305; aras&#305;ndaki ileti&#351;ime, &#252;r&#252;n&#252;n kalitesine, fiyat&#305;na, teslim s&#252;recine,
+            ay&#305;pl&#305; mal durumuna veya taraflar aras&#305;nda do&#287;abilecek herhangi bir anla&#351;mazl&#305;&#287;a taraf de&#287;ildir
+            ve <strong>sorumluluk kabul etmez</strong>. &#304;lan i&#231;eriklerinin do&#287;rulu&#287;u tamamen ilan sahibine aittir.
+            Kullan&#305;c&#305;lar, al&#305;m sat&#305;m i&#351;lemlerini kendi sorumluluklar&#305;nda ve kar&#351;&#305;l&#305;kl&#305; mutabakat ile y&#252;r&#252;tmektedir.
+        </p>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(99,102,241,.1);color:#6366f1;">
+                <i class="fa-solid fa-tags"></i>
+            </div>
+            <div>
+                <div class="stat-label">Toplam İlan</div>
+                <div class="stat-value">@Model.TotalCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:rgba(16,185,129,.1);color:#10b981;">
+                <i class="fa-solid fa-city"></i>
+            </div>
+            <div>
+                <div class="stat-label">Şehir</div>
+                <div class="stat-value">@cities.Count</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Index" asp-controller="Market" id="marketFilterForm">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Şehir</label>
+                    <select name="City" id="filterCity" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var c in cities)
+                        {
+                            <option value="@c" selected="@(filter.City == c)">@c</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">İlçe</label>
+                    <select name="District" id="filterDistrict" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Marka</label>
+                    <select name="BrandName" id="filterBrand" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var b in brands)
+                        {
+                            <option value="@b" selected="@(filter.BrandName == b)">@b</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Model</label>
+                    <select name="ModelName" id="filterModel" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Depolama</label>
+                    <select name="Storage" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var s in storages)
+                        {
+                            <option value="@s" selected="@(filter.Storage == s)">@s</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Renk</label>
+                    <select name="Color" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var cl in colors)
+                        {
+                            <option value="@cl" selected="@(filter.Color == cl)">@cl</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="row g-2 mt-1 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Durum</label>
+                    <select name="Condition" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        <option value="A+" selected="@(filter.Condition == "A+")">A+</option>
+                        <option value="A" selected="@(filter.Condition == "A")">A</option>
+                        <option value="B" selected="@(filter.Condition == "B")">B</option>
+                        <option value="C" selected="@(filter.Condition == "C")">C</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Min Pil %</label>
+                    <input type="number" name="MinBatteryPercentage" class="form-control form-control-sm" min="0" max="100"
+                           value="@filter.MinBatteryPercentage" placeholder="ör: 80" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Min Fiyat</label>
+                    <input type="number" name="MinPrice" class="form-control form-control-sm" min="0" step="100"
+                           value="@filter.MinPrice" placeholder="&#8378;" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Max Fiyat</label>
+                    <input type="number" name="MaxPrice" class="form-control form-control-sm" min="0" step="100"
+                           value="@filter.MaxPrice" placeholder="&#8378;" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label form-label-sm mb-1">Tip</label>
+                    <select name="IsSecondHand" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        <option value="true" selected="@(filter.IsSecondHand == true)">2. El</option>
+                        <option value="false" selected="@(filter.IsSecondHand == false)">Sıfır</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill">
+                        <i class="fa-solid fa-search me-1"></i>Filtrele
+                    </button>
+                    <a href="@Url.Action("Index", "Market")" class="btn btn-outline-secondary btn-sm">
+                        <i class="fa-solid fa-xmark"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Listing Grid -->
+@if (Model.Items.Count == 0)
+{
+    <div class="text-center py-5" style="color:var(--text-secondary);">
+        <i class="fa-solid fa-store-slash fa-3x mb-3" style="opacity:.4;"></i>
+        <p class="mb-0">Bu kriterlere uygun ilan bulunamadı.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var item in Model.Items)
+        {
+            <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                <a href="@Url.Action("Detail", "Market", new { id = item.Id })" class="text-decoration-none">
+                    <div class="card h-100 @(item.IsSold ? "" : "")" style="transition:all .15s ease;cursor:pointer;@(item.IsSold ? "opacity:.75;" : "")" onmouseenter="this.style.transform='translateY(-2px)';this.style.boxShadow='0 4px 12px rgba(0,0,0,.1)';" onmouseleave="this.style.transform='';this.style.boxShadow='';">
+                        <div class="position-relative">
+                            @if (!string.IsNullOrEmpty(item.Photo1Url))
+                            {
+                                <img src="@item.Photo1Url" class="card-img-top" alt="@item.BrandName @item.ModelName"
+                                     style="height:180px;object-fit:cover;" />
+                            }
+                            else
+                            {
+                                <div class="card-img-top d-flex align-items-center justify-content-center" style="height:180px;background:var(--bg-secondary);">
+                                    <i class="fa-solid fa-mobile-screen-button fa-3x" style="color:var(--text-muted);opacity:.3;"></i>
+                                </div>
+                            }
+                            @if (item.IsSold)
+                            {
+                                <div class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" style="background:rgba(0,0,0,.45);border-radius:var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius) 0 0;">
+                                    <span class="badge bg-danger" style="font-size:.9rem;padding:.5em 1em;"><i class="fa-solid fa-tag me-1"></i>Satıldı</span>
+                                </div>
+                            }
+                        </div>
+                        <div class="card-body p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <h6 class="mb-0" style="font-weight:600;color:var(--text-primary);">@item.BrandName @item.ModelName</h6>
+                                    <small style="color:var(--text-secondary);">@item.Storage @item.Color</small>
+                                </div>
+                                <span class="badge @(item.IsSecondHand ? "bg-info" : "bg-success")" style="font-size:.65rem;">
+                                    @(item.IsSecondHand ? "2. El" : "Sıfır")
+                                </span>
+                                @if (item.IsSold)
+                                {
+                                    <span class="badge bg-danger" style="font-size:.65rem;">Satıldı</span>
+                                }
+                            </div>
+
+                            @if (item.BatteryPercentage.HasValue)
+                            {
+                                <div class="mb-2">
+                                    <small style="color:var(--text-secondary);">
+                                        <i class="fa-solid fa-battery-three-quarters me-1"></i>%@item.BatteryPercentage
+                                    </small>
+                                    @if (!string.IsNullOrEmpty(item.Condition))
+                                    {
+                                        <small class="ms-2" style="color:var(--text-secondary);">
+                                            <i class="fa-solid fa-star me-1"></i>@item.Condition
+                                        </small>
+                                    }
+                                </div>
+                            }
+
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span style="font-size:1.1rem;font-weight:700;color:var(--primary);">
+                                    &#8378;@item.DealerPrice.ToString("N0")
+                                </span>
+                                <small style="color:var(--text-muted);" title="Görüntülenme">
+                                    <i class="fa-solid fa-eye me-1"></i>@item.ViewCount
+                                </small>
+                            </div>
+
+                            <div class="mt-2 d-flex align-items-center gap-2" style="font-size:.75rem;color:var(--text-muted);">
+                                <i class="fa-solid fa-location-dot"></i>
+                                <span>@item.City@(item.District != null ? $", {item.District}" : "")</span>
+                                <span class="ms-auto">@item.CompanyName</span>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+
+    <!-- Pagination -->
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4 d-flex justify-content-center">
+            <ul class="pagination pagination-sm">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" href="@Url.Action("Index", "Market", new {
+                            Page = i, filter.City, filter.District, filter.BrandName, filter.ModelName,
+                            filter.Storage, filter.Color, filter.Category, filter.Condition,
+                            filter.MinBatteryPercentage, filter.MinPrice, filter.MaxPrice, filter.IsSecondHand
+                        })">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}
+
+@section Scripts {
+<script>
+    // İlçe dropdown'u şehre göre güncelle
+    const citySelect = document.getElementById('filterCity');
+    const districtSelect = document.getElementById('filterDistrict');
+    const brandSelect = document.getElementById('filterBrand');
+    const modelSelect = document.getElementById('filterModel');
+
+    async function loadDistricts(city, selected) {
+        districtSelect.innerHTML = '<option value="">Tümü</option>';
+        if (!city) return;
+        const resp = await fetch(`/Market/GetDistricts?city=${encodeURIComponent(city)}`);
+        const data = await resp.json();
+        data.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d; opt.textContent = d;
+            if (d === selected) opt.selected = true;
+            districtSelect.appendChild(opt);
+        });
+    }
+
+    async function loadModels(brand, selected) {
+        modelSelect.innerHTML = '<option value="">Tümü</option>';
+        if (!brand) return;
+        const resp = await fetch(`/Market/GetModels?brandName=${encodeURIComponent(brand)}`);
+        const data = await resp.json();
+        data.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m; opt.textContent = m;
+            if (m === selected) opt.selected = true;
+            modelSelect.appendChild(opt);
+        });
+    }
+
+    citySelect.addEventListener('change', () => loadDistricts(citySelect.value, ''));
+    brandSelect.addEventListener('change', () => loadModels(brandSelect.value, ''));
+
+    // Sayfa yüklendiğinde mevcut filtreleri yükle
+    const initCity = '@filter.City';
+    const initDistrict = '@filter.District';
+    const initBrand = '@filter.BrandName';
+    const initModel = '@filter.ModelName';
+    if (initCity) loadDistricts(initCity, initDistrict);
+    if (initBrand) loadModels(initBrand, initModel);
+</script>
+}

@@ -1,0 +1,515 @@
+@model TT.Application.DTOs.Public.PublicRepairTrackingDto
+@{
+    Layout = null;
+    var trackingNumber = ViewBag.TrackingNumber as string ?? "";
+    var error = ViewBag.Error as string;
+    var hasResult = Model != null;
+
+    // Pre-compute all display values when model exists
+    var statusClass = "";
+    var statusIcon = "";
+    var statusText = "";
+    var deviceName = "";
+    var isCancelled = false;
+    var stepIndex = -1;
+    var progressWidth = "0%";
+
+    if (hasResult)
+    {
+        statusClass = Model.RepairStatus switch
+        {
+            TT.Domain.Enums.RepairStatus.Pending => "status-pending",
+            TT.Domain.Enums.RepairStatus.BeingRepaired => "status-repairing",
+            TT.Domain.Enums.RepairStatus.Repaired => "status-repaired",
+            TT.Domain.Enums.RepairStatus.Delivered => "status-delivered",
+            TT.Domain.Enums.RepairStatus.Cancelled => "status-cancelled",
+            _ => "status-pending"
+        };
+        statusIcon = Model.RepairStatus switch
+        {
+            TT.Domain.Enums.RepairStatus.Pending => "fa-clock",
+            TT.Domain.Enums.RepairStatus.BeingRepaired => "fa-screwdriver-wrench",
+            TT.Domain.Enums.RepairStatus.Repaired => "fa-circle-check",
+            TT.Domain.Enums.RepairStatus.Delivered => "fa-box-open",
+            TT.Domain.Enums.RepairStatus.Cancelled => "fa-ban",
+            _ => "fa-clock"
+        };
+        statusText = Model.RepairStatus switch
+        {
+            TT.Domain.Enums.RepairStatus.Pending => "Beklemede",
+            TT.Domain.Enums.RepairStatus.BeingRepaired => "Tamir Ediliyor",
+            TT.Domain.Enums.RepairStatus.Repaired => "Tamir Edildi",
+            TT.Domain.Enums.RepairStatus.Delivered => "Teslim Edildi",
+            TT.Domain.Enums.RepairStatus.Cancelled => "\u0130ptal Edildi",
+            // Note: statusText uses Unicode escapes for Turkish chars to avoid encoding issues
+            _ => "Bilinmiyor"
+        };
+        deviceName = $"{Model.DeviceBrand} {Model.DeviceModel}".Trim();
+        if (string.IsNullOrEmpty(deviceName)) deviceName = "Cihaz";
+        isCancelled = Model.RepairStatus == TT.Domain.Enums.RepairStatus.Cancelled;
+        stepIndex = Model.RepairStatus switch
+        {
+            TT.Domain.Enums.RepairStatus.Pending => 0,
+            TT.Domain.Enums.RepairStatus.BeingRepaired => 1,
+            TT.Domain.Enums.RepairStatus.Repaired => 2,
+            TT.Domain.Enums.RepairStatus.Delivered => 3,
+            _ => -1
+        };
+        progressWidth = stepIndex switch
+        {
+            0 => "0%",
+            1 => "33%",
+            2 => "66%",
+            3 => "100%",
+            _ => "0%"
+        };
+    }
+
+    string FormatDate(DateTime dt)
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(dt, TimeZoneInfo.FindSystemTimeZoneById("Turkey Standard Time"));
+        return local.ToString("dd.MM.yyyy HH:mm");
+    }
+    string FormatDateNullable(DateTime? dt)
+    {
+        if (!dt.HasValue) return "-";
+        return FormatDate(dt.Value);
+    }
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tamir Takip - TelefonHub</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+            color: #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.5rem;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #fff;
+            margin-top: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .brand i { color: #a78bfa; font-size: 1.1rem; }
+        .brand span { color: #a78bfa; }
+        .card {
+            width: 100%;
+            max-width: 480px;
+            background: rgba(255,255,255,.06);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,.1);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,.3);
+        }
+        .card-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: .25rem;
+        }
+        .card-subtitle {
+            font-size: .8rem;
+            color: #94a3b8;
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        .tracking-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: .5rem;
+            background: rgba(139,92,246,.15);
+            border: 1px solid rgba(139,92,246,.3);
+            border-radius: 10px;
+            padding: .6rem 1rem;
+            font-size: .85rem;
+            font-weight: 600;
+            color: #c4b5fd;
+            margin-bottom: 1.5rem;
+            letter-spacing: .02em;
+        }
+        .tracking-badge i { font-size: .75rem; }
+        .form-group { margin-bottom: 1rem; }
+        .form-label {
+            display: block;
+            font-size: .75rem;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-bottom: .4rem;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+        .form-input {
+            width: 100%;
+            padding: .75rem 1rem;
+            background: rgba(255,255,255,.07);
+            border: 1px solid rgba(255,255,255,.12);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: 600;
+            text-align: center;
+            letter-spacing: .3em;
+            outline: none;
+            transition: border-color .2s;
+        }
+        .form-input::placeholder { color: #475569; letter-spacing: .15em; font-weight: 400; }
+        .form-input:focus { border-color: #8b5cf6; }
+        .btn-submit {
+            width: 100%;
+            padding: .85rem;
+            background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: .9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform .15s, box-shadow .15s;
+            margin-top: .5rem;
+        }
+        .btn-submit:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(139,92,246,.4); }
+        .btn-submit:active { transform: translateY(0); }
+        .error-msg {
+            background: rgba(239,68,68,.12);
+            border: 1px solid rgba(239,68,68,.25);
+            border-radius: 10px;
+            padding: .75rem 1rem;
+            font-size: .8rem;
+            color: #fca5a5;
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        /* === Result Styles === */
+        .result-header {
+            text-align: center;
+            margin-bottom: 1.75rem;
+        }
+        .result-header .shop-name {
+            font-size: .8rem;
+            color: #a78bfa;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+        }
+        .result-header .device-name {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #fff;
+            margin-top: .25rem;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+            padding: .5rem 1.2rem;
+            border-radius: 2rem;
+            font-size: .8rem;
+            font-weight: 700;
+            margin-top: .75rem;
+        }
+        .status-pending { background: rgba(251,191,36,.15); color: #fbbf24; border: 1px solid rgba(251,191,36,.3); }
+        .status-repairing { background: rgba(59,130,246,.15); color: #60a5fa; border: 1px solid rgba(59,130,246,.3); }
+        .status-repaired { background: rgba(16,185,129,.15); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+        .status-delivered { background: rgba(139,92,246,.15); color: #a78bfa; border: 1px solid rgba(139,92,246,.3); }
+        .status-cancelled { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+
+        /* Progress Steps */
+        .progress-steps {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            margin: 2rem 0;
+            padding: 0 .5rem;
+        }
+        .progress-steps::before {
+            content: '';
+            position: absolute;
+            top: 16px;
+            left: calc(12.5% + 8px);
+            right: calc(12.5% + 8px);
+            height: 3px;
+            background: rgba(255,255,255,.1);
+            border-radius: 2px;
+        }
+        .progress-steps .progress-fill {
+            position: absolute;
+            top: 16px;
+            left: calc(12.5% + 8px);
+            height: 3px;
+            background: linear-gradient(90deg, #7c3aed, #8b5cf6);
+            border-radius: 2px;
+            transition: width .5s ease;
+        }
+        .step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+            flex: 1;
+        }
+        .step-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .75rem;
+            border: 2px solid rgba(255,255,255,.15);
+            background: #1e1b4b;
+            color: #475569;
+            transition: all .3s;
+        }
+        .step.active .step-icon {
+            border-color: #8b5cf6;
+            background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+            color: #fff;
+            box-shadow: 0 0 16px rgba(139,92,246,.4);
+        }
+        .step.done .step-icon {
+            border-color: #10b981;
+            background: #10b981;
+            color: #fff;
+        }
+        .step-label {
+            font-size: .6rem;
+            color: #475569;
+            margin-top: .5rem;
+            text-align: center;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+        }
+        .step.active .step-label, .step.done .step-label { color: #cbd5e1; }
+
+        /* Info Grid */
+        .info-grid {
+            display: grid;
+            gap: .75rem;
+            margin-top: 1.5rem;
+        }
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            background: rgba(255,255,255,.04);
+            border-radius: 10px;
+            padding: .75rem 1rem;
+        }
+        .info-item .icon-box {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .75rem;
+            flex-shrink: 0;
+        }
+        .info-item .icon-box.purple { background: rgba(139,92,246,.15); color: #a78bfa; }
+        .info-item .icon-box.blue { background: rgba(59,130,246,.15); color: #60a5fa; }
+        .info-item .icon-box.amber { background: rgba(251,191,36,.15); color: #fbbf24; }
+        .info-item .icon-box.green { background: rgba(16,185,129,.15); color: #34d399; }
+        .info-item .info-label {
+            font-size: .65rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            font-weight: 600;
+        }
+        .info-item .info-value {
+            font-size: .85rem;
+            color: #e2e8f0;
+            font-weight: 600;
+        }
+
+        .shop-contact {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: .5rem;
+            margin-top: 1.5rem;
+            padding: .75rem;
+            background: rgba(139,92,246,.08);
+            border: 1px solid rgba(139,92,246,.15);
+            border-radius: 10px;
+            font-size: .8rem;
+            color: #c4b5fd;
+            text-decoration: none;
+            font-weight: 500;
+            transition: background .2s;
+        }
+        .shop-contact:hover { background: rgba(139,92,246,.15); color: #c4b5fd; }
+
+        .footer-text {
+            margin-top: 2rem;
+            font-size: .7rem;
+            color: #475569;
+            text-align: center;
+        }
+        .footer-text a { color: #7c3aed; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="brand">
+        <i class="fa-solid fa-mobile-screen-button"></i>
+        Telefon<span>Hub</span>
+    </div>
+
+    <div class="card">
+        @if (!hasResult)
+        {
+            <!-- Verification Form -->
+            <div class="card-title">Tamir Takip</div>
+            <div class="card-subtitle">Tamir durumunuzu sorgulamak i&#231;in do&#287;rulama yap&#305;n&#305;z</div>
+
+            <div class="tracking-badge">
+                <i class="fa-solid fa-barcode"></i>
+                @trackingNumber
+            </div>
+
+            @if (!string.IsNullOrEmpty(error))
+            {
+                <div class="error-msg">
+                    <i class="fa-solid fa-circle-exclamation"></i> @error
+                </div>
+            }
+
+            <form method="post" asp-antiforgery="true">
+                <div class="form-group">
+                    <label class="form-label">Telefon numaran&#305;z&#305;n son 4 hanesi</label>
+                    <input type="text" name="lastFourDigits" class="form-input" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="&#8226;&#8226;&#8226;&#8226;" autocomplete="off" required autofocus />
+                </div>
+                <button type="submit" class="btn-submit">
+                    <i class="fa-solid fa-magnifying-glass" style="margin-right:.4rem;"></i>
+                    Sorgula
+                </button>
+            </form>
+        }
+        else
+        {
+            <!-- Result View -->
+            <div class="result-header">
+                <div class="shop-name">@Model.CompanyName</div>
+                <div class="device-name">@deviceName</div>
+                <div class="status-badge @statusClass">
+                    <i class="fa-solid @statusIcon"></i>
+                    @statusText
+                </div>
+            </div>
+
+            <div class="tracking-badge">
+                <i class="fa-solid fa-barcode"></i>
+                @Model.TrackingNumber
+            </div>
+
+            @if (!isCancelled)
+            {
+                <!-- Progress Steps -->
+                <div class="progress-steps">
+                    <div class="progress-fill" style="width: @progressWidth;"></div>
+
+                    <div class="step @(stepIndex >= 0 ? (stepIndex == 0 ? "active" : "done") : "")">
+                        <div class="step-icon"><i class="fa-solid fa-clipboard-check"></i></div>
+                        <div class="step-label">Kay&#305;t</div>
+                    </div>
+                    <div class="step @(stepIndex >= 1 ? (stepIndex == 1 ? "active" : "done") : "")">
+                        <div class="step-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                        <div class="step-label">Tamir</div>
+                    </div>
+                    <div class="step @(stepIndex >= 2 ? (stepIndex == 2 ? "active" : "done") : "")">
+                        <div class="step-icon"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="step-label">Haz&#305;r</div>
+                    </div>
+                    <div class="step @(stepIndex >= 3 ? (stepIndex == 3 ? "active" : "done") : "")">
+                        <div class="step-icon"><i class="fa-solid fa-handshake"></i></div>
+                        <div class="step-label">Teslim</div>
+                    </div>
+                </div>
+            }
+
+            <!-- Info Details -->
+            <div class="info-grid">
+                <div class="info-item">
+                    <div class="icon-box purple"><i class="fa-solid fa-wrench"></i></div>
+                    <div>
+                        <div class="info-label">Ar&#305;za</div>
+                        <div class="info-value">@Model.FaultDescription</div>
+                    </div>
+                </div>
+                <div class="info-item">
+                    <div class="icon-box blue"><i class="fa-solid fa-calendar-plus"></i></div>
+                    <div>
+                        <div class="info-label">Kay&#305;t Tarihi</div>
+                        <div class="info-value">@FormatDate(Model.CreatedDate)</div>
+                    </div>
+                </div>
+                @if (Model.DeliveryDeadline.Year > 2000)
+                {
+                    <div class="info-item">
+                        <div class="icon-box amber"><i class="fa-solid fa-clock"></i></div>
+                        <div>
+                            <div class="info-label">Tahmini Teslim</div>
+                            <div class="info-value">@FormatDate(Model.DeliveryDeadline)</div>
+                        </div>
+                    </div>
+                }
+                @if (Model.CompletedDate.HasValue)
+                {
+                    <div class="info-item">
+                        <div class="icon-box green"><i class="fa-solid fa-check-double"></i></div>
+                        <div>
+                            <div class="info-label">Tamamlanma Tarihi</div>
+                            <div class="info-value">@FormatDateNullable(Model.CompletedDate)</div>
+                        </div>
+                    </div>
+                }
+                @if (Model.DeliveredDate.HasValue)
+                {
+                    <div class="info-item">
+                        <div class="icon-box green"><i class="fa-solid fa-box-open"></i></div>
+                        <div>
+                            <div class="info-label">Teslim Tarihi</div>
+                            <div class="info-value">@FormatDateNullable(Model.DeliveredDate)</div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <a href="tel:@Model.CompanyPhone" class="shop-contact">
+                <i class="fa-solid fa-phone"></i>
+                @Model.CompanyName ile ileti&#351;ime ge&#231;in
+            </a>
+        }
+    </div>
+
+    <div class="footer-text">
+        <a href="/">TelefonHub</a> tamir takip sistemi
+    </div>
+</body>
+</html>
