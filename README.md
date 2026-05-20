@@ -108,7 +108,6 @@ The project follows **Clean Architecture (Onion Architecture)** principles with 
 ### Design Patterns Used
 - **Repository Pattern** — Abstracted data access layer
 - **Unit of Work** — Transaction management
-- **CQRS-lite** — Separated read/write service methods
 - **Dependency Injection** — Modular service registration per layer
 - **Strategy Pattern** — Configurable barcode label layouts
 - **Observer Pattern** — SignalR-based real-time notifications
